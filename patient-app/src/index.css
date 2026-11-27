@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/NotoSans-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('/fonts/NotoSansKannada-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  src: url('/fonts/NotoSansDevanagari-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  font-family: 'Noto Sans', 'Noto Sans Kannada', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+  --color-page: #F7F9F6;
+  --color-card: #FFFFFF;
+  --color-raised: #EBF0EC;
+  --color-border: #D1DCD5;
+  --color-text: #122A21;
+  --color-muted: #566D63;
+  --color-action: #C17F59;
+  --color-action-hover: #A76945;
+  --color-action-text: #FFFFFF;
+  --color-success: #288056;
+  --color-warning: #B37400;
+  --color-danger: #C03636;
+  --color-info: #1D78A8;
+}
+
+.theme-dark {
+  color-scheme: dark;
+  --color-page: #0E1A17;
+  --color-card: #14251F;
+  --color-raised: #1B3128;
+  --color-border: #29443A;
+  --color-text: #EAF2EE;
+  --color-muted: #A9BDB4;
+  --color-action: #E3A82B;
+  --color-action-hover: #C99320;
+  --color-action-text: #0E1A17;
+  --color-success: #3FB67F;
+  --color-warning: #F2B33D;
+  --color-danger: #F26D6D;
+  --color-info: #5BB5E6;
+}
+
+body {
+  background-color: var(--color-page);
+  color: var(--color-text);
+  margin: 0;
+  padding: 0;
+}

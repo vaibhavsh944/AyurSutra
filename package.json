@@ -1,0 +1,15 @@
+{
+  "name": "ayursutra-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "frontend",
+    "patient-app"
+  ],
+  "scripts": {
+    "test:frontend": "npm run --prefix frontend test",
+    "test:patient": "npm run --prefix patient-app test",
+    "build:frontend": "npm run --prefix frontend build",
+    "build:patient": "npm run --prefix patient-app build"
+  }
+}

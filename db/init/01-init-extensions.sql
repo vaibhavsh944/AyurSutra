@@ -1,0 +1,10 @@
+-- AyurSutra Phase 0: Initialize Core PostgreSQL Extensions
+-- PRD Section 4 & Section 6.2 (P0-DB-8)
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "btree_gist";
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";
+CREATE EXTENSION IF NOT EXISTS "unaccent";
+CREATE EXTENSION IF NOT EXISTS "fuzzystrmatch";
+CREATE EXTENSION IF NOT EXISTS "vector";

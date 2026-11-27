@@ -1,0 +1,200 @@
+"""Batch CCRAS PDF Ingestion CLI for Model 2 (1024-dim pgvector + DocumentRegister).
+
+Registers official CCRAS PDFs from D:\\DL\\datasets\\model2_rag_docs\\ into
+document_register (DRAFT -> chunk preview -> ACTIVE only when --approved-by is set)
+and indexes 1024-dim chunks into ai_document / ai_chunk.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+from pathlib import Path
+
+import httpx
+from pypdf import PdfReader
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.app.db.session import SyncSessionLocal
+from backend.app.models.ai import AiChunk, AiDocument
+from backend.app.models.ai_governance import DocumentRegister
+from backend.app.schemas.ai_governance import DocumentRegisterCreate
+from backend.app.services.ai_governance_service import assert_governance_valid
+from backend.app.services.assistant_service import EMBEDDING_DIM, ingest_document
+from backend.app.services.model2_rag_service import register_document
+
+CCRAS_DOCS = [
+    ("CCRAS_Practical_Handbook_Panchakarma.pdf", "CCRAS Practical Handbook of Panchakarma Procedures", "SOP"),
+    ("CCRAS_Evidence_Based_Ayurvedic_Practice.pdf", "CCRAS Evidence Based Ayurvedic Clinical Practice", "CLINICAL_GUIDELINE"),
+    ("CCRAS_Clinical_Evaluation_Guidelines.pdf", "CCRAS General Guidelines for Clinical Evaluation", "CLINICAL_GUIDELINE"),
+    ("CCRAS_Prakriti_SOP_Manual.pdf", "CCRAS Prakriti Assessment SOP Manual", "SOP"),
+    ("CCRAS_STG_Dermatological_2026.pdf", "CCRAS Standard Treatment Guidelines - Dermatological (2026)", "CLINICAL_GUIDELINE"),
+    ("CCRAS_STG_Metabolic_Disorders.pdf", "CCRAS Standard Treatment Guidelines - Metabolic Disorders", "CLINICAL_GUIDELINE"),
+]
+
+
+def verify_ollama_embeddings_ready() -> None:
+    """Refuse real PDF ingestion if local 1024-dim Ollama embeddings are unreachable."""
+    ollama_url = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    embed_model = os.environ.get("OLLAMA_EMBED_MODEL", "qwen3-embedding:0.6b")
+    try:
+        r = httpx.post(
+            f"{ollama_url}/api/embeddings",
+            json={"model": embed_model, "prompt": "AyurSutra embedding readiness check"},
+            timeout=5.0,
+        )
+        if r.status_code != 200:
+            raise RuntimeError(f"Ollama returned HTTP {r.status_code}: {r.text[:200]}")
+        vec = r.json().get("embedding") or []
+        if len(vec) != EMBEDDING_DIM:
+            raise RuntimeError(
+                f"Embedding model '{embed_model}' returned dim={len(vec)}, expected {EMBEDDING_DIM}."
+            )
+    except Exception as exc:
+        raise RuntimeError(
+            f"Real PDF ingestion refused: local Ollama ({ollama_url}, model={embed_model}) is unreachable or invalid ({exc}). "
+            "Start Ollama and pull qwen3-embedding:0.6b, or pass --allow-hash-fallback for automated tests only."
+        ) from exc
+
+
+def ingest_ccras_directory(
+    db: Session,
+    pdf_dir: Path,
+    approved_by: str | None = None,
+    user_id: str = "admin",
+    device_id: str = "DEV-ADMIN-01",
+    allow_hash_fallback: bool = False,
+) -> list[dict]:
+    assert_governance_valid(db, "document:register")
+    if not allow_hash_fallback:
+        verify_ollama_embeddings_ready()
+
+    use_ollama = not allow_hash_fallback
+    results = []
+    for filename, title, doc_type in CCRAS_DOCS:
+        pdf_path = pdf_dir / filename
+        if not pdf_path.exists():
+            raise FileNotFoundError(f"Missing CCRAS PDF: {pdf_path}")
+
+        status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
+        if status_target == "ACTIVE":
+            existing_ai = db.scalars(
+                select(AiDocument).where(
+                    AiDocument.title == title,
+                    AiDocument.status == "ACTIVE",
+                    AiDocument.voided_at.is_(None),
+                )
+            ).first()
+            if existing_ai is not None:
+                existing_reg = db.scalars(
+                    select(DocumentRegister).where(
+                        DocumentRegister.title == title,
+                        DocumentRegister.status == "ACTIVE",
+                        DocumentRegister.voided_at.is_(None),
+                    )
+                ).first()
+                existing_chunks = len(
+                    db.scalars(
+                        select(AiChunk.id).where(
+                            AiChunk.document_id == existing_ai.id,
+                            AiChunk.voided_at.is_(None),
+                        )
+                    ).all()
+                )
+                results.append(
+                    {
+                        "filename": filename,
+                        "document_register_id": str(existing_reg.id) if existing_reg else "existing",
+                        "ai_document_id": str(existing_ai.id),
+                        "status": "SKIPPED_ALREADY_ACTIVE",
+                        "chunks": existing_chunks,
+                        "sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+                    }
+                )
+                continue
+
+        reader = PdfReader(str(pdf_path))
+        full_text = "\n\n".join((page.extract_text() or "").strip() for page in reader.pages if (page.extract_text() or "").strip())
+        if not full_text:
+            continue
+
+        doc_text = full_text[:600000]
+        req = DocumentRegisterCreate(
+            title=title,
+            doc_type=doc_type,
+            language="en",
+            version="1.0",
+            source=f"CCRAS Official Publication ({filename})",
+            approved_by=approved_by if status_target == "ACTIVE" else None,
+            copyright_note="CCRAS Official Clinical Guideline — Institutional Educational & Clinical Reference Permission Verified",
+            transliteration_enabled=True,
+            status=status_target,
+            content=doc_text,
+            is_demo=False,
+        )
+        doc_reg, preview = register_document(db, req, user_id=user_id, device_id=device_id)
+
+        ai_doc_id = None
+        if status_target == "ACTIVE":
+            ai_doc = ingest_document(
+                db=db,
+                title=title,
+                doc_type=doc_type,
+                content=doc_text,
+                language="en",
+                version="1.0",
+                approved_by=approved_by or user_id,
+                section_title=title,
+                is_demo=False,
+                user_id=user_id,
+                device_id=device_id,
+                use_ollama=use_ollama,
+            )
+            ai_doc_id = str(ai_doc.id)
+
+        results.append(
+            {
+                "filename": filename,
+                "document_register_id": str(doc_reg.id),
+                "ai_document_id": ai_doc_id,
+                "status": status_target,
+                "chunks": preview.total_chunks,
+                "sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+            }
+        )
+    return results
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs into AyurSutra Model 2 (1024-dim)")
+    parser.add_argument("--pdf-dir", default=Path("datasets/model2_rag_docs"), type=Path)
+    parser.add_argument("--approved-by", default=None, help="Approver staff ID; if omitted, stages as DRAFT")
+    parser.add_argument(
+        "--allow-hash-fallback",
+        action="store_true",
+        help="Allow deterministic hash fallback when Ollama is unreachable (for automated tests only)",
+    )
+    args = parser.parse_args()
+
+    with SyncSessionLocal() as db:
+        try:
+            res = ingest_ccras_directory(
+                db,
+                args.pdf_dir,
+                approved_by=args.approved_by,
+                allow_hash_fallback=args.allow_hash_fallback,
+            )
+            for r in res:
+                print(f"{r['filename']}: status={r['status']} chunks={r['chunks']} doc_reg={r['document_register_id']}")
+            return 0
+        except Exception as exc:
+            db.rollback()
+            print(f"INGESTION FAILED: {exc}", file=sys.stderr)
+            return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

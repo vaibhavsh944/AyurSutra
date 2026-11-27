@@ -1,0 +1,131 @@
+name: ayursutra
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ayursutra-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DB_PORT:-5439}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ayursutra}
+      POSTGRES_USER: ${POSTGRES_USER:-ayursutra_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayursutra_secure_pass}
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ayursutra_pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ayursutra_admin} -d ${POSTGRES_DB:-ayursutra}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ayursutra_net
+
+  ai_service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: ayursutra-ai
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AI_SERVICE_PORT:-8100}:8100"
+    environment:
+      PORT: 8100
+      HOST: 0.0.0.0
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      TZ: ${TZ:-Asia/Kolkata}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - ayursutra_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ayursutra-backend
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-4100}:4100"
+    environment:
+      PORT: 4100
+      HOST: 0.0.0.0
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      TZ: ${TZ:-Asia/Kolkata}
+      DATABASE_URL: ${CONTAINER_DATABASE_URL:-postgresql+asyncpg://ayursutra_app:ayursutra_app_pass@db:5432/ayursutra}
+      DATABASE_MIGRATION_URL: ${CONTAINER_DATABASE_MIGRATION_URL:-postgresql+psycopg2://ayursutra_owner:ayursutra_owner_pass@db:5432/ayursutra}
+      AI_SERVICE_URL: ${CONTAINER_AI_SERVICE_URL:-http://ai_service:8100}
+      FIREBASE_WEB_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+      FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-gemma4:e4b}
+      OLLAMA_DISABLE_THINKING: ${OLLAMA_DISABLE_THINKING:-true}
+      OLLAMA_USE_LIVE_LLM: ${OLLAMA_USE_LIVE_LLM:-true}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+      ai_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4100/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - ayursutra_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ayursutra-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5179}:5179"
+    environment:
+      PORT: 5179
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4100/api/v1}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ayursutra_net
+
+  patient_app:
+    build:
+      context: .
+      dockerfile: patient-app/Dockerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+    container_name: ayursutra-patient-app
+    restart: unless-stopped
+    ports:
+      - "${PATIENT_APP_PORT:-5180}:5180"
+    environment:
+      PORT: 5180
+      VITE_PROXY_TARGET: http://backend:4100
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ayursutra_net
+
+networks:
+  ayursutra_net:
+    name: ayursutra_net
+    driver: bridge
+
+volumes:
+  ayursutra_pgdata:
+    name: ayursutra_pgdata

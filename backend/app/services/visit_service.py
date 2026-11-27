@@ -1,0 +1,275 @@
+"""AyurSutra Visit Check-In, Token Allocation, and Live Queue Service.
+
+PRD Phase 1 Section 4.4, Section 4.6, Section 4.7, Section 6.1, Section 6.3, Section 8, Section 11 (WP1.6):
+- Visit creation: V-YYMMDD-NNNN, unique per arrival.
+- Tokens: 1 to 999, restarting daily per counter.
+- Deterministic token colour (6 colours) and symbol (8 symbols) mapping.
+- VIP designation restricted to SUPERVISOR (permission visit:set_vip).
+- Emergency temporary registration.
+- Void-with-reason pattern (token never reused, visible to auditors).
+- LEFT_WITHOUT_SEEN workflow (does not block future visits).
+"""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from typing import Any
+
+from backend.app.models.patient import Patient
+from backend.app.models.visit import RegistrationTiming, Visit
+from backend.app.services.audit import sync_log_event
+from backend.app.services.id_service import generate_token, generate_visit_id
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+TOKEN_COLOURS = ["Red", "Blue", "Green", "Yellow", "Orange", "Purple"]
+TOKEN_SYMBOLS = ["Lotus", "Sun", "Tree", "Lamp", "Leaf", "Moon", "Star", "Conch"]
+
+
+def get_token_colour(token_number: int) -> str:
+    """Fixed deterministic mapping: 6 repeating colours."""
+    return TOKEN_COLOURS[(token_number - 1) % len(TOKEN_COLOURS)]
+
+
+def get_token_symbol(token_number: int) -> str:
+    """Fixed deterministic mapping: 8 repeating symbols."""
+    return TOKEN_SYMBOLS[(token_number - 1) % len(TOKEN_SYMBOLS)]
+
+
+def create_visit(
+    db: Session,
+    patient_uhid: str,
+    service_code: str,
+    visit_type: str,
+    payment_category_code: str,
+    counter_code: str,
+    user_id: str,
+    device_id: str,
+    user_permissions: set[str],
+    priority_reason_code: str | None = None,
+    who_answered: str = "PATIENT",
+    flow_started_at: datetime | None = None,
+    check_in_pressed_at: datetime | None = None,
+    patient_kind: str = "RETURNING",
+    date_val: date | None = None,
+) -> Visit:
+    """Check in patient, issue Visit ID and token, and add to reception live queue.
+
+    PRD Section 4.4 & Section 4.6:
+    - Enforces VIP permission rule: SUPERVISOR only (visit:set_vip).
+    - Enforces daily counter token sequence (1 to 999).
+    """
+    # 1. VIP rule check (PRD Section 3 & 4.4: RECEPTION cannot set VIP. SUPERVISOR can.)
+    if visit_type == "VIP":
+        if "visit:set_vip" not in user_permissions:
+            raise PermissionError(
+                "VIP visit designation requires SUPERVISOR privilege ('visit:set_vip')."
+            )
+
+    # 2. Priority reason validation
+    if visit_type == "PRIORITY" and not priority_reason_code:
+        raise ValueError("Priority visit requires a valid priority reason from the master list.")
+
+    # 3. Verify Patient exists
+    patient = db.scalars(select(Patient).where(Patient.uhid == patient_uhid)).first()
+    if not patient:
+        raise ValueError(f"Patient with UHID '{patient_uhid}' not found.")
+
+    # 4. Generate Visit ID (V-YYMMDD-NNNN) and Token
+    visit_id = generate_visit_id(db, date_val=date_val)
+    token_num = generate_token(db, counter_id=counter_code, date_val=date_val)
+    if token_num > 999:
+        raise ValueError(f"Daily token limit (999) reached for counter '{counter_code}'.")
+
+    colour = get_token_colour(token_num)
+    symbol = get_token_symbol(token_num)
+
+    now = datetime.now(UTC)
+    pressed_time = check_in_pressed_at or now
+    started_time = flow_started_at or now
+
+    # 5. Create Visit row
+    visit = Visit(
+        visit_id=visit_id,
+        patient_uhid=patient_uhid,
+        service_code=service_code,
+        visit_type=visit_type,
+        priority_reason_code=priority_reason_code,
+        payment_category_code=payment_category_code,
+        counter_code=counter_code,
+        token_number=token_num,
+        token_colour=colour,
+        token_symbol=symbol,
+        status="CHECKED_IN",
+        who_answered=who_answered,
+        source="LIVE",
+        check_in_time=pressed_time,
+        flow_started_at=started_time,
+        check_in_pressed_at=pressed_time,
+        created_by=user_id,
+        created_device=device_id,
+        updated_by=user_id,
+    )
+    db.add(visit)
+    db.flush()
+
+    # 6. Record Registration Timing
+    duration = Decimal(str(max(0.1, (pressed_time - started_time).total_seconds())))
+    timing = RegistrationTiming(
+        visit_id=visit_id,
+        patient_kind=patient_kind,
+        flow_started=started_time,
+        check_in_pressed=pressed_time,
+        duration_seconds=duration,
+        created_by=user_id,
+        created_device=device_id,
+        updated_by=user_id,
+    )
+    db.add(timing)
+    db.flush()
+
+    # 7. Audit Log
+    sync_log_event(
+        session=db,
+        entity_type="visit",
+        entity_id=visit_id,
+        action="visit_check_in",
+        user_id=user_id,
+        device_id=device_id,
+        new_value={
+            "visit_id": visit_id,
+            "patient_uhid": patient_uhid,
+            "token": token_num,
+            "counter": counter_code,
+            "service": service_code,
+            "visit_type": visit_type,
+            "duration_sec": float(duration),
+        },
+    )
+    return visit
+
+
+def void_visit(
+    db: Session,
+    visit_id: str,
+    void_reason_code: str,
+    user_id: str,
+    device_id: str,
+) -> Visit:
+    """Void a wrong visit with reason. Token is never reused (PRD Section 4.8)."""
+    stmt = select(Visit).where(Visit.visit_id == visit_id, Visit.voided_at.is_(None))
+    visit = db.scalars(stmt).first()
+    if not visit:
+        raise ValueError(f"Active visit with ID '{visit_id}' not found.")
+
+    visit.status = "VOIDED"
+    visit.voided_at = datetime.now(UTC)
+    visit.voided_by = user_id
+    visit.void_reason_code = void_reason_code
+    visit.updated_by = user_id
+    visit.version += 1
+
+    sync_log_event(
+        session=db,
+        entity_type="visit",
+        entity_id=visit_id,
+        action="visit_voided",
+        user_id=user_id,
+        device_id=device_id,
+        new_value={
+            "visit_id": visit_id,
+            "void_reason_code": void_reason_code,
+            "token": visit.token_number,
+        },
+    )
+    return visit
+
+
+def mark_left_without_seen(
+    db: Session,
+    visit_id: str,
+    user_id: str,
+    device_id: str,
+) -> Visit:
+    """Mark patient left without seen. Stores time, does not block future visits (PRD Section 6.3)."""
+    stmt = select(Visit).where(Visit.visit_id == visit_id, Visit.voided_at.is_(None))
+    visit = db.scalars(stmt).first()
+    if not visit:
+        raise ValueError(f"Active visit with ID '{visit_id}' not found.")
+
+    visit.status = "LEFT_WITHOUT_SEEN"
+    visit.left_at = datetime.now(UTC)
+    visit.updated_by = user_id
+    visit.version += 1
+
+    sync_log_event(
+        session=db,
+        entity_type="visit",
+        entity_id=visit_id,
+        action="visit_left_without_seen",
+        user_id=user_id,
+        device_id=device_id,
+        new_value={
+            "visit_id": visit_id,
+            "left_at": visit.left_at.isoformat(),
+        },
+    )
+    return visit
+
+
+def get_live_queue(
+    db: Session,
+    service_code: str | None = None,
+    counter_code: str | None = None,
+) -> list[dict[str, Any]]:
+    """Retrieve today's active visits on live queue sorted by priority then token.
+
+    PRD Section 6.3:
+    Token, name, age, gender, visit type, priority flag, service, minutes waiting, status.
+    Sorts by visit type priority (EMERGENCY -> VIP -> PRIORITY -> OPD), then token.
+    """
+    stmt = (
+        select(Visit, Patient)
+        .join(Patient, Patient.uhid == Visit.patient_uhid)
+        .where(
+            Visit.status == "CHECKED_IN",
+            Visit.voided_at.is_(None),
+        )
+    )
+    if service_code:
+        stmt = stmt.where(Visit.service_code == service_code)
+    if counter_code:
+        stmt = stmt.where(Visit.counter_code == counter_code)
+
+    now = datetime.now(UTC)
+    rows = db.execute(stmt).all()
+
+    type_order = {"EMERGENCY": 0, "VIP": 1, "PRIORITY": 2, "OPD": 3, "IPD": 4}
+
+    queue_items: list[dict[str, Any]] = []
+    for visit, patient in rows:
+        waiting_minutes = int((now - visit.check_in_time).total_seconds() / 60)
+        queue_items.append(
+            {
+                "visit_id": visit.visit_id,
+                "token_number": visit.token_number,
+                "token_series": visit.token_series,
+                "token_colour": visit.token_colour,
+                "token_symbol": visit.token_symbol,
+                "name": patient.name_original,
+                "age": patient.estimated_age_years,
+                "gender": patient.gender,
+                "visit_type": visit.visit_type,
+                "priority_flag": visit.visit_type in ("PRIORITY", "VIP", "EMERGENCY"),
+                "priority_reason": visit.priority_reason_code,
+                "service": visit.service_code,
+                "minutes_waiting": waiting_minutes,
+                "status": visit.status,
+                "check_in_time": visit.check_in_time.isoformat(),
+            }
+        )
+
+    # Sort by priority order, then token number
+    queue_items.sort(
+        key=lambda item: (type_order.get(item["visit_type"], 99), item["token_number"])
+    )
+    return queue_items

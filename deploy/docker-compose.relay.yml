@@ -1,0 +1,28 @@
+name: ayursutra-relay
+
+services:
+  relay:
+    build:
+      context: ../relay-service
+      dockerfile: Dockerfile
+    container_name: ayursutra-relay-dmz
+    restart: unless-stopped
+    ports:
+      - "${RELAY_PORT:-4200}:4200"
+    environment:
+      PORT: 4200
+      HOST: 0.0.0.0
+      RELAY_DB_PATH: /data/relay.db
+      RELAY_HMAC_SECRET: ${RELAY_HMAC_SECRET:-ayursutra_dmz_hmac_secret_2026}
+      RELAY_SYNC_TOKEN: ${RELAY_SYNC_TOKEN:-ayursutra_relay_sync_auth_token_secret_xyz}
+    volumes:
+      - relay_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  relay_data:
+    name: ayursutra_relay_data

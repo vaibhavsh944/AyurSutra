@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/NotoSans-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('/fonts/NotoSansKannada-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Devanagari';
+  src: url('/fonts/NotoSansDevanagari-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   AyurSutra Doctor-Ready Design Tokens (PRD Section 5.1)
+   Dark (Default) and Light Themes
+   ========================================================================== */
+
+:root,
+.theme-dark {
+  color-scheme: dark;
+  --color-page: #0E1A17;
+  --color-card: #14251F;
+  --color-raised: #1B3128;
+  --color-border: #29443A;
+  --color-text: #EAF2EE;
+  --color-muted: #A9BDB4;
+  --color-action: #E3A82B;
+  --color-action-hover: #C99320;
+  --color-action-text: #0E1A17;
+  --color-success: #3FB67F;
+  --color-warning: #F2B33D;
+  --color-danger: #F26D6D;
+  --color-info: #5BB5E6;
+}
+
+.theme-light {
+  color-scheme: light;
+  --color-page: #F4F1EA;
+  --color-card: #FFFFFF;
+  --color-raised: #FFFFFF;
+  --color-border: #DDD6C8;
+  --color-text: #1D2B26;
+  --color-muted: #55655E;
+  --color-action: #1F6B4F;
+  --color-action-hover: #17523C;
+  --color-action-text: #FFFFFF;
+  --color-success: #1E7A52;
+  --color-warning: #A66A00;
+  --color-danger: #B3261E;
+  --color-info: #1A6FA3;
+}
+
+/* Therapist High-Contrast Mode (PRD Section 5.1: Minimum 7:1 contrast) */
+.theme-therapist {
+  color-scheme: dark;
+  --color-page: #050B09;
+  --color-card: #0A1612;
+  --color-raised: #11221C;
+  --color-border: #3A6152;
+  --color-text: #FFFFFF;
+  --color-muted: #C5D8CF;
+  --color-action: #FFB703;
+  --color-action-hover: #E09F00;
+  --color-action-text: #000000;
+  --color-success: #4ADE80;
+  --color-warning: #FACC15;
+  --color-danger: #F87171;
+  --color-info: #38BDF8;
+}
+
+/* Seamless Full-Window Coverage (Zero white gaps or overscroll margins) */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--color-page);
+  color: var(--color-text);
+  font-family: 'Noto Sans', 'Noto Sans Kannada', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* Custom Scrollbars matching the hospital theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-page);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted);
+}

@@ -1,0 +1,576 @@
+{
+  "form_code": "PRAKRITI_ASSESSMENT",
+  "form_version": "NIMHANS_BPI_V1",
+  "status": "DRAFT",
+  "source": "NIMHANS Brief Prakriti Inventory (Zenodo 17607907)",
+  "question_count": 21,
+  "fields": [
+    {
+      "code": "q001",
+      "source_attribute": "skinType",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Skin type",
+        "kn": "Skin type",
+        "hi": "Skin type",
+        "mr": "Skin type"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q002",
+      "source_attribute": "hairType",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Hair type",
+        "kn": "Hair type",
+        "hi": "Hair type",
+        "mr": "Hair type"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q003",
+      "source_attribute": "bodyMovement",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Body movement",
+        "kn": "Body movement",
+        "hi": "Body movement",
+        "mr": "Body movement"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q004",
+      "source_attribute": "physicalEndurance",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Physical endurance",
+        "kn": "Physical endurance",
+        "hi": "Physical endurance",
+        "mr": "Physical endurance"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q005",
+      "source_attribute": "infectionResistance",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Resistance to infections",
+        "kn": "Resistance to infections",
+        "hi": "Resistance to infections",
+        "mr": "Resistance to infections"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q006",
+      "source_attribute": "appetite",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Appetite",
+        "kn": "Appetite",
+        "hi": "Appetite",
+        "mr": "Appetite"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q007",
+      "source_attribute": "foodQuantity",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Food quantity",
+        "kn": "Food quantity",
+        "hi": "Food quantity",
+        "mr": "Food quantity"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q008",
+      "source_attribute": "thirst",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Thirst",
+        "kn": "Thirst",
+        "hi": "Thirst",
+        "mr": "Thirst"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q009",
+      "source_attribute": "sweat",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Sweating pattern",
+        "kn": "Sweating pattern",
+        "hi": "Sweating pattern",
+        "mr": "Sweating pattern"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q010",
+      "source_attribute": "memory",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Memory",
+        "kn": "Memory",
+        "hi": "Memory",
+        "mr": "Memory"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q011",
+      "source_attribute": "sleep",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Sleep pattern",
+        "kn": "Sleep pattern",
+        "hi": "Sleep pattern",
+        "mr": "Sleep pattern"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q012",
+      "source_attribute": "tempSensitivity",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Temperature sensitivity",
+        "kn": "Temperature sensitivity",
+        "hi": "Temperature sensitivity",
+        "mr": "Temperature sensitivity"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q013",
+      "source_attribute": "workInitiative",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Work initiative",
+        "kn": "Work initiative",
+        "hi": "Work initiative",
+        "mr": "Work initiative"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q014",
+      "source_attribute": "emotArousability",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Emotional arousability",
+        "kn": "Emotional arousability",
+        "hi": "Emotional arousability",
+        "mr": "Emotional arousability"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q015",
+      "source_attribute": "speechPatterns",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Speech patterns",
+        "kn": "Speech patterns",
+        "hi": "Speech patterns",
+        "mr": "Speech patterns"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q016",
+      "source_attribute": "competitiveness",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Competitiveness",
+        "kn": "Competitiveness",
+        "hi": "Competitiveness",
+        "mr": "Competitiveness"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q017",
+      "source_attribute": "bowelHabits",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Bowel habits",
+        "kn": "Bowel habits",
+        "hi": "Bowel habits",
+        "mr": "Bowel habits"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q018",
+      "source_attribute": "weightLossTendency",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Weight loss tendency",
+        "kn": "Weight loss tendency",
+        "hi": "Weight loss tendency",
+        "mr": "Weight loss tendency"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q019",
+      "source_attribute": "distractibility",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Distractibility",
+        "kn": "Distractibility",
+        "hi": "Distractibility",
+        "mr": "Distractibility"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q020",
+      "source_attribute": "emotTemperament",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Emotional temperament",
+        "kn": "Emotional temperament",
+        "hi": "Emotional temperament",
+        "mr": "Emotional temperament"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    },
+    {
+      "code": "q021",
+      "source_attribute": "tastePreference",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Taste preference",
+        "kn": "Taste preference",
+        "hi": "Taste preference",
+        "mr": "Taste preference"
+      },
+      "options": [
+        {
+          "code": "K",
+          "label_en": "Kapha trait"
+        },
+        {
+          "code": "P",
+          "label_en": "Pitta trait"
+        },
+        {
+          "code": "V",
+          "label_en": "Vata trait"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3500 @@
+{
+  "form_code": "PRAKRITI_ASSESSMENT",
+  "form_version": "CSIR_PRAKRITI_V1",
+  "status": "DRAFT",
+  "source": "CSIR-IGIB / Tiwari et al. PLOS ONE 2017",
+  "question_count": 133,
+  "fields": [
+    {
+      "code": "q001",
+      "source_attribute": "bodyBuild_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bodyBuild Size",
+        "kn": "bodyBuild Size",
+        "hi": "bodyBuild Size",
+        "mr": "bodyBuild Size"
+      },
+      "options": [
+        {
+          "code": "Moderatelydeveloped",
+          "label_en": "Moderatelydeveloped"
+        },
+        {
+          "code": "Weaklydeveloped",
+          "label_en": "Weaklydeveloped"
+        },
+        {
+          "code": "Welldeveloped",
+          "label_en": "Welldeveloped"
+        }
+      ]
+    },
+    {
+      "code": "q002",
+      "source_attribute": "bodyFrame_Breadth",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bodyFrame Breadth",
+        "kn": "bodyFrame Breadth",
+        "hi": "bodyFrame Breadth",
+        "mr": "bodyFrame Breadth"
+      },
+      "options": [
+        {
+          "code": "Broad",
+          "label_en": "Broad"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Thin/Narrow",
+          "label_en": "Thin/Narrow"
+        }
+      ]
+    },
+    {
+      "code": "q003",
+      "source_attribute": "bodyFrame_Length",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bodyFrame Length",
+        "kn": "bodyFrame Length",
+        "hi": "bodyFrame Length",
+        "mr": "bodyFrame Length"
+      },
+      "options": [
+        {
+          "code": "Long",
+          "label_en": "Long"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Tooshort/Toolong",
+          "label_en": "Tooshort/Toolong"
+        }
+      ]
+    },
+    {
+      "code": "q004",
+      "source_attribute": "bodyHair_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bodyHair Color",
+        "kn": "bodyHair Color",
+        "hi": "bodyHair Color",
+        "mr": "bodyHair Color"
+      },
+      "options": [
+        {
+          "code": "Black",
+          "label_en": "Black"
+        },
+        {
+          "code": "DarkBrown",
+          "label_en": "DarkBrown"
+        },
+        {
+          "code": "Dusky",
+          "label_en": "Dusky"
+        },
+        {
+          "code": "LightBrown",
+          "label_en": "LightBrown"
+        }
+      ]
+    },
+    {
+      "code": "q005",
+      "source_attribute": "chest_Breadth",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "chest Breadth",
+        "kn": "chest Breadth",
+        "hi": "chest Breadth",
+        "mr": "chest Breadth"
+      },
+      "options": [
+        {
+          "code": "Broad",
+          "label_en": "Broad"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Thin/Narrow",
+          "label_en": "Thin/Narrow"
+        }
+      ]
+    },
+    {
+      "code": "q006",
+      "source_attribute": "eye_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eye Color",
+        "kn": "eye Color",
+        "hi": "eye Color",
+        "mr": "eye Color"
+      },
+      "options": [
+        {
+          "code": "Black",
+          "label_en": "Black"
+        },
+        {
+          "code": "DarkBrown",
+          "label_en": "DarkBrown"
+        },
+        {
+          "code": "Grayish",
+          "label_en": "Grayish"
+        },
+        {
+          "code": "LightBrown",
+          "label_en": "LightBrown"
+        }
+      ]
+    },
+    {
+      "code": "q007",
+      "source_attribute": "eye_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eye Size",
+        "kn": "eye Size",
+        "hi": "eye Size",
+        "mr": "eye Size"
+      },
+      "options": [
+        {
+          "code": "Moderatelydeveloped",
+          "label_en": "Moderatelydeveloped"
+        },
+        {
+          "code": "Weaklydeveloped",
+          "label_en": "Weaklydeveloped"
+        },
+        {
+          "code": "Welldeveloped",
+          "label_en": "Welldeveloped"
+        }
+      ]
+    },
+    {
+      "code": "q008",
+      "source_attribute": "eye_Symmetry",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eye Symmetry",
+        "kn": "eye Symmetry",
+        "hi": "eye Symmetry",
+        "mr": "eye Symmetry"
+      },
+      "options": [
+        {
+          "code": "Disproportionate",
+          "label_en": "Disproportionate"
+        },
+        {
+          "code": "Proportionate",
+          "label_en": "Proportionate"
+        }
+      ]
+    },
+    {
+      "code": "q009",
+      "source_attribute": "eyebrow_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eyebrow Size",
+        "kn": "eyebrow Size",
+        "hi": "eyebrow Size",
+        "mr": "eyebrow Size"
+      },
+      "options": [
+        {
+          "code": "Large",
+          "label_en": "Large"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Small",
+          "label_en": "Small"
+        }
+      ]
+    },
+    {
+      "code": "q010",
+      "source_attribute": "eyelash_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eyelash Size",
+        "kn": "eyelash Size",
+        "hi": "eyelash Size",
+        "mr": "eyelash Size"
+      },
+      "options": [
+        {
+          "code": "Large",
+          "label_en": "Large"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Small",
+          "label_en": "Small"
+        }
+      ]
+    },
+    {
+      "code": "q011",
+      "source_attribute": "face_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "face Size",
+        "kn": "face Size",
+        "hi": "face Size",
+        "mr": "face Size"
+      },
+      "options": [
+        {
+          "code": "Moderatelydeveloped",
+          "label_en": "Moderatelydeveloped"
+        },
+        {
+          "code": "Weaklydeveloped",
+          "label_en": "Weaklydeveloped"
+        },
+        {
+          "code": "Welldeveloped",
+          "label_en": "Welldeveloped"
+        }
+      ]
+    },
+    {
+      "code": "q012",
+      "source_attribute": "forehead_Breadth",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "forehead Breadth",
+        "kn": "forehead Breadth",
+        "hi": "forehead Breadth",
+        "mr": "forehead Breadth"
+      },
+      "options": [
+        {
+          "code": "Broad",
+          "label_en": "Broad"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Thin/Narrow",
+          "label_en": "Thin/Narrow"
+        }
+      ]
+    },
+    {
+      "code": "q013",
+      "source_attribute": "forehead_Length",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "forehead Length",
+        "kn": "forehead Length",
+        "hi": "forehead Length",
+        "mr": "forehead Length"
+      },
+      "options": [
+        {
+          "code": "Long",
+          "label_en": "Long"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Tooshort/Toolong",
+          "label_en": "Tooshort/Toolong"
+        }
+      ]
+    },
+    {
+      "code": "q014",
+      "source_attribute": "hair_Growth",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Growth",
+        "kn": "hair Growth",
+        "hi": "hair Growth",
+        "mr": "hair Growth"
+      },
+      "options": [
+        {
+          "code": "Dense",
+          "label_en": "Dense"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        },
+        {
+          "code": "Scanty",
+          "label_en": "Scanty"
+        }
+      ]
+    },
+    {
+      "code": "q015",
+      "source_attribute": "hair_Nature",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Nature",
+        "kn": "hair Nature",
+        "hi": "hair Nature",
+        "mr": "hair Nature"
+      },
+      "options": [
+        {
+          "code": "Dry",
+          "label_en": "Dry"
+        },
+        {
+          "code": "Normal",
+          "label_en": "Normal"
+        },
+        {
+          "code": "Oily",
+          "label_en": "Oily"
+        },
+        {
+          "code": "Seasonal/Variable",
+          "label_en": "Seasonal/Variable"
+        }
+      ]
+    },
+    {
+      "code": "q016",
+      "source_attribute": "hair_Type",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Type",
+        "kn": "hair Type",
+        "hi": "hair Type",
+        "mr": "hair Type"
+      },
+      "options": [
+        {
+          "code": "Thick",
+          "label_en": "Thick"
+        },
+        {
+          "code": "Thin",
+          "label_en": "Thin"
+        }
+      ]
+    },
+    {
+      "code": "q017",
+      "source_attribute": "hands_Length",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hands Length",
+        "kn": "hands Length",
+        "hi": "hands Length",
+        "mr": "hands Length"
+      },
+      "options": [
+        {
+          "code": "Long",
+          "label_en": "Long"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Tooshort/Toolong",
+          "label_en": "Tooshort/Toolong"
+        }
+      ]
+    },
+    {
+      "code": "q018",
+      "source_attribute": "joint_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "joint Size",
+        "kn": "joint Size",
+        "hi": "joint Size",
+        "mr": "joint Size"
+      },
+      "options": [
+        {
+          "code": "Moderatelydeveloped",
+          "label_en": "Moderatelydeveloped"
+        },
+        {
+          "code": "Weaklydeveloped",
+          "label_en": "Weaklydeveloped"
+        },
+        {
+          "code": "Welldeveloped",
+          "label_en": "Welldeveloped"
+        }
+      ]
+    },
+    {
+      "code": "q019",
+      "source_attribute": "leg_Length",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "leg Length",
+        "kn": "leg Length",
+        "hi": "leg Length",
+        "mr": "leg Length"
+      },
+      "options": [
+        {
+          "code": "Long",
+          "label_en": "Long"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Tooshort/Toolong",
+          "label_en": "Tooshort/Toolong"
+        }
+      ]
+    },
+    {
+      "code": "q020",
+      "source_attribute": "lip_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lip Size",
+        "kn": "lip Size",
+        "hi": "lip Size",
+        "mr": "lip Size"
+      },
+      "options": [
+        {
+          "code": "Large",
+          "label_en": "Large"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Small",
+          "label_en": "Small"
+        }
+      ]
+    },
+    {
+      "code": "q021",
+      "source_attribute": "lips_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lips Color",
+        "kn": "lips Color",
+        "hi": "lips Color",
+        "mr": "lips Color"
+      },
+      "options": [
+        {
+          "code": "Dark",
+          "label_en": "Dark"
+        },
+        {
+          "code": "PaleYellow",
+          "label_en": "PaleYellow"
+        },
+        {
+          "code": "Pink",
+          "label_en": "Pink"
+        },
+        {
+          "code": "Reddish",
+          "label_en": "Reddish"
+        }
+      ]
+    },
+    {
+      "code": "q022",
+      "source_attribute": "nails_color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "nails color",
+        "kn": "nails color",
+        "hi": "nails color",
+        "mr": "nails color"
+      },
+      "options": [
+        {
+          "code": "PaleYellow",
+          "label_en": "PaleYellow"
+        },
+        {
+          "code": "Pink",
+          "label_en": "Pink"
+        },
+        {
+          "code": "Reddish",
+          "label_en": "Reddish"
+        }
+      ]
+    },
+    {
+      "code": "q023",
+      "source_attribute": "nails_Length",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "nails Length",
+        "kn": "nails Length",
+        "hi": "nails Length",
+        "mr": "nails Length"
+      },
+      "options": [
+        {
+          "code": "Long",
+          "label_en": "Long"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Tooshort/TooLong",
+          "label_en": "Tooshort/TooLong"
+        }
+      ]
+    },
+    {
+      "code": "q024",
+      "source_attribute": "palate_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "palate Color",
+        "kn": "palate Color",
+        "hi": "palate Color",
+        "mr": "palate Color"
+      },
+      "options": [
+        {
+          "code": "PaleYellow",
+          "label_en": "PaleYellow"
+        },
+        {
+          "code": "Pink",
+          "label_en": "Pink"
+        },
+        {
+          "code": "Reddish",
+          "label_en": "Reddish"
+        }
+      ]
+    },
+    {
+      "code": "q025",
+      "source_attribute": "palms_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "palms Color",
+        "kn": "palms Color",
+        "hi": "palms Color",
+        "mr": "palms Color"
+      },
+      "options": [
+        {
+          "code": "Dark",
+          "label_en": "Dark"
+        },
+        {
+          "code": "PaleYellow",
+          "label_en": "PaleYellow"
+        },
+        {
+          "code": "Pink",
+          "label_en": "Pink"
+        },
+        {
+          "code": "Reddish",
+          "label_en": "Reddish"
+        }
+      ]
+    },
+    {
+      "code": "q026",
+      "source_attribute": "scalpHair_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "scalpHair Color",
+        "kn": "scalpHair Color",
+        "hi": "scalpHair Color",
+        "mr": "scalpHair Color"
+      },
+      "options": [
+        {
+          "code": "Black",
+          "label_en": "Black"
+        },
+        {
+          "code": "DarkBrown",
+          "label_en": "DarkBrown"
+        },
+        {
+          "code": "Dusky",
+          "label_en": "Dusky"
+        },
+        {
+          "code": "LightBrown",
+          "label_en": "LightBrown"
+        }
+      ]
+    },
+    {
+      "code": "q027",
+      "source_attribute": "shoulder_Breadth",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "shoulder Breadth",
+        "kn": "shoulder Breadth",
+        "hi": "shoulder Breadth",
+        "mr": "shoulder Breadth"
+      },
+      "options": [
+        {
+          "code": "Broad",
+          "label_en": "Broad"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Thin/Narrow",
+          "label_en": "Thin/Narrow"
+        }
+      ]
+    },
+    {
+      "code": "q028",
+      "source_attribute": "skin_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin Color",
+        "kn": "skin Color",
+        "hi": "skin Color",
+        "mr": "skin Color"
+      },
+      "options": [
+        {
+          "code": "Dark",
+          "label_en": "Dark"
+        },
+        {
+          "code": "FairPaleYellow",
+          "label_en": "FairPaleYellow"
+        },
+        {
+          "code": "FairPink",
+          "label_en": "FairPink"
+        },
+        {
+          "code": "FairReddish",
+          "label_en": "FairReddish"
+        },
+        {
+          "code": "Whitish",
+          "label_en": "Whitish"
+        }
+      ]
+    },
+    {
+      "code": "q029",
+      "source_attribute": "skin_Nature",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin Nature",
+        "kn": "skin Nature",
+        "hi": "skin Nature",
+        "mr": "skin Nature"
+      },
+      "options": [
+        {
+          "code": "Dry",
+          "label_en": "Dry"
+        },
+        {
+          "code": "Normal",
+          "label_en": "Normal"
+        },
+        {
+          "code": "Oily",
+          "label_en": "Oily"
+        },
+        {
+          "code": "Seasonal/Variable",
+          "label_en": "Seasonal/Variable"
+        }
+      ]
+    },
+    {
+      "code": "q030",
+      "source_attribute": "skin_Type",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin Type",
+        "kn": "skin Type",
+        "hi": "skin Type",
+        "mr": "skin Type"
+      },
+      "options": [
+        {
+          "code": "Thick",
+          "label_en": "Thick"
+        },
+        {
+          "code": "Thin",
+          "label_en": "Thin"
+        }
+      ]
+    },
+    {
+      "code": "q031",
+      "source_attribute": "soles_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "soles Color",
+        "kn": "soles Color",
+        "hi": "soles Color",
+        "mr": "soles Color"
+      },
+      "options": [
+        {
+          "code": "Dark",
+          "label_en": "Dark"
+        },
+        {
+          "code": "PaleYellow",
+          "label_en": "PaleYellow"
+        },
+        {
+          "code": "Pink",
+          "label_en": "Pink"
+        },
+        {
+          "code": "Reddish",
+          "label_en": "Reddish"
+        }
+      ]
+    },
+    {
+      "code": "q032",
+      "source_attribute": "teeth_Color",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Color",
+        "kn": "teeth Color",
+        "hi": "teeth Color",
+        "mr": "teeth Color"
+      },
+      "options": [
+        {
+          "code": "Dull/Blackish",
+          "label_en": "Dull/Blackish"
+        },
+        {
+          "code": "MilkyWhite",
+          "label_en": "MilkyWhite"
+        },
+        {
+          "code": "Yellowish",
+          "label_en": "Yellowish"
+        }
+      ]
+    },
+    {
+      "code": "q033",
+      "source_attribute": "teeth_Shape",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Shape",
+        "kn": "teeth Shape",
+        "hi": "teeth Shape",
+        "mr": "teeth Shape"
+      },
+      "options": [
+        {
+          "code": "Irregular",
+          "label_en": "Irregular"
+        },
+        {
+          "code": "Regular",
+          "label_en": "Regular"
+        }
+      ]
+    },
+    {
+      "code": "q034",
+      "source_attribute": "teeth_Shape_Even",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Shape Even",
+        "kn": "teeth Shape Even",
+        "hi": "teeth Shape Even",
+        "mr": "teeth Shape Even"
+      },
+      "options": [
+        {
+          "code": "Even",
+          "label_en": "Even"
+        },
+        {
+          "code": "Uneven",
+          "label_en": "Uneven"
+        }
+      ]
+    },
+    {
+      "code": "q035",
+      "source_attribute": "teeth_Size",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Size",
+        "kn": "teeth Size",
+        "hi": "teeth Size",
+        "mr": "teeth Size"
+      },
+      "options": [
+        {
+          "code": "Large",
+          "label_en": "Large"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "TooLarge",
+          "label_en": "TooLarge"
+        },
+        {
+          "code": "TooSmall",
+          "label_en": "TooSmall"
+        }
+      ]
+    },
+    {
+      "code": "q036",
+      "source_attribute": "appetite_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "appetite Amount",
+        "kn": "appetite Amount",
+        "hi": "appetite Amount",
+        "mr": "appetite Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q037",
+      "source_attribute": "appetite_Frequency",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "appetite Frequency",
+        "kn": "appetite Frequency",
+        "hi": "appetite Frequency",
+        "mr": "appetite Frequency"
+      },
+      "options": [
+        {
+          "code": "Irregular",
+          "label_en": "Irregular"
+        },
+        {
+          "code": "Regular",
+          "label_en": "Regular"
+        }
+      ]
+    },
+    {
+      "code": "q038",
+      "source_attribute": "bladder_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bladder Amount",
+        "kn": "bladder Amount",
+        "hi": "bladder Amount",
+        "mr": "bladder Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q039",
+      "source_attribute": "bladder_Frequency",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bladder Frequency",
+        "kn": "bladder Frequency",
+        "hi": "bladder Frequency",
+        "mr": "bladder Frequency"
+      },
+      "options": [
+        {
+          "code": "Irregular",
+          "label_en": "Irregular"
+        },
+        {
+          "code": "Regular",
+          "label_en": "Regular"
+        }
+      ]
+    },
+    {
+      "code": "q040",
+      "source_attribute": "body_Odour",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "body Odour",
+        "kn": "body Odour",
+        "hi": "body Odour",
+        "mr": "body Odour"
+      },
+      "options": [
+        {
+          "code": "Mild",
+          "label_en": "Mild"
+        },
+        {
+          "code": "Strong",
+          "label_en": "Strong"
+        },
+        {
+          "code": "VeryLess",
+          "label_en": "VeryLess"
+        }
+      ]
+    },
+    {
+      "code": "q041",
+      "source_attribute": "bodytemp_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bodytemp Amount",
+        "kn": "bodytemp Amount",
+        "hi": "bodytemp Amount",
+        "mr": "bodytemp Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q042",
+      "source_attribute": "bowel_Freq",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bowel Freq",
+        "kn": "bowel Freq",
+        "hi": "bowel Freq",
+        "mr": "bowel Freq"
+      },
+      "options": [
+        {
+          "code": "Irregular",
+          "label_en": "Irregular"
+        },
+        {
+          "code": "Regular",
+          "label_en": "Regular"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q043",
+      "source_attribute": "bowel_Tendency",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "bowel Tendency",
+        "kn": "bowel Tendency",
+        "hi": "bowel Tendency",
+        "mr": "bowel Tendency"
+      },
+      "options": [
+        {
+          "code": "Constipation",
+          "label_en": "Constipation"
+        },
+        {
+          "code": "Loosemotion",
+          "label_en": "Loosemotion"
+        }
+      ]
+    },
+    {
+      "code": "q044",
+      "source_attribute": "digestive_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "digestive Amount",
+        "kn": "digestive Amount",
+        "hi": "digestive Amount",
+        "mr": "digestive Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q045",
+      "source_attribute": "dreams_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "dreams Amount",
+        "kn": "dreams Amount",
+        "hi": "dreams Amount",
+        "mr": "dreams Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q046",
+      "source_attribute": "like_Astringent",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Astringent",
+        "kn": "like Astringent",
+        "hi": "like Astringent",
+        "mr": "like Astringent"
+      },
+      "options": [
+        {
+          "code": "donotlike_Astringent",
+          "label_en": "donotlike_Astringent"
+        },
+        {
+          "code": "like_Astringent",
+          "label_en": "like_Astringent"
+        }
+      ]
+    },
+    {
+      "code": "q047",
+      "source_attribute": "like_Bitter",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Bitter",
+        "kn": "like Bitter",
+        "hi": "like Bitter",
+        "mr": "like Bitter"
+      },
+      "options": [
+        {
+          "code": "donotlike_Bitter",
+          "label_en": "donotlike_Bitter"
+        },
+        {
+          "code": "likeBitter",
+          "label_en": "likeBitter"
+        }
+      ]
+    },
+    {
+      "code": "q048",
+      "source_attribute": "like_Pungent",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Pungent",
+        "kn": "like Pungent",
+        "hi": "like Pungent",
+        "mr": "like Pungent"
+      },
+      "options": [
+        {
+          "code": "donotlike_Pungent",
+          "label_en": "donotlike_Pungent"
+        },
+        {
+          "code": "like_Pungent",
+          "label_en": "like_Pungent"
+        }
+      ]
+    },
+    {
+      "code": "q049",
+      "source_attribute": "like_Salty",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Salty",
+        "kn": "like Salty",
+        "hi": "like Salty",
+        "mr": "like Salty"
+      },
+      "options": [
+        {
+          "code": "DoNotLikeSalty",
+          "label_en": "DoNotLikeSalty"
+        },
+        {
+          "code": "likeSalty",
+          "label_en": "likeSalty"
+        }
+      ]
+    },
+    {
+      "code": "q050",
+      "source_attribute": "like_Sour",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Sour",
+        "kn": "like Sour",
+        "hi": "like Sour",
+        "mr": "like Sour"
+      },
+      "options": [
+        {
+          "code": "DonotLikeSour",
+          "label_en": "DonotLikeSour"
+        },
+        {
+          "code": "LikeSour",
+          "label_en": "LikeSour"
+        }
+      ]
+    },
+    {
+      "code": "q051",
+      "source_attribute": "like_Sweet",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Sweet",
+        "kn": "like Sweet",
+        "hi": "like Sweet",
+        "mr": "like Sweet"
+      },
+      "options": [
+        {
+          "code": "DonotlikeSweet",
+          "label_en": "DonotlikeSweet"
+        },
+        {
+          "code": "LikeSweet",
+          "label_en": "LikeSweet"
+        }
+      ]
+    },
+    {
+      "code": "q052",
+      "source_attribute": "like_Warm",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "like Warm",
+        "kn": "like Warm",
+        "hi": "like Warm",
+        "mr": "like Warm"
+      },
+      "options": [
+        {
+          "code": "donotlike_Warm",
+          "label_en": "donotlike_Warm"
+        },
+        {
+          "code": "like_Warm",
+          "label_en": "like_Warm"
+        }
+      ]
+    },
+    {
+      "code": "q053",
+      "source_attribute": "perspiration_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "perspiration Amount",
+        "kn": "perspiration Amount",
+        "hi": "perspiration Amount",
+        "mr": "perspiration Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        }
+      ]
+    },
+    {
+      "code": "q054",
+      "source_attribute": "sleep_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "sleep Amount",
+        "kn": "sleep Amount",
+        "hi": "sleep Amount",
+        "mr": "sleep Amount"
+      },
+      "options": [
+        {
+          "code": "High",
+          "label_en": "High"
+        },
+        {
+          "code": "Low",
+          "label_en": "Low"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q055",
+      "source_attribute": "sleep_Quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "sleep Quality",
+        "kn": "sleep Quality",
+        "hi": "sleep Quality",
+        "mr": "sleep Quality"
+      },
+      "options": [
+        {
+          "code": "Deep",
+          "label_en": "Deep"
+        },
+        {
+          "code": "Shallow",
+          "label_en": "Shallow"
+        },
+        {
+          "code": "Sound",
+          "label_en": "Sound"
+        }
+      ]
+    },
+    {
+      "code": "q056",
+      "source_attribute": "stool_Consistency",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "stool Consistency",
+        "kn": "stool Consistency",
+        "hi": "stool Consistency",
+        "mr": "stool Consistency"
+      },
+      "options": [
+        {
+          "code": "Hard",
+          "label_en": "Hard"
+        },
+        {
+          "code": "Loose/Soft/Semisolid",
+          "label_en": "Loose/Soft/Semisolid"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        }
+      ]
+    },
+    {
+      "code": "q057",
+      "source_attribute": "suit_Oily",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "suit Oily",
+        "kn": "suit Oily",
+        "hi": "suit Oily",
+        "mr": "suit Oily"
+      },
+      "options": [
+        {
+          "code": "Oily",
+          "label_en": "Oily"
+        },
+        {
+          "code": "suit_Oily",
+          "label_en": "suit_Oily"
+        }
+      ]
+    },
+    {
+      "code": "q058",
+      "source_attribute": "suit_Pungent",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "suit Pungent",
+        "kn": "suit Pungent",
+        "hi": "suit Pungent",
+        "mr": "suit Pungent"
+      },
+      "options": [
+        {
+          "code": "donotsuit_Pungent",
+          "label_en": "donotsuit_Pungent"
+        },
+        {
+          "code": "suit_Pungent",
+          "label_en": "suit_Pungent"
+        }
+      ]
+    },
+    {
+      "code": "q059",
+      "source_attribute": "weight_Changes",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "weight Changes",
+        "kn": "weight Changes",
+        "hi": "weight Changes",
+        "mr": "weight Changes"
+      },
+      "options": [
+        {
+          "code": "Difficultyingaining",
+          "label_en": "Difficultyingaining"
+        },
+        {
+          "code": "Gainandloseeasily",
+          "label_en": "Gainandloseeasily"
+        },
+        {
+          "code": "Gaineasilyandlosewithdifficulty",
+          "label_en": "Gaineasilyandlosewithdifficulty"
+        },
+        {
+          "code": "Stable",
+          "label_en": "Stable"
+        }
+      ]
+    },
+    {
+      "code": "q060",
+      "source_attribute": "eyebrows_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eyebrows Movements",
+        "kn": "eyebrows Movements",
+        "hi": "eyebrows Movements",
+        "mr": "eyebrows Movements"
+      },
+      "options": [
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q061",
+      "source_attribute": "eyes_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "eyes Movements",
+        "kn": "eyes Movements",
+        "hi": "eyes Movements",
+        "mr": "eyes Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q062",
+      "source_attribute": "hands_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hands Movements",
+        "kn": "hands Movements",
+        "hi": "hands Movements",
+        "mr": "hands Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q063",
+      "source_attribute": "head_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "head Movements",
+        "kn": "head Movements",
+        "hi": "head Movements",
+        "mr": "head Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q064",
+      "source_attribute": "jaw_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "jaw Movements",
+        "kn": "jaw Movements",
+        "hi": "jaw Movements",
+        "mr": "jaw Movements"
+      },
+      "options": [
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q065",
+      "source_attribute": "legs_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "legs Movements",
+        "kn": "legs Movements",
+        "hi": "legs Movements",
+        "mr": "legs Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q066",
+      "source_attribute": "lips_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lips Movements",
+        "kn": "lips Movements",
+        "hi": "lips Movements",
+        "mr": "lips Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q067",
+      "source_attribute": "shoulder_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "shoulder Movements",
+        "kn": "shoulder Movements",
+        "hi": "shoulder Movements",
+        "mr": "shoulder Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q068",
+      "source_attribute": "speaking_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speaking Amount",
+        "kn": "speaking Amount",
+        "hi": "speaking Amount",
+        "mr": "speaking Amount"
+      },
+      "options": [
+        {
+          "code": "Excessive",
+          "label_en": "Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q069",
+      "source_attribute": "speaking_Speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speaking Speed",
+        "kn": "speaking Speed",
+        "hi": "speaking Speed",
+        "mr": "speaking Speed"
+      },
+      "options": [
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Quick",
+          "label_en": "Quick"
+        },
+        {
+          "code": "Slow",
+          "label_en": "Slow"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q070",
+      "source_attribute": "tongue_Movements",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "tongue Movements",
+        "kn": "tongue Movements",
+        "hi": "tongue Movements",
+        "mr": "tongue Movements"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q071",
+      "source_attribute": "walking_Amount",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "walking Amount",
+        "kn": "walking Amount",
+        "hi": "walking Amount",
+        "mr": "walking Amount"
+      },
+      "options": [
+        {
+          "code": "High/Excessive",
+          "label_en": "High/Excessive"
+        },
+        {
+          "code": "Less",
+          "label_en": "Less"
+        },
+        {
+          "code": "Moderate",
+          "label_en": "Moderate"
+        }
+      ]
+    },
+    {
+      "code": "q072",
+      "source_attribute": "walking_Speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "walking Speed",
+        "kn": "walking Speed",
+        "hi": "walking Speed",
+        "mr": "walking Speed"
+      },
+      "options": [
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Quick/Fast/Brisk",
+          "label_en": "Quick/Fast/Brisk"
+        },
+        {
+          "code": "Slow",
+          "label_en": "Slow"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q073",
+      "source_attribute": "walking_steps",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "walking steps",
+        "kn": "walking steps",
+        "hi": "walking steps",
+        "mr": "walking steps"
+      },
+      "options": [
+        {
+          "code": "Large",
+          "label_en": "Large"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Small",
+          "label_en": "Small"
+        }
+      ]
+    },
+    {
+      "code": "q074",
+      "source_attribute": "walking_style",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "walking style",
+        "kn": "walking style",
+        "hi": "walking style",
+        "mr": "walking style"
+      },
+      "options": [
+        {
+          "code": "Firm/Steady",
+          "label_en": "Firm/Steady"
+        },
+        {
+          "code": "Sharp/Accurate",
+          "label_en": "Sharp/Accurate"
+        },
+        {
+          "code": "Unsteady",
+          "label_en": "Unsteady"
+        }
+      ]
+    },
+    {
+      "code": "q075",
+      "source_attribute": "working_Quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "working Quality",
+        "kn": "working Quality",
+        "hi": "working Quality",
+        "mr": "working Quality"
+      },
+      "options": [
+        {
+          "code": "Sharp/Accurate/Spontaneous",
+          "label_en": "Sharp/Accurate/Spontaneous"
+        },
+        {
+          "code": "Wavering/Easilydeviated",
+          "label_en": "Wavering/Easilydeviated"
+        },
+        {
+          "code": "Wellthoughtof",
+          "label_en": "Wellthoughtof"
+        }
+      ]
+    },
+    {
+      "code": "q076",
+      "source_attribute": "working_Speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "working Speed",
+        "kn": "working Speed",
+        "hi": "working Speed",
+        "mr": "working Speed"
+      },
+      "options": [
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Quick/Fast/Brisk",
+          "label_en": "Quick/Fast/Brisk"
+        },
+        {
+          "code": "Slow",
+          "label_en": "Slow"
+        },
+        {
+          "code": "Variable",
+          "label_en": "Variable"
+        }
+      ]
+    },
+    {
+      "code": "q077",
+      "source_attribute": "working_style",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "working style",
+        "kn": "working style",
+        "hi": "working style",
+        "mr": "working style"
+      },
+      "options": [
+        {
+          "code": "Firm/Steady",
+          "label_en": "Firm/Steady"
+        },
+        {
+          "code": "Sharp/Accurate",
+          "label_en": "Sharp/Accurate"
+        },
+        {
+          "code": "Unsteady",
+          "label_en": "Unsteady"
+        }
+      ]
+    },
+    {
+      "code": "q078",
+      "source_attribute": "healing_Power",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "healing Power",
+        "kn": "healing Power",
+        "hi": "healing Power",
+        "mr": "healing Power"
+      },
+      "options": [
+        {
+          "code": "Grade1",
+          "label_en": "Grade1"
+        },
+        {
+          "code": "Grade2",
+          "label_en": "Grade2"
+        },
+        {
+          "code": "Grade3",
+          "label_en": "Grade3"
+        }
+      ]
+    },
+    {
+      "code": "q079",
+      "source_attribute": "mental_Power",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "mental Power",
+        "kn": "mental Power",
+        "hi": "mental Power",
+        "mr": "mental Power"
+      },
+      "options": [
+        {
+          "code": "Grade1",
+          "label_en": "Grade1"
+        },
+        {
+          "code": "Grade2",
+          "label_en": "Grade2"
+        },
+        {
+          "code": "Grade3",
+          "label_en": "Grade3"
+        }
+      ]
+    },
+    {
+      "code": "q080",
+      "source_attribute": "physical_Power",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "physical Power",
+        "kn": "physical Power",
+        "hi": "physical Power",
+        "mr": "physical Power"
+      },
+      "options": [
+        {
+          "code": "Grade1",
+          "label_en": "Grade1"
+        },
+        {
+          "code": "Grade2",
+          "label_en": "Grade2"
+        },
+        {
+          "code": "Grade3",
+          "label_en": "Grade3"
+        }
+      ]
+    },
+    {
+      "code": "q081",
+      "source_attribute": "resistance_Power",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "resistance Power",
+        "kn": "resistance Power",
+        "hi": "resistance Power",
+        "mr": "resistance Power"
+      },
+      "options": [
+        {
+          "code": "Grade1",
+          "label_en": "Grade1"
+        },
+        {
+          "code": "Grade2",
+          "label_en": "Grade2"
+        },
+        {
+          "code": "Grade3",
+          "label_en": "Grade3"
+        }
+      ]
+    },
+    {
+      "code": "q082",
+      "source_attribute": "achievingEnds_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "achievingEnds quality",
+        "kn": "achievingEnds quality",
+        "hi": "achievingEnds quality",
+        "mr": "achievingEnds quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q083",
+      "source_attribute": "Anger_Quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Anger Quality",
+        "kn": "Anger Quality",
+        "hi": "Anger Quality",
+        "mr": "Anger Quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q084",
+      "source_attribute": "Anger_Speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Anger Speed",
+        "kn": "Anger Speed",
+        "hi": "Anger Speed",
+        "mr": "Anger Speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q085",
+      "source_attribute": "execution_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "execution quality",
+        "kn": "execution quality",
+        "hi": "execution quality",
+        "mr": "execution quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q086",
+      "source_attribute": "faith_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "faith quality",
+        "kn": "faith quality",
+        "hi": "faith quality",
+        "mr": "faith quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q087",
+      "source_attribute": "forgetfulness_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "forgetfulness speed",
+        "kn": "forgetfulness speed",
+        "hi": "forgetfulness speed",
+        "mr": "forgetfulness speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q088",
+      "source_attribute": "forgiveness_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "forgiveness quality",
+        "kn": "forgiveness quality",
+        "hi": "forgiveness quality",
+        "mr": "forgiveness quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q089",
+      "source_attribute": "generosity_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "generosity quality",
+        "kn": "generosity quality",
+        "hi": "generosity quality",
+        "mr": "generosity quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q090",
+      "source_attribute": "initiation_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "initiation speed",
+        "kn": "initiation speed",
+        "hi": "initiation speed",
+        "mr": "initiation speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        }
+      ]
+    },
+    {
+      "code": "q091",
+      "source_attribute": "Irritability_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "Irritability speed",
+        "kn": "Irritability speed",
+        "hi": "Irritability speed",
+        "mr": "Irritability speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q092",
+      "source_attribute": "makingFriends_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "makingFriends speed",
+        "kn": "makingFriends speed",
+        "hi": "makingFriends speed",
+        "mr": "makingFriends speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q093",
+      "source_attribute": "memorizing_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memorizing speed",
+        "kn": "memorizing speed",
+        "hi": "memorizing speed",
+        "mr": "memorizing speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q094",
+      "source_attribute": "memory_auditory",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memory auditory",
+        "kn": "memory auditory",
+        "hi": "memory auditory",
+        "mr": "memory auditory"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q095",
+      "source_attribute": "memory_gustatory",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memory gustatory",
+        "kn": "memory gustatory",
+        "hi": "memory gustatory",
+        "mr": "memory gustatory"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q096",
+      "source_attribute": "memory_olfactory",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memory olfactory",
+        "kn": "memory olfactory",
+        "hi": "memory olfactory",
+        "mr": "memory olfactory"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q097",
+      "source_attribute": "memory_tactile",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memory tactile",
+        "kn": "memory tactile",
+        "hi": "memory tactile",
+        "mr": "memory tactile"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q098",
+      "source_attribute": "memory_visual",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "memory visual",
+        "kn": "memory visual",
+        "hi": "memory visual",
+        "mr": "memory visual"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q099",
+      "source_attribute": "planning_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "planning quality",
+        "kn": "planning quality",
+        "hi": "planning quality",
+        "mr": "planning quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q100",
+      "source_attribute": "recalling_speed",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "recalling speed",
+        "kn": "recalling speed",
+        "hi": "recalling speed",
+        "mr": "recalling speed"
+      },
+      "options": [
+        {
+          "code": "Moderately",
+          "label_en": "Moderately"
+        },
+        {
+          "code": "Quickly",
+          "label_en": "Quickly"
+        },
+        {
+          "code": "Slowly",
+          "label_en": "Slowly"
+        },
+        {
+          "code": "Variably",
+          "label_en": "Variably"
+        }
+      ]
+    },
+    {
+      "code": "q101",
+      "source_attribute": "retaining_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "retaining quality",
+        "kn": "retaining quality",
+        "hi": "retaining quality",
+        "mr": "retaining quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q102",
+      "source_attribute": "retainingFriends_quality",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "retainingFriends quality",
+        "kn": "retainingFriends quality",
+        "hi": "retainingFriends quality",
+        "mr": "retainingFriends quality"
+      },
+      "options": [
+        {
+          "code": "Good",
+          "label_en": "Good"
+        },
+        {
+          "code": "Medium",
+          "label_en": "Medium"
+        },
+        {
+          "code": "Poor",
+          "label_en": "Poor"
+        }
+      ]
+    },
+    {
+      "code": "q103",
+      "source_attribute": "hair_feel",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair feel",
+        "kn": "hair feel",
+        "hi": "hair feel",
+        "mr": "hair feel"
+      },
+      "options": [
+        {
+          "code": "Coarse",
+          "label_en": "Coarse"
+        },
+        {
+          "code": "Non_Coarse",
+          "label_en": "Non_Coarse"
+        },
+        {
+          "code": "Smooth",
+          "label_en": "Smooth"
+        }
+      ]
+    },
+    {
+      "code": "q104",
+      "source_attribute": "hair_Nature1",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Nature1",
+        "kn": "hair Nature1",
+        "hi": "hair Nature1",
+        "mr": "hair Nature1"
+      },
+      "options": [
+        {
+          "code": "Graying",
+          "label_en": "Graying"
+        },
+        {
+          "code": "Non_Graying",
+          "label_en": "Non_Graying"
+        }
+      ]
+    },
+    {
+      "code": "q105",
+      "source_attribute": "hair_Nature2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Nature2",
+        "kn": "hair Nature2",
+        "hi": "hair Nature2",
+        "mr": "hair Nature2"
+      },
+      "options": [
+        {
+          "code": "Falling",
+          "label_en": "Falling"
+        },
+        {
+          "code": "Non_Falling",
+          "label_en": "Non_Falling"
+        }
+      ]
+    },
+    {
+      "code": "q106",
+      "source_attribute": "hair_Nature3",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "hair Nature3",
+        "kn": "hair Nature3",
+        "hi": "hair Nature3",
+        "mr": "hair Nature3"
+      },
+      "options": [
+        {
+          "code": "Breaking",
+          "label_en": "Breaking"
+        },
+        {
+          "code": "Non_Breaking",
+          "label_en": "Non_Breaking"
+        }
+      ]
+    },
+    {
+      "code": "q107",
+      "source_attribute": "healthproblem_in_temp",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "healthproblem in temp",
+        "kn": "healthproblem in temp",
+        "hi": "healthproblem in temp",
+        "mr": "healthproblem in temp"
+      },
+      "options": [
+        {
+          "code": "Both",
+          "label_en": "Both"
+        },
+        {
+          "code": "Cold",
+          "label_en": "Cold"
+        },
+        {
+          "code": "Warm",
+          "label_en": "Warm"
+        }
+      ]
+    },
+    {
+      "code": "q108",
+      "source_attribute": "lips_Nature2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lips Nature2",
+        "kn": "lips Nature2",
+        "hi": "lips Nature2",
+        "mr": "lips Nature2"
+      },
+      "options": [
+        {
+          "code": "Firm",
+          "label_en": "Firm"
+        },
+        {
+          "code": "Non_Firm",
+          "label_en": "Non_Firm"
+        }
+      ]
+    },
+    {
+      "code": "q109",
+      "source_attribute": "lips_Nature5",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lips Nature5",
+        "kn": "lips Nature5",
+        "hi": "lips Nature5",
+        "mr": "lips Nature5"
+      },
+      "options": [
+        {
+          "code": "Cracked",
+          "label_en": "Cracked"
+        },
+        {
+          "code": "Non_Cracked",
+          "label_en": "Non_Cracked"
+        }
+      ]
+    },
+    {
+      "code": "q110",
+      "source_attribute": "lips_Nature6",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "lips Nature6",
+        "kn": "lips Nature6",
+        "hi": "lips Nature6",
+        "mr": "lips Nature6"
+      },
+      "options": [
+        {
+          "code": "Non_Wrinkled",
+          "label_en": "Non_Wrinkled"
+        },
+        {
+          "code": "Wrinkled",
+          "label_en": "Wrinkled"
+        }
+      ]
+    },
+    {
+      "code": "q111",
+      "source_attribute": "nails_Nature2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "nails Nature2",
+        "kn": "nails Nature2",
+        "hi": "nails Nature2",
+        "mr": "nails Nature2"
+      },
+      "options": [
+        {
+          "code": "Firm",
+          "label_en": "Firm"
+        },
+        {
+          "code": "Non_Firm",
+          "label_en": "Non_Firm"
+        }
+      ]
+    },
+    {
+      "code": "q112",
+      "source_attribute": "nails_Nature5",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "nails Nature5",
+        "kn": "nails Nature5",
+        "hi": "nails Nature5",
+        "mr": "nails Nature5"
+      },
+      "options": [
+        {
+          "code": "Brittle",
+          "label_en": "Brittle"
+        },
+        {
+          "code": "Non_Brittle",
+          "label_en": "Non_Brittle"
+        }
+      ]
+    },
+    {
+      "code": "q113",
+      "source_attribute": "palms_Nature2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "palms Nature2",
+        "kn": "palms Nature2",
+        "hi": "palms Nature2",
+        "mr": "palms Nature2"
+      },
+      "options": [
+        {
+          "code": "Firm",
+          "label_en": "Firm"
+        },
+        {
+          "code": "Non_Firm",
+          "label_en": "Non_Firm"
+        }
+      ]
+    },
+    {
+      "code": "q114",
+      "source_attribute": "palms_Nature5",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "palms Nature5",
+        "kn": "palms Nature5",
+        "hi": "palms Nature5",
+        "mr": "palms Nature5"
+      },
+      "options": [
+        {
+          "code": "Cracked",
+          "label_en": "Cracked"
+        },
+        {
+          "code": "Non_Cracked",
+          "label_en": "Non_Cracked"
+        }
+      ]
+    },
+    {
+      "code": "q115",
+      "source_attribute": "palms_Nature6",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "palms Nature6",
+        "kn": "palms Nature6",
+        "hi": "palms Nature6",
+        "mr": "palms Nature6"
+      },
+      "options": [
+        {
+          "code": "Non_Wrinkled",
+          "label_en": "Non_Wrinkled"
+        },
+        {
+          "code": "Wrinkled",
+          "label_en": "Wrinkled"
+        }
+      ]
+    },
+    {
+      "code": "q116",
+      "source_attribute": "soles_Nature2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "soles Nature2",
+        "kn": "soles Nature2",
+        "hi": "soles Nature2",
+        "mr": "soles Nature2"
+      },
+      "options": [
+        {
+          "code": "Firm",
+          "label_en": "Firm"
+        },
+        {
+          "code": "Non_Firm",
+          "label_en": "Non_Firm"
+        }
+      ]
+    },
+    {
+      "code": "q117",
+      "source_attribute": "soles_Nature5",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "soles Nature5",
+        "kn": "soles Nature5",
+        "hi": "soles Nature5",
+        "mr": "soles Nature5"
+      },
+      "options": [
+        {
+          "code": "Cracked",
+          "label_en": "Cracked"
+        },
+        {
+          "code": "Non_Cracked",
+          "label_en": "Non_Cracked"
+        }
+      ]
+    },
+    {
+      "code": "q118",
+      "source_attribute": "soles_Nature6",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "soles Nature6",
+        "kn": "soles Nature6",
+        "hi": "soles Nature6",
+        "mr": "soles Nature6"
+      },
+      "options": [
+        {
+          "code": "Non_Wrinkled",
+          "label_en": "Non_Wrinkled"
+        },
+        {
+          "code": "Wrinkled",
+          "label_en": "Wrinkled"
+        }
+      ]
+    },
+    {
+      "code": "q119",
+      "source_attribute": "speech_Argumentative",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speech Argumentative",
+        "kn": "speech Argumentative",
+        "hi": "speech Argumentative",
+        "mr": "speech Argumentative"
+      },
+      "options": [
+        {
+          "code": "Argumentative",
+          "label_en": "Argumentative"
+        },
+        {
+          "code": "Non_Argumentative",
+          "label_en": "Non_Argumentative"
+        }
+      ]
+    },
+    {
+      "code": "q120",
+      "source_attribute": "speech_AvoidConfrontations",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speech AvoidConfrontations",
+        "kn": "speech AvoidConfrontations",
+        "hi": "speech AvoidConfrontations",
+        "mr": "speech AvoidConfrontations"
+      },
+      "options": [
+        {
+          "code": "AvoidConfrontations",
+          "label_en": "AvoidConfrontations"
+        },
+        {
+          "code": "Non_AvoidConfrontations",
+          "label_en": "Non_AvoidConfrontations"
+        }
+      ]
+    },
+    {
+      "code": "q121",
+      "source_attribute": "speech_Convincing",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speech Convincing",
+        "kn": "speech Convincing",
+        "hi": "speech Convincing",
+        "mr": "speech Convincing"
+      },
+      "options": [
+        {
+          "code": "Convincing",
+          "label_en": "Convincing"
+        },
+        {
+          "code": "Non_Convincing",
+          "label_en": "Non_Convincing"
+        }
+      ]
+    },
+    {
+      "code": "q122",
+      "source_attribute": "speech_Deviated",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speech Deviated",
+        "kn": "speech Deviated",
+        "hi": "speech Deviated",
+        "mr": "speech Deviated"
+      },
+      "options": [
+        {
+          "code": "Deviatedfrommaintopic",
+          "label_en": "Deviatedfrommaintopic"
+        },
+        {
+          "code": "Non_Deviatedfrommaintopic",
+          "label_en": "Non_Deviatedfrommaintopic"
+        }
+      ]
+    },
+    {
+      "code": "q123",
+      "source_attribute": "speech_Irrelevant",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "speech Irrelevant",
+        "kn": "speech Irrelevant",
+        "hi": "speech Irrelevant",
+        "mr": "speech Irrelevant"
+      },
+      "options": [
+        {
+          "code": "Irrelevantinbetween",
+          "label_en": "Irrelevantinbetween"
+        },
+        {
+          "code": "Non_Irrelevantinbetween",
+          "label_en": "Non_Irrelevantinbetween"
+        }
+      ]
+    },
+    {
+      "code": "q124",
+      "source_attribute": "teeth_Appearance1",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Appearance1",
+        "kn": "teeth Appearance1",
+        "hi": "teeth Appearance1",
+        "mr": "teeth Appearance1"
+      },
+      "options": [
+        {
+          "code": "Brittle/Cracked",
+          "label_en": "Brittle/Cracked"
+        },
+        {
+          "code": "Non_Brittle/Cracked",
+          "label_en": "Non_Brittle/Cracked"
+        }
+      ]
+    },
+    {
+      "code": "q125",
+      "source_attribute": "teeth_Appearance2",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "teeth Appearance2",
+        "kn": "teeth Appearance2",
+        "hi": "teeth Appearance2",
+        "mr": "teeth Appearance2"
+      },
+      "options": [
+        {
+          "code": "Loose",
+          "label_en": "Loose"
+        },
+        {
+          "code": "Non_Loose",
+          "label_en": "Non_Loose"
+        }
+      ]
+    },
+    {
+      "code": "q126",
+      "source_attribute": "voice_clear",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "voice clear",
+        "kn": "voice clear",
+        "hi": "voice clear",
+        "mr": "voice clear"
+      },
+      "options": [
+        {
+          "code": "Clear",
+          "label_en": "Clear"
+        },
+        {
+          "code": "Non_Clear",
+          "label_en": "Non_Clear"
+        }
+      ]
+    },
+    {
+      "code": "q127",
+      "source_attribute": "skin_cracked",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin cracked",
+        "kn": "skin cracked",
+        "hi": "skin cracked",
+        "mr": "skin cracked"
+      },
+      "options": [
+        {
+          "code": "Cracked",
+          "label_en": "Cracked"
+        },
+        {
+          "code": "Non_Cracked",
+          "label_en": "Non_Cracked"
+        }
+      ]
+    },
+    {
+      "code": "q128",
+      "source_attribute": "skin_freckle",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin freckle",
+        "kn": "skin freckle",
+        "hi": "skin freckle",
+        "mr": "skin freckle"
+      },
+      "options": [
+        {
+          "code": "Freckles",
+          "label_en": "Freckles"
+        },
+        {
+          "code": "Non_Freckles",
+          "label_en": "Non_Freckles"
+        }
+      ]
+    },
+    {
+      "code": "q129",
+      "source_attribute": "skin_mark",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin mark",
+        "kn": "skin mark",
+        "hi": "skin mark",
+        "mr": "skin mark"
+      },
+      "options": [
+        {
+          "code": "Marks",
+          "label_en": "Marks"
+        },
+        {
+          "code": "Non_Marks",
+          "label_en": "Non_Marks"
+        }
+      ]
+    },
+    {
+      "code": "q130",
+      "source_attribute": "skin_mole",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin mole",
+        "kn": "skin mole",
+        "hi": "skin mole",
+        "mr": "skin mole"
+      },
+      "options": [
+        {
+          "code": "Moles",
+          "label_en": "Moles"
+        },
+        {
+          "code": "Non_Moles",
+          "label_en": "Non_Moles"
+        }
+      ]
+    },
+    {
+      "code": "q131",
+      "source_attribute": "skin_pimple",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin pimple",
+        "kn": "skin pimple",
+        "hi": "skin pimple",
+        "mr": "skin pimple"
+      },
+      "options": [
+        {
+          "code": "Non_Pimples",
+          "label_en": "Non_Pimples"
+        },
+        {
+          "code": "Pimples",
+          "label_en": "Pimples"
+        }
+      ]
+    },
+    {
+      "code": "q132",
+      "source_attribute": "skin_wrinkled",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "skin wrinkled",
+        "kn": "skin wrinkled",
+        "hi": "skin wrinkled",
+        "mr": "skin wrinkled"
+      },
+      "options": [
+        {
+          "code": "Non_Wrinkled",
+          "label_en": "Non_Wrinkled"
+        },
+        {
+          "code": "Wrinkled",
+          "label_en": "Wrinkled"
+        }
+      ]
+    },
+    {
+      "code": "q133",
+      "source_attribute": "class",
+      "type": "single_choice",
+      "required": false,
+      "skippable": true,
+      "labels": {
+        "en": "class",
+        "kn": "class",
+        "hi": "class",
+        "mr": "class"
+      },
+      "options": [
+        {
+          "code": "Kapha",
+          "label_en": "Kapha"
+        },
+        {
+          "code": "Pitta",
+          "label_en": "Pitta"
+        },
+        {
+          "code": "Vata",
+          "label_en": "Vata"
+        }
+      ]
+    }
+  ]
+}
