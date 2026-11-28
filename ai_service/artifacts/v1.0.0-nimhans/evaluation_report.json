@@ -1,0 +1,777 @@
+{
+  "model_name": "prakriti_ann",
+  "model_version": "v1.0.0-nimhans",
+  "device_used": "cuda",
+  "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "cuda_version": "13.2",
+  "seed": 42,
+  "splits": {
+    "train": 616,
+    "val": 132,
+    "sealed_test": 132
+  },
+  "temperature": 0.4,
+  "baselines": {
+    "majority_class": {
+      "accuracy": 0.3864,
+      "macro_f1": 0.1858,
+      "per_class_recall": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          49
+        ],
+        [
+          0,
+          0,
+          32
+        ],
+        [
+          0,
+          0,
+          51
+        ]
+      ],
+      "ece": 0.6136
+    },
+    "logistic_regression": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class_recall": {
+        "VATA": 1.0,
+        "PITTA": 1.0,
+        "KAPHA": 1.0
+      },
+      "confusion_matrix": [
+        [
+          49,
+          0,
+          0
+        ],
+        [
+          0,
+          32,
+          0
+        ],
+        [
+          0,
+          0,
+          51
+        ]
+      ],
+      "ece": 0.0673
+    }
+  },
+  "ann_calibrated": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class_recall": {
+      "VATA": 1.0,
+      "PITTA": 1.0,
+      "KAPHA": 1.0
+    },
+    "confusion_matrix": [
+      [
+        49,
+        0,
+        0
+      ],
+      [
+        0,
+        32,
+        0
+      ],
+      [
+        0,
+        0,
+        51
+      ]
+    ],
+    "ece": 0.0001
+  },
+  "baseline_margin": 0.01,
+  "f1_delta_vs_best_baseline": 0.0,
+  "ece_improvement_vs_best_baseline": 0.0672,
+  "beats_best_baseline": false,
+  "subgroup_metrics": {
+    "who_answered": {
+      "Patient": {
+        "count": 132,
+        "accuracy": 1.0
+      }
+    },
+    "language": {
+      "English": {
+        "count": 132,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "sample_attributions": [
+    {
+      "sample_index": 0,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.0721
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "K",
+          "contribution": 0.9909
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "K",
+          "contribution": 0.9854
+        }
+      ]
+    },
+    {
+      "sample_index": 1,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.0648
+        },
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "K",
+          "contribution": 0.9939
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "K",
+          "contribution": 0.9857
+        }
+      ]
+    },
+    {
+      "sample_index": 2,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.0019
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 0.9411
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "V",
+          "contribution": 0.9282
+        }
+      ]
+    },
+    {
+      "sample_index": 3,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q010",
+          "question_label": "Memory",
+          "answer": "K",
+          "contribution": 1.0632
+        },
+        {
+          "question_code": "q019",
+          "question_label": "Distractibility",
+          "answer": "K",
+          "contribution": 1.0372
+        },
+        {
+          "question_code": "q001",
+          "question_label": "Skin type",
+          "answer": "K",
+          "contribution": 1.0292
+        }
+      ]
+    },
+    {
+      "sample_index": 4,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "K",
+          "contribution": 1.0538
+        },
+        {
+          "question_code": "q001",
+          "question_label": "Skin type",
+          "answer": "K",
+          "contribution": 1.0495
+        },
+        {
+          "question_code": "q019",
+          "question_label": "Distractibility",
+          "answer": "K",
+          "contribution": 1.0404
+        }
+      ]
+    },
+    {
+      "sample_index": 5,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q019",
+          "question_label": "Distractibility",
+          "answer": "K",
+          "contribution": 1.4302
+        },
+        {
+          "question_code": "q010",
+          "question_label": "Memory",
+          "answer": "K",
+          "contribution": 1.4245
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "K",
+          "contribution": 1.3894
+        }
+      ]
+    },
+    {
+      "sample_index": 6,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.0491
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "V",
+          "contribution": 0.983
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 0.9648
+        }
+      ]
+    },
+    {
+      "sample_index": 7,
+      "actual_dosha": "PITTA",
+      "predicted_dosha": "PITTA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 1.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "P",
+          "contribution": 1.4549
+        },
+        {
+          "question_code": "q004",
+          "question_label": "Physical endurance",
+          "answer": "P",
+          "contribution": 1.3123
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "P",
+          "contribution": 1.2373
+        }
+      ]
+    },
+    {
+      "sample_index": 8,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.3148
+        },
+        {
+          "question_code": "q019",
+          "question_label": "Distractibility",
+          "answer": "K",
+          "contribution": 1.1792
+        },
+        {
+          "question_code": "q010",
+          "question_label": "Memory",
+          "answer": "K",
+          "contribution": 1.1565
+        }
+      ]
+    },
+    {
+      "sample_index": 9,
+      "actual_dosha": "PITTA",
+      "predicted_dosha": "PITTA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 1.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "P",
+          "contribution": 1.4104
+        },
+        {
+          "question_code": "q004",
+          "question_label": "Physical endurance",
+          "answer": "P",
+          "contribution": 1.3114
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "P",
+          "contribution": 1.1983
+        }
+      ]
+    },
+    {
+      "sample_index": 10,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "V",
+          "contribution": 1.823
+        },
+        {
+          "question_code": "q009",
+          "question_label": "Sweating pattern",
+          "answer": "V",
+          "contribution": 1.7582
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 1.7412
+        }
+      ]
+    },
+    {
+      "sample_index": 11,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.0751
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 0.9625
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "V",
+          "contribution": 0.936
+        }
+      ]
+    },
+    {
+      "sample_index": 12,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.0784
+        },
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "K",
+          "contribution": 1.0063
+        },
+        {
+          "question_code": "q019",
+          "question_label": "Distractibility",
+          "answer": "K",
+          "contribution": 0.9704
+        }
+      ]
+    },
+    {
+      "sample_index": 13,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.1167
+        },
+        {
+          "question_code": "q001",
+          "question_label": "Skin type",
+          "answer": "K",
+          "contribution": 1.0607
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "K",
+          "contribution": 1.055
+        }
+      ]
+    },
+    {
+      "sample_index": 14,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.0278
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 0.9631
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "V",
+          "contribution": 0.9112
+        }
+      ]
+    },
+    {
+      "sample_index": 15,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "P",
+          "contribution": -1.5381
+        },
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "V",
+          "contribution": 1.4163
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "V",
+          "contribution": 1.4054
+        }
+      ]
+    },
+    {
+      "sample_index": 16,
+      "actual_dosha": "KAPHA",
+      "predicted_dosha": "KAPHA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q014",
+          "question_label": "Emotional arousability",
+          "answer": "K",
+          "contribution": 1.0313
+        },
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "K",
+          "contribution": 0.9875
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "K",
+          "contribution": 0.9625
+        }
+      ]
+    },
+    {
+      "sample_index": 17,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.1883
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "V",
+          "contribution": 0.9714
+        },
+        {
+          "question_code": "q010",
+          "question_label": "Memory",
+          "answer": "V",
+          "contribution": 0.9651
+        }
+      ]
+    },
+    {
+      "sample_index": 18,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.1389
+        },
+        {
+          "question_code": "q003",
+          "question_label": "Body movement",
+          "answer": "V",
+          "contribution": 1.0776
+        },
+        {
+          "question_code": "q011",
+          "question_label": "Sleep pattern",
+          "answer": "V",
+          "contribution": 1.0754
+        }
+      ]
+    },
+    {
+      "sample_index": 19,
+      "actual_dosha": "VATA",
+      "predicted_dosha": "VATA",
+      "dual_type": false,
+      "secondary_dosha": null,
+      "abstention_message": null,
+      "probabilities": {
+        "VATA": 1.0,
+        "PITTA": 0.0,
+        "KAPHA": 0.0
+      },
+      "top_3_questions": [
+        {
+          "question_code": "q015",
+          "question_label": "Speech patterns",
+          "answer": "V",
+          "contribution": 1.0663
+        },
+        {
+          "question_code": "q013",
+          "question_label": "Work initiative",
+          "answer": "V",
+          "contribution": 1.0279
+        },
+        {
+          "question_code": "q008",
+          "question_label": "Thirst",
+          "answer": "V",
+          "contribution": 0.9956
+        }
+      ]
+    }
+  ]
+}

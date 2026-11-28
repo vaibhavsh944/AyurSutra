@@ -426,10 +426,15 @@ def run_training(
     quality_path = artifact_dir / "quality_report.json"
     quality_path.write_text(json.dumps(quality_report, indent=2), encoding="utf-8")
 
+    device_name = torch.cuda.get_device_name(0) if device.type == "cuda" else (platform.processor() or "cpu")
+    cuda_version = torch.version.cuda if device.type == "cuda" else None
+
     evaluation_report = {
         "model_name": model_name,
         "model_version": model_version,
         "device_used": str(device),
+        "device_name": device_name,
+        "cuda_version": cuda_version,
         "seed": seed,
         "splits": {"train": int(len(X_train)), "val": int(len(X_val)), "sealed_test": int(len(X_test))},
         "temperature": temperature,
@@ -478,6 +483,9 @@ def run_training(
         "dataset_sha256": csv_hash,
         "seed": seed,
         "git_commit": git_commit,
+        "device_used": str(device),
+        "device_name": device_name,
+        "cuda_version": cuda_version,
         "library_versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,

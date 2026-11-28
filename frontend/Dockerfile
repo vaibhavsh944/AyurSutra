@@ -7,7 +7,7 @@ RUN npm ci
 
 COPY . .
 
-RUN npm run build
+RUN npx vite build
 
 ENV PORT=5179
 EXPOSE 5179

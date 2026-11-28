@@ -1,0 +1,110 @@
+{
+  "model_name": "prakriti_ann",
+  "model_version": "v1.0.0-nimhans",
+  "approval_status": "PENDING_CLINICAL_APPROVAL",
+  "intended_use": "Advisory Prakriti suggestion from structured questionnaire; clinician retains final authority.",
+  "form_version": "NIMHANS_BPI_V1",
+  "dataset_sha256": "b885743f20a6f6d88376d44d9fb6ee3cb47d31a9ed43cf7f0ddaf79ff5529f4b",
+  "seed": 42,
+  "git_commit": "fbfd517",
+  "device_used": "cuda",
+  "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "cuda_version": "13.2",
+  "library_versions": {
+    "python": "3.13.2",
+    "torch": "2.15.0+cu132",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1"
+  },
+  "metrics_summary": {
+    "ann": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class_recall": {
+        "VATA": 1.0,
+        "PITTA": 1.0,
+        "KAPHA": 1.0
+      },
+      "confusion_matrix": [
+        [
+          49,
+          0,
+          0
+        ],
+        [
+          0,
+          32,
+          0
+        ],
+        [
+          0,
+          0,
+          51
+        ]
+      ],
+      "ece": 0.0001
+    },
+    "logistic_regression": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class_recall": {
+        "VATA": 1.0,
+        "PITTA": 1.0,
+        "KAPHA": 1.0
+      },
+      "confusion_matrix": [
+        [
+          49,
+          0,
+          0
+        ],
+        [
+          0,
+          32,
+          0
+        ],
+        [
+          0,
+          0,
+          51
+        ]
+      ],
+      "ece": 0.0673
+    },
+    "majority_class": {
+      "accuracy": 0.3864,
+      "macro_f1": 0.1858,
+      "per_class_recall": {
+        "VATA": 0.0,
+        "PITTA": 0.0,
+        "KAPHA": 1.0
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          49
+        ],
+        [
+          0,
+          0,
+          32
+        ],
+        [
+          0,
+          0,
+          51
+        ]
+      ],
+      "ece": 0.6136
+    },
+    "baseline_margin": 0.01,
+    "f1_delta_vs_best_baseline": 0.0,
+    "ece_improvement_vs_best_baseline": 0.0672,
+    "beats_best_baseline": false
+  },
+  "known_limitations": [
+    "Trained on NIMHANS/CSIR published cohorts; prospective hospital shadow evaluation required before clinical approval.",
+    "Abstains below confidence threshold; dual-type flagged within 10-point probability margin."
+  ]
+}

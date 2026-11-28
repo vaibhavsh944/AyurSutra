@@ -63,6 +63,7 @@ from backend.app.services.ai_governance_service import (
     create_or_update_governance_record,
     get_active_governance_record,
 )
+from backend.app.services.master_hub_service import build_master_hub_payload
 from backend.app.services.ai_shared_controls_service import (
     execute_kill_switch_drill,
     generate_dress_rehearsal_dataset,
@@ -420,3 +421,12 @@ def generate_rehearsal_endpoint(
             "6. Retired document matching queries",
         ],
     }
+
+
+@router.get("/master-hub")
+def get_ai_master_hub_endpoint(
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("ai:view_models")),
+) -> dict[str, Any]:
+    """Live Admin-only Real-Data AI Training & Dataset Master Hub snapshot."""
+    return build_master_hub_payload(db)

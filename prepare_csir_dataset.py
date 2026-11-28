@@ -27,8 +27,8 @@ with open(FEAT_CSV, encoding="utf-8", errors="ignore", newline="") as f:
     id_col_feat = feat_cols[0]
     feat_rows = list(feat_reader)
 
-exclude = {id_col_feat, id_col_lbl, "C", "Class", "Prakriti", "Gender", "gender", ""}
-q_cols_raw = [c for c in feat_cols if c not in exclude and not c.startswith("Unnamed:")]
+exclude_lower = {id_col_feat.lower(), id_col_lbl.lower(), "c", "class", "prakriti", "gender", ""}
+q_cols_raw = [c for c in feat_cols if c.strip().lower() not in exclude_lower and not c.startswith("Unnamed:")]
 
 # 3. Build AyurSutra Phase 2 + Phase 5 compliant rows
 q_codes = [f"q{i:03d}" for i in range(1, len(q_cols_raw) + 1)]

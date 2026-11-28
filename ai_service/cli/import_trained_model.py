@@ -31,7 +31,7 @@ from backend.app.models.ai_governance import (
     QualityReport,
     SealedTestAccessLog,
 )
-from backend.app.models.form_definition import FormDefinition
+from backend.app.models.rules_forms import FormDefinition
 from backend.app.services.ai_governance_service import assert_governance_valid
 from backend.app.services.audit import sync_log_event
 
@@ -89,20 +89,22 @@ def import_artifact_bundle(
     # 3. Import form_*.json if provided & missing
     if form_json_path and form_json_path.exists():
         form_data = json.loads(form_json_path.read_text(encoding="utf-8"))
+        form_code = str(form_data.get("form_version") or form_data.get("form_code", "PRAKRITI_ASSESSMENT"))[:64]
         existing_form = db.scalars(
             select(FormDefinition).where(
-                FormDefinition.code == form_data.get("form_code", "PRAKRITI_ASSESSMENT"),
-                FormDefinition.version_tag == form_data.get("form_version"),
+                FormDefinition.code == form_code,
+                FormDefinition.version_number == 1,
             )
         ).first()
         if not existing_form:
             db.add(
                 FormDefinition(
-                    code=form_data.get("form_code", "PRAKRITI_ASSESSMENT"),
-                    version_tag=form_data["form_version"],
+                    code=form_code,
+                    version_number=1,
                     title=f"Prakriti Questionnaire ({form_data['form_version']})",
-                    schema_jsonb=form_data,
+                    schema=json.dumps(form_data),
                     status="APPROVED",
+                    kind="examination",
                     created_by=user_id,
                     created_device=device_id,
                     updated_by=user_id,
@@ -233,7 +235,7 @@ def import_artifact_bundle(
         user_id=user_id,
         device_id=device_id,
         new_value={"name": model_name, "version": model_version, "status": "SHADOW", "sha256": actual_model_hash},
-        source="cli",
+        source="live",
     )
     db.commit()
 

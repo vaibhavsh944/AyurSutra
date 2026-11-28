@@ -1,0 +1,40 @@
+{
+  "raw_row_count": 880,
+  "clean_row_count": 880,
+  "duplicate_record_ids_removed": 0,
+  "form_versions": [
+    "NIMHANS_BPI_V1"
+  ],
+  "form_version_pure": true,
+  "overall_missing_rate": 0.0005,
+  "rows_with_gt20pct_missing": 0,
+  "straight_line_count": 0,
+  "class_balance": {
+    "KAPHA": 339,
+    "VATA": 327,
+    "PITTA": 214
+  },
+  "missing_rate_per_question": {
+    "q001": 0.0023,
+    "q002": 0.0011,
+    "q003": 0.0,
+    "q004": 0.0,
+    "q005": 0.0,
+    "q006": 0.0,
+    "q007": 0.0,
+    "q008": 0.0,
+    "q009": 0.0,
+    "q010": 0.0,
+    "q011": 0.0,
+    "q012": 0.0011,
+    "q013": 0.0,
+    "q014": 0.0,
+    "q015": 0.0,
+    "q016": 0.0023,
+    "q017": 0.0011,
+    "q018": 0.0011,
+    "q019": 0.0011,
+    "q020": 0.0011,
+    "q021": 0.0
+  }
+}

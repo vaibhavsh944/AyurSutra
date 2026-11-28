@@ -3,7 +3,7 @@
   "form_version": "CSIR_PRAKRITI_V1",
   "status": "DRAFT",
   "source": "CSIR-IGIB / Tiwari et al. PLOS ONE 2017",
-  "question_count": 133,
+  "question_count": 132,
   "fields": [
     {
       "code": "q001",
@@ -3466,33 +3466,6 @@
         {
           "code": "Wrinkled",
           "label_en": "Wrinkled"
-        }
-      ]
-    },
-    {
-      "code": "q133",
-      "source_attribute": "class",
-      "type": "single_choice",
-      "required": false,
-      "skippable": true,
-      "labels": {
-        "en": "class",
-        "kn": "class",
-        "hi": "class",
-        "mr": "class"
-      },
-      "options": [
-        {
-          "code": "Kapha",
-          "label_en": "Kapha"
-        },
-        {
-          "code": "Pitta",
-          "label_en": "Pitta"
-        },
-        {
-          "code": "Vata",
-          "label_en": "Vata"
         }
       ]
     }

@@ -1,0 +1,185 @@
+{
+  "form_version": "NIMHANS_BPI_V1",
+  "question_codes": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q017",
+    "q018",
+    "q019",
+    "q020",
+    "q021"
+  ],
+  "question_labels": {
+    "q001": "Skin type",
+    "q002": "Hair type",
+    "q003": "Body movement",
+    "q004": "Physical endurance",
+    "q005": "Resistance to infections",
+    "q006": "Appetite",
+    "q007": "Food quantity",
+    "q008": "Thirst",
+    "q009": "Sweating pattern",
+    "q010": "Memory",
+    "q011": "Sleep pattern",
+    "q012": "Temperature sensitivity",
+    "q013": "Work initiative",
+    "q014": "Emotional arousability",
+    "q015": "Speech patterns",
+    "q016": "Competitiveness",
+    "q017": "Bowel habits",
+    "q018": "Weight loss tendency",
+    "q019": "Distractibility",
+    "q020": "Emotional temperament",
+    "q021": "Taste preference"
+  },
+  "option_vocab": {
+    "q001": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q002": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q003": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q004": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q005": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q006": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q007": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q008": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q009": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q010": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q011": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q012": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q013": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q014": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q015": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q016": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q017": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q018": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q019": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q020": [
+      "K",
+      "P",
+      "V"
+    ],
+    "q021": [
+      "K",
+      "P",
+      "V"
+    ]
+  },
+  "classes": [
+    "VATA",
+    "PITTA",
+    "KAPHA"
+  ],
+  "allow_list": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q017",
+    "q018",
+    "q019",
+    "q020",
+    "q021",
+    "form_version"
+  ]
+}

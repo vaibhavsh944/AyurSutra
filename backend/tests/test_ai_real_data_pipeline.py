@@ -373,3 +373,24 @@ def test_7_csir_147_candidate_honest_baseline_and_ollama_ingestion_guard(db: Ses
         if created_gov:
             created_gov.voided_at = datetime.now(timezone.utc)
             db.commit()
+
+
+def test_8_csir_132_no_class_leakage_and_master_hub_payload(db: Session):
+    """Verify CSIR form excludes target 'class' (132 traits) and master-hub payload hydrates live state."""
+    form_data = json.loads(CSIR_FORM.read_text(encoding="utf-8"))
+    assert form_data["question_count"] == 132
+    assert len(form_data["fields"]) == 132
+    assert all((f.get("source_attribute") or "").strip().lower() != "class" for f in form_data["fields"])
+
+    from backend.app.services.master_hub_service import build_master_hub_payload
+
+    payload = build_master_hub_payload(db)
+    assert payload["governance"]["is_active"] is True
+    ds_map = {d["name"]: d for d in payload["datasets"]}
+    assert ds_map["CSIR-IGIB Phenotypes"]["question_count"] == 132
+    assert ds_map["CSIR-IGIB Phenotypes"]["feature_range"] == "q001..q132"
+    assert ds_map["NIMHANS BPI Dominant"]["row_count"] == 880
+    assert payload["architecture"]["model1"]["type"].startswith("2-Hidden-Layer PyTorch MLP (128 -> 64 -> 3)")
+    versions = {m["version"]: m for m in payload["models"]}
+    assert versions["v1.0.0-nimhans"]["status"] == "SHADOW"
+    assert versions["v1.0.0-csir"]["status"] == "SHADOW"

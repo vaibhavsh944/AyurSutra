@@ -1,0 +1,23 @@
+{
+  "model_name": "prakriti_ann",
+  "model_version": "v1.0.0-csir",
+  "created_at": "2026-11-28T09:14:02.622450+00:00",
+  "files": {
+    "input_csv": {
+      "path": "ayursutra_prakriti_csir_147.csv",
+      "sha256": "fa095932b2916534339a320bbb9ccc082f8959e88f93e3e676952a387371f32d"
+    },
+    "form_schema": {
+      "path": "form_csir_prakriti_v1.json",
+      "sha256": "98e8d5eeabd551d94addce58382708b90086c9de06b5e57fd52d04576a045c73"
+    },
+    "model_pt": {
+      "path": "model.pt",
+      "sha256": "dcba2d8dd6848d3313d46084ecb352982040f49d7a0c7033b42f10cc11cbe907"
+    },
+    "encoder_json": {
+      "path": "encoder.json",
+      "sha256": "f1fdd24da7d1a250ac7d7d6e0e3c369e24d36ddf6cfe5fac41721ae306c10156"
+    }
+  }
+}

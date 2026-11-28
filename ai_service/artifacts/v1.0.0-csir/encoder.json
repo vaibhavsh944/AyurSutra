@@ -1,0 +1,1048 @@
+{
+  "form_version": "CSIR_PRAKRITI_V1",
+  "question_codes": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q017",
+    "q018",
+    "q019",
+    "q020",
+    "q021",
+    "q022",
+    "q023",
+    "q024",
+    "q025",
+    "q026",
+    "q027",
+    "q028",
+    "q029",
+    "q030",
+    "q031",
+    "q032",
+    "q033",
+    "q034",
+    "q035",
+    "q036",
+    "q037",
+    "q038",
+    "q039",
+    "q040",
+    "q041",
+    "q042",
+    "q043",
+    "q044",
+    "q045",
+    "q046",
+    "q047",
+    "q048",
+    "q049",
+    "q050",
+    "q051",
+    "q052",
+    "q053",
+    "q054",
+    "q055",
+    "q056",
+    "q057",
+    "q058",
+    "q059",
+    "q060",
+    "q061",
+    "q062",
+    "q063",
+    "q064",
+    "q065",
+    "q066",
+    "q067",
+    "q068",
+    "q069",
+    "q070",
+    "q071",
+    "q072",
+    "q073",
+    "q074",
+    "q075",
+    "q076",
+    "q077",
+    "q078",
+    "q079",
+    "q080",
+    "q081",
+    "q082",
+    "q083",
+    "q084",
+    "q085",
+    "q086",
+    "q087",
+    "q088",
+    "q089",
+    "q090",
+    "q091",
+    "q092",
+    "q093",
+    "q094",
+    "q095",
+    "q096",
+    "q097",
+    "q098",
+    "q099",
+    "q100",
+    "q101",
+    "q102",
+    "q103",
+    "q104",
+    "q105",
+    "q106",
+    "q107",
+    "q108",
+    "q109",
+    "q110",
+    "q111",
+    "q112",
+    "q113",
+    "q114",
+    "q115",
+    "q116",
+    "q117",
+    "q118",
+    "q119",
+    "q120",
+    "q121",
+    "q122",
+    "q123",
+    "q124",
+    "q125",
+    "q126",
+    "q127",
+    "q128",
+    "q129",
+    "q130",
+    "q131",
+    "q132"
+  ],
+  "question_labels": {
+    "q001": "bodyBuild Size",
+    "q002": "bodyFrame Breadth",
+    "q003": "bodyFrame Length",
+    "q004": "bodyHair Color",
+    "q005": "chest Breadth",
+    "q006": "eye Color",
+    "q007": "eye Size",
+    "q008": "eye Symmetry",
+    "q009": "eyebrow Size",
+    "q010": "eyelash Size",
+    "q011": "face Size",
+    "q012": "forehead Breadth",
+    "q013": "forehead Length",
+    "q014": "hair Growth",
+    "q015": "hair Nature",
+    "q016": "hair Type",
+    "q017": "hands Length",
+    "q018": "joint Size",
+    "q019": "leg Length",
+    "q020": "lip Size",
+    "q021": "lips Color",
+    "q022": "nails color",
+    "q023": "nails Length",
+    "q024": "palate Color",
+    "q025": "palms Color",
+    "q026": "scalpHair Color",
+    "q027": "shoulder Breadth",
+    "q028": "skin Color",
+    "q029": "skin Nature",
+    "q030": "skin Type",
+    "q031": "soles Color",
+    "q032": "teeth Color",
+    "q033": "teeth Shape",
+    "q034": "teeth Shape Even",
+    "q035": "teeth Size",
+    "q036": "appetite Amount",
+    "q037": "appetite Frequency",
+    "q038": "bladder Amount",
+    "q039": "bladder Frequency",
+    "q040": "body Odour",
+    "q041": "bodytemp Amount",
+    "q042": "bowel Freq",
+    "q043": "bowel Tendency",
+    "q044": "digestive Amount",
+    "q045": "dreams Amount",
+    "q046": "like Astringent",
+    "q047": "like Bitter",
+    "q048": "like Pungent",
+    "q049": "like Salty",
+    "q050": "like Sour",
+    "q051": "like Sweet",
+    "q052": "like Warm",
+    "q053": "perspiration Amount",
+    "q054": "sleep Amount",
+    "q055": "sleep Quality",
+    "q056": "stool Consistency",
+    "q057": "suit Oily",
+    "q058": "suit Pungent",
+    "q059": "weight Changes",
+    "q060": "eyebrows Movements",
+    "q061": "eyes Movements",
+    "q062": "hands Movements",
+    "q063": "head Movements",
+    "q064": "jaw Movements",
+    "q065": "legs Movements",
+    "q066": "lips Movements",
+    "q067": "shoulder Movements",
+    "q068": "speaking Amount",
+    "q069": "speaking Speed",
+    "q070": "tongue Movements",
+    "q071": "walking Amount",
+    "q072": "walking Speed",
+    "q073": "walking steps",
+    "q074": "walking style",
+    "q075": "working Quality",
+    "q076": "working Speed",
+    "q077": "working style",
+    "q078": "healing Power",
+    "q079": "mental Power",
+    "q080": "physical Power",
+    "q081": "resistance Power",
+    "q082": "achievingEnds quality",
+    "q083": "Anger Quality",
+    "q084": "Anger Speed",
+    "q085": "execution quality",
+    "q086": "faith quality",
+    "q087": "forgetfulness speed",
+    "q088": "forgiveness quality",
+    "q089": "generosity quality",
+    "q090": "initiation speed",
+    "q091": "Irritability speed",
+    "q092": "makingFriends speed",
+    "q093": "memorizing speed",
+    "q094": "memory auditory",
+    "q095": "memory gustatory",
+    "q096": "memory olfactory",
+    "q097": "memory tactile",
+    "q098": "memory visual",
+    "q099": "planning quality",
+    "q100": "recalling speed",
+    "q101": "retaining quality",
+    "q102": "retainingFriends quality",
+    "q103": "hair feel",
+    "q104": "hair Nature1",
+    "q105": "hair Nature2",
+    "q106": "hair Nature3",
+    "q107": "healthproblem in temp",
+    "q108": "lips Nature2",
+    "q109": "lips Nature5",
+    "q110": "lips Nature6",
+    "q111": "nails Nature2",
+    "q112": "nails Nature5",
+    "q113": "palms Nature2",
+    "q114": "palms Nature5",
+    "q115": "palms Nature6",
+    "q116": "soles Nature2",
+    "q117": "soles Nature5",
+    "q118": "soles Nature6",
+    "q119": "speech Argumentative",
+    "q120": "speech AvoidConfrontations",
+    "q121": "speech Convincing",
+    "q122": "speech Deviated",
+    "q123": "speech Irrelevant",
+    "q124": "teeth Appearance1",
+    "q125": "teeth Appearance2",
+    "q126": "voice clear",
+    "q127": "skin cracked",
+    "q128": "skin freckle",
+    "q129": "skin mark",
+    "q130": "skin mole",
+    "q131": "skin pimple",
+    "q132": "skin wrinkled"
+  },
+  "option_vocab": {
+    "q001": [
+      "Moderatelydeveloped",
+      "Weaklydeveloped",
+      "Welldeveloped"
+    ],
+    "q002": [
+      "Broad",
+      "Medium",
+      "Thin/Narrow"
+    ],
+    "q003": [
+      "Long",
+      "Medium",
+      "Tooshort/Toolong"
+    ],
+    "q004": [
+      "Black",
+      "DarkBrown",
+      "Dusky",
+      "LightBrown"
+    ],
+    "q005": [
+      "Broad",
+      "Medium",
+      "Thin/Narrow"
+    ],
+    "q006": [
+      "Black",
+      "DarkBrown",
+      "Grayish",
+      "LightBrown"
+    ],
+    "q007": [
+      "Moderatelydeveloped",
+      "Weaklydeveloped",
+      "Welldeveloped"
+    ],
+    "q008": [
+      "Disproportionate",
+      "Proportionate"
+    ],
+    "q009": [
+      "Large",
+      "Medium",
+      "Small"
+    ],
+    "q010": [
+      "Large",
+      "Medium",
+      "Small"
+    ],
+    "q011": [
+      "Moderatelydeveloped",
+      "Weaklydeveloped",
+      "Welldeveloped"
+    ],
+    "q012": [
+      "Broad",
+      "Medium",
+      "Thin/Narrow"
+    ],
+    "q013": [
+      "Long",
+      "Medium",
+      "Tooshort/Toolong"
+    ],
+    "q014": [
+      "Dense",
+      "Moderate",
+      "Scanty"
+    ],
+    "q015": [
+      "Dry",
+      "Normal",
+      "Oily",
+      "Seasonal/Variable"
+    ],
+    "q016": [
+      "Thick",
+      "Thin"
+    ],
+    "q017": [
+      "Long",
+      "Medium",
+      "Tooshort/Toolong"
+    ],
+    "q018": [
+      "Moderatelydeveloped",
+      "Weaklydeveloped",
+      "Welldeveloped"
+    ],
+    "q019": [
+      "Long",
+      "Medium",
+      "Tooshort/Toolong"
+    ],
+    "q020": [
+      "Large",
+      "Medium",
+      "Small"
+    ],
+    "q021": [
+      "Dark",
+      "PaleYellow",
+      "Pink",
+      "Reddish"
+    ],
+    "q022": [
+      "PaleYellow",
+      "Pink",
+      "Reddish"
+    ],
+    "q023": [
+      "Long",
+      "Medium",
+      "Tooshort/TooLong"
+    ],
+    "q024": [
+      "PaleYellow",
+      "Pink",
+      "Reddish"
+    ],
+    "q025": [
+      "Dark",
+      "PaleYellow",
+      "Pink",
+      "Reddish"
+    ],
+    "q026": [
+      "Black",
+      "DarkBrown",
+      "Dusky",
+      "LightBrown"
+    ],
+    "q027": [
+      "Broad",
+      "Medium",
+      "Thin/Narrow"
+    ],
+    "q028": [
+      "Dark",
+      "FairPaleYellow",
+      "FairPink",
+      "FairReddish",
+      "Whitish"
+    ],
+    "q029": [
+      "Dry",
+      "Normal",
+      "Oily",
+      "Seasonal/Variable"
+    ],
+    "q030": [
+      "Thick",
+      "Thin"
+    ],
+    "q031": [
+      "Dark",
+      "PaleYellow",
+      "Pink",
+      "Reddish"
+    ],
+    "q032": [
+      "Dull/Blackish",
+      "MilkyWhite",
+      "Yellowish"
+    ],
+    "q033": [
+      "Irregular",
+      "Regular"
+    ],
+    "q034": [
+      "Even",
+      "Uneven"
+    ],
+    "q035": [
+      "Large",
+      "Medium",
+      "TooLarge",
+      "TooSmall"
+    ],
+    "q036": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q037": [
+      "Irregular",
+      "Regular"
+    ],
+    "q038": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q039": [
+      "Irregular",
+      "Regular"
+    ],
+    "q040": [
+      "Mild",
+      "Strong",
+      "VeryLess"
+    ],
+    "q041": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q042": [
+      "Irregular",
+      "Regular",
+      "Variable"
+    ],
+    "q043": [
+      "Constipation",
+      "Loosemotion"
+    ],
+    "q044": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q045": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q046": [
+      "donotlike_Astringent",
+      "like_Astringent"
+    ],
+    "q047": [
+      "donotlike_Bitter",
+      "likeBitter"
+    ],
+    "q048": [
+      "donotlike_Pungent",
+      "like_Pungent"
+    ],
+    "q049": [
+      "DoNotLikeSalty",
+      "likeSalty"
+    ],
+    "q050": [
+      "DonotLikeSour",
+      "LikeSour"
+    ],
+    "q051": [
+      "DonotlikeSweet",
+      "LikeSweet"
+    ],
+    "q052": [
+      "donotlike_Warm",
+      "like_Warm"
+    ],
+    "q053": [
+      "High",
+      "Low",
+      "Medium"
+    ],
+    "q054": [
+      "High",
+      "Low",
+      "Medium",
+      "Variable"
+    ],
+    "q055": [
+      "Deep",
+      "Shallow",
+      "Sound"
+    ],
+    "q056": [
+      "Hard",
+      "Loose/Soft/Semisolid",
+      "Medium"
+    ],
+    "q057": [
+      "Oily",
+      "suit_Oily"
+    ],
+    "q058": [
+      "donotsuit_Pungent",
+      "suit_Pungent"
+    ],
+    "q059": [
+      "Difficultyingaining",
+      "Gainandloseeasily",
+      "Gaineasilyandlosewithdifficulty",
+      "Stable"
+    ],
+    "q060": [
+      "Less",
+      "Moderate"
+    ],
+    "q061": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q062": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q063": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q064": [
+      "Less",
+      "Moderate"
+    ],
+    "q065": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q066": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q067": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q068": [
+      "Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q069": [
+      "Medium",
+      "Quick",
+      "Slow",
+      "Variable"
+    ],
+    "q070": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q071": [
+      "High/Excessive",
+      "Less",
+      "Moderate"
+    ],
+    "q072": [
+      "Medium",
+      "Quick/Fast/Brisk",
+      "Slow",
+      "Variable"
+    ],
+    "q073": [
+      "Large",
+      "Medium",
+      "Small"
+    ],
+    "q074": [
+      "Firm/Steady",
+      "Sharp/Accurate",
+      "Unsteady"
+    ],
+    "q075": [
+      "Sharp/Accurate/Spontaneous",
+      "Wavering/Easilydeviated",
+      "Wellthoughtof"
+    ],
+    "q076": [
+      "Medium",
+      "Quick/Fast/Brisk",
+      "Slow",
+      "Variable"
+    ],
+    "q077": [
+      "Firm/Steady",
+      "Sharp/Accurate",
+      "Unsteady"
+    ],
+    "q078": [
+      "Grade1",
+      "Grade2",
+      "Grade3"
+    ],
+    "q079": [
+      "Grade1",
+      "Grade2",
+      "Grade3"
+    ],
+    "q080": [
+      "Grade1",
+      "Grade2",
+      "Grade3"
+    ],
+    "q081": [
+      "Grade1",
+      "Grade2",
+      "Grade3"
+    ],
+    "q082": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q083": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q084": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q085": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q086": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q087": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q088": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q089": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q090": [
+      "Moderately",
+      "Quickly",
+      "Slowly"
+    ],
+    "q091": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q092": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q093": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q094": [
+      "Good",
+      "Poor"
+    ],
+    "q095": [
+      "Good",
+      "Poor"
+    ],
+    "q096": [
+      "Good",
+      "Poor"
+    ],
+    "q097": [
+      "Good",
+      "Poor"
+    ],
+    "q098": [
+      "Good",
+      "Poor"
+    ],
+    "q099": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q100": [
+      "Moderately",
+      "Quickly",
+      "Slowly",
+      "Variably"
+    ],
+    "q101": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q102": [
+      "Good",
+      "Medium",
+      "Poor"
+    ],
+    "q103": [
+      "Coarse",
+      "Non_Coarse",
+      "Smooth"
+    ],
+    "q104": [
+      "Graying",
+      "Non_Graying"
+    ],
+    "q105": [
+      "Falling",
+      "Non_Falling"
+    ],
+    "q106": [
+      "Breaking",
+      "Non_Breaking"
+    ],
+    "q107": [
+      "Both",
+      "Cold",
+      "Warm"
+    ],
+    "q108": [
+      "Firm",
+      "Non_Firm"
+    ],
+    "q109": [
+      "Cracked",
+      "Non_Cracked"
+    ],
+    "q110": [
+      "Non_Wrinkled",
+      "Wrinkled"
+    ],
+    "q111": [
+      "Firm",
+      "Non_Firm"
+    ],
+    "q112": [
+      "Brittle",
+      "Non_Brittle"
+    ],
+    "q113": [
+      "Firm",
+      "Non_Firm"
+    ],
+    "q114": [
+      "Cracked",
+      "Non_Cracked"
+    ],
+    "q115": [
+      "Non_Wrinkled",
+      "Wrinkled"
+    ],
+    "q116": [
+      "Firm",
+      "Non_Firm"
+    ],
+    "q117": [
+      "Cracked",
+      "Non_Cracked"
+    ],
+    "q118": [
+      "Non_Wrinkled",
+      "Wrinkled"
+    ],
+    "q119": [
+      "Argumentative",
+      "Non_Argumentative"
+    ],
+    "q120": [
+      "AvoidConfrontations",
+      "Non_AvoidConfrontations"
+    ],
+    "q121": [
+      "Convincing",
+      "Non_Convincing"
+    ],
+    "q122": [
+      "Deviatedfrommaintopic",
+      "Non_Deviatedfrommaintopic"
+    ],
+    "q123": [
+      "Irrelevantinbetween",
+      "Non_Irrelevantinbetween"
+    ],
+    "q124": [
+      "Brittle/Cracked",
+      "Non_Brittle/Cracked"
+    ],
+    "q125": [
+      "Loose",
+      "Non_Loose"
+    ],
+    "q126": [
+      "Clear",
+      "Non_Clear"
+    ],
+    "q127": [
+      "Cracked",
+      "Non_Cracked"
+    ],
+    "q128": [
+      "Freckles",
+      "Non_Freckles"
+    ],
+    "q129": [
+      "Marks",
+      "Non_Marks"
+    ],
+    "q130": [
+      "Moles",
+      "Non_Moles"
+    ],
+    "q131": [
+      "Non_Pimples",
+      "Pimples"
+    ],
+    "q132": [
+      "Non_Wrinkled",
+      "Wrinkled"
+    ]
+  },
+  "classes": [
+    "VATA",
+    "PITTA",
+    "KAPHA"
+  ],
+  "allow_list": [
+    "q001",
+    "q002",
+    "q003",
+    "q004",
+    "q005",
+    "q006",
+    "q007",
+    "q008",
+    "q009",
+    "q010",
+    "q011",
+    "q012",
+    "q013",
+    "q014",
+    "q015",
+    "q016",
+    "q017",
+    "q018",
+    "q019",
+    "q020",
+    "q021",
+    "q022",
+    "q023",
+    "q024",
+    "q025",
+    "q026",
+    "q027",
+    "q028",
+    "q029",
+    "q030",
+    "q031",
+    "q032",
+    "q033",
+    "q034",
+    "q035",
+    "q036",
+    "q037",
+    "q038",
+    "q039",
+    "q040",
+    "q041",
+    "q042",
+    "q043",
+    "q044",
+    "q045",
+    "q046",
+    "q047",
+    "q048",
+    "q049",
+    "q050",
+    "q051",
+    "q052",
+    "q053",
+    "q054",
+    "q055",
+    "q056",
+    "q057",
+    "q058",
+    "q059",
+    "q060",
+    "q061",
+    "q062",
+    "q063",
+    "q064",
+    "q065",
+    "q066",
+    "q067",
+    "q068",
+    "q069",
+    "q070",
+    "q071",
+    "q072",
+    "q073",
+    "q074",
+    "q075",
+    "q076",
+    "q077",
+    "q078",
+    "q079",
+    "q080",
+    "q081",
+    "q082",
+    "q083",
+    "q084",
+    "q085",
+    "q086",
+    "q087",
+    "q088",
+    "q089",
+    "q090",
+    "q091",
+    "q092",
+    "q093",
+    "q094",
+    "q095",
+    "q096",
+    "q097",
+    "q098",
+    "q099",
+    "q100",
+    "q101",
+    "q102",
+    "q103",
+    "q104",
+    "q105",
+    "q106",
+    "q107",
+    "q108",
+    "q109",
+    "q110",
+    "q111",
+    "q112",
+    "q113",
+    "q114",
+    "q115",
+    "q116",
+    "q117",
+    "q118",
+    "q119",
+    "q120",
+    "q121",
+    "q122",
+    "q123",
+    "q124",
+    "q125",
+    "q126",
+    "q127",
+    "q128",
+    "q129",
+    "q130",
+    "q131",
+    "q132",
+    "form_version"
+  ]
+}

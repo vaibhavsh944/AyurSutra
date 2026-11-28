@@ -1,3 +1,4 @@
+import json
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -6,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ai_service.app.core.config import get_ai_settings
-from ai_service.app.runtime import runtime_manager
+from ai_service.app.runtime import runtime_manager, sha256_file
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -16,8 +17,55 @@ settings = get_ai_settings()
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
+def _load_manifest_dir(sub_dir: Path) -> None:
+    """Verify manifest.json SHA-256 hashes (model.pt + encoder.json) and register aliases."""
+    manifest_path = sub_dir / "manifest.json"
+    if not manifest_path.exists():
+        return
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        model_name = manifest.get("model_name", "prakriti_ann")
+        model_version = manifest.get("model_version", sub_dir.name)
+        expected_pt = manifest["files"]["model_pt"]["sha256"]
+        expected_enc = manifest["files"]["encoder_json"]["sha256"]
+        enc_path = sub_dir / "encoder.json"
+        if not enc_path.exists():
+            raise FileNotFoundError(f"Missing encoder.json in {sub_dir}")
+        actual_enc = sha256_file(enc_path)
+        if actual_enc.lower() != expected_enc.lower():
+            raise ValueError(f"SHA-256 tamper mismatch on encoder.json for {model_version}")
+        encoder = json.loads(enc_path.read_text(encoding="utf-8"))
+        form_version = str(encoder.get("form_version", "")).strip()
+
+        bundle = runtime_manager.load_bundle(
+            sub_dir,
+            expected_sha256=expected_pt,
+            model_name=model_version,
+        )
+        aliases = [model_version, f"{model_name}:{model_version}"]
+        if form_version:
+            aliases.append(form_version)
+        if model_name not in runtime_manager.bundles or "nimhans" in model_version.lower():
+            aliases.append(model_name)
+        for alias in aliases:
+            runtime_manager.bundles[alias] = bundle
+            runtime_manager.disabled_reasons.pop(alias, None)
+    except Exception as exc:
+        reason = str(exc)
+        for key in {sub_dir.name, f"prakriti_ann:{sub_dir.name}"}:
+            runtime_manager.disable_model(key, reason=reason)
+
+
 def verify_and_load_from_env_or_db() -> None:
-    """At startup, load configured artifact bundle if AI_ARTIFACT_DIR is set and verify SHA-256."""
+    """At startup, load configured artifact bundle(s) and verify SHA-256 integrity."""
+    art_root = os.environ.get("AI_ARTIFACTS_ROOT", "").strip()
+    if art_root:
+        root_path = Path(art_root)
+        if root_path.exists() and root_path.is_dir():
+            for child in sorted(root_path.iterdir()):
+                if child.is_dir() and (child / "manifest.json").exists():
+                    _load_manifest_dir(child)
+
     art_dir = os.environ.get("AI_ARTIFACT_DIR", "").strip()
     expected_sha = os.environ.get("AI_MODEL_SHA256", "").strip() or None
     model_name = os.environ.get("AI_MODEL_NAME", "prakriti_ann").strip()
@@ -102,16 +150,48 @@ async def list_models() -> ModelListResponse:
             status="no_models_enabled",
             message="no model enabled",
         )
-    items = [
-        {
-            "name": name,
-            "version": b.meta.get("model_version", "unknown"),
-            "status": b.status,
-            "sha256": b.sha256_hash,
-        }
-        for name, b in runtime_manager.bundles.items()
-    ]
+    grouped: dict[tuple[str, str], dict[str, Any]] = {}
+    for alias, b in runtime_manager.bundles.items():
+        key = (str(b.meta.get("model_name", "prakriti_ann")), str(b.meta.get("model_version", "unknown")))
+        if key not in grouped:
+            grouped[key] = {
+                "name": key[0],
+                "version": key[1],
+                "form_version": b.encoder.get("form_version"),
+                "aliases": [alias],
+                "status": b.status,
+                "sha256": b.sha256_hash,
+            }
+        elif alias not in grouped[key]["aliases"]:
+            grouped[key]["aliases"].append(alias)
+    items = list(grouped.values())
     return ModelListResponse(models=items, status="models_loaded", message=f"{len(items)} model(s) loaded")
+
+
+class KillSwitchSyncRequest(BaseModel):
+    model_name: str
+    disabled: bool
+    reason: str = "MODEL_DISABLED by administrator kill switch"
+
+
+@app.post("/admin/kill-switch", tags=["governance"])
+async def admin_kill_switch_sync(payload: KillSwitchSyncRequest) -> dict[str, Any]:
+    """Synchronize Model 1 runtime kill-switch state within 1 request."""
+    target = payload.model_name.strip()
+    if payload.disabled:
+        matching_bundle = runtime_manager.bundles.get(target)
+        aliases_to_disable = {target}
+        if matching_bundle is not None:
+            for k, b in list(runtime_manager.bundles.items()):
+                if b is matching_bundle:
+                    aliases_to_disable.add(k)
+        for k in aliases_to_disable:
+            runtime_manager.disable_model(k, reason=payload.reason)
+        return {"status": "MODEL_DISABLED", "disabled_keys": sorted(aliases_to_disable)}
+
+    runtime_manager.disabled_reasons.clear()
+    verify_and_load_from_env_or_db()
+    return {"status": "RESTORED", "loaded_keys": sorted(runtime_manager.bundles.keys())}
 
 
 @app.post("/predict", tags=["inference"])

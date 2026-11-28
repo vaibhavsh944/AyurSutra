@@ -16,8 +16,10 @@ import {
   Key,
   X,
   UserX,
+  Brain,
 } from "lucide-react";
 import { AiGovernanceView } from "../ui/components/AiGovernanceView";
+import { AiMasterHubView } from "../ui/components/AiMasterHubView";
 
 export interface StaffUserItem {
   id: string; // uuid
@@ -61,7 +63,7 @@ const CADRES_BY_ROLE: Record<string, string[]> = {
 
 export const AdminHomeScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<
-    "users" | "devices" | "settings" | "activity" | "system_status"
+    "users" | "devices" | "settings" | "activity" | "system_status" | "ai_hub"
   >("users");
 
   const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
@@ -428,6 +430,7 @@ export const AdminHomeScreen: React.FC = () => {
             { id: "settings", label: "Hospital Settings", icon: Sliders },
             { id: "activity", label: "Activity Log", icon: Activity },
             { id: "system_status", label: "System Status & Diagnostics", icon: Server },
+            { id: "ai_hub", label: "AI Model & Dataset Hub", icon: Brain },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -886,6 +889,11 @@ export const AdminHomeScreen: React.FC = () => {
             <AiGovernanceView />
           </div>
         </div>
+      )}
+
+      {/* Tab 6: Admin AI Model & Dataset Master Hub */}
+      {activeTab === "ai_hub" && (
+        <AiMasterHubView apiBase={apiBase} deviceHeaders={deviceHeaders} />
       )}
 
       {/* MODAL 1: Add Staff Account (PRD Section 6.1) */}

@@ -219,7 +219,7 @@ async def query_ai_container(
             )
             data = resp.json()
             if resp.status_code == 200:
-                return data.get("output", {}), data.get("confidence", 0.85), "SUCCESS"
+                return data.get("output", data), data.get("confidence", 0.85), "SUCCESS"
             else:
                 return data, None, data.get("status", "MODEL_NOT_LOADED")
     except Exception:
