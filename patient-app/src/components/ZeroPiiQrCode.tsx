@@ -3,27 +3,32 @@ import { ShieldCheck } from "lucide-react";
 import { ZeroPiiQrPayload } from "@ayursutra/shared-validation";
 
 interface ZeroPiiQrCodeProps {
-  payload: ZeroPiiQrPayload;
+  payload: ZeroPiiQrPayload | string;
   size?: number;
   className?: string;
 }
 
-/**
- * Deterministic Zero-PII QR code renderer.
- * Produces a crisp, self-contained SVG QR matrix for the given zero-PII payload.
- * PRD Gate G6 requirement: Contains STRICTLY prereg_id, booking_ref, and checksum.
- * Zero name, phone, age, gender, or diagnosis.
- */
 export const ZeroPiiQrCode: React.FC<ZeroPiiQrCodeProps> = ({
   payload,
   size = 200,
   className = "",
 }) => {
+  let normalized: ZeroPiiQrPayload;
+  if (typeof payload === "string") {
+    try {
+      normalized = JSON.parse(payload);
+    } catch {
+      normalized = { prereg_id: "", booking_ref: payload, checksum: "" };
+    }
+  } else {
+    normalized = payload;
+  }
+
   // Generate deterministic bit matrix from payload string
   const rawString = JSON.stringify({
-    prereg_id: payload.prereg_id,
-    booking_ref: payload.booking_ref,
-    checksum: payload.checksum,
+    prereg_id: normalized.prereg_id,
+    booking_ref: normalized.booking_ref,
+    checksum: normalized.checksum,
   });
 
   const matrixSize = 25; // 25x25 QR-style grid
@@ -81,7 +86,7 @@ export const ZeroPiiQrCode: React.FC<ZeroPiiQrCodeProps> = ({
           viewBox={`0 0 ${size} ${size}`}
           className="rounded-lg"
           role="img"
-          aria-label={`Zero-PII QR code for booking reference ${payload.booking_ref}`}
+          aria-label={`Zero-PII QR code for booking reference ${normalized.booking_ref}`}
         >
           <rect width={size} height={size} fill="#ffffff" />
           {cells.map((row, r) =>
@@ -104,7 +109,7 @@ export const ZeroPiiQrCode: React.FC<ZeroPiiQrCodeProps> = ({
       <div className="mt-3 text-center">
         <span className="text-xs uppercase font-medium tracking-wider text-ayur-muted">Booking Reference</span>
         <div className="font-mono text-2xl font-black tracking-widest text-ayur-primary mt-0.5">
-          {payload.booking_ref}
+          {normalized.booking_ref || "PENDING"}
         </div>
         <div className="flex items-center justify-center gap-1.5 mt-1 text-[11px] text-ayur-muted">
           <ShieldCheck className="w-3.5 h-3.5 text-ayur-secondary" />

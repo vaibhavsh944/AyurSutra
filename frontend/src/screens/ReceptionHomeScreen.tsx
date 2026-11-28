@@ -10,6 +10,7 @@ import {
   AlertCircle,
   Smartphone,
   AlertTriangle,
+  QrCode,
   X,
 } from "lucide-react";
 import { SampleBadge } from "../ui/components/SampleBadge";
@@ -95,8 +96,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const onlineArrivalsStoppedRef = React.useRef<boolean>(false);
 
   // Fetch online arrivals from Hospital API (<2s LAN / <5s relay timing per Section 8.3)
-  const fetchOnlineArrivals = useCallback(async () => {
-    if (onlineArrivalsStoppedRef.current) return;
+  const fetchOnlineArrivals = useCallback(async (): Promise<OnlineArrivalItem[]> => {
+    if (onlineArrivalsStoppedRef.current) return [];
     try {
       setOnlineArrivalsLoading(true);
       const res = await fetch(`${_apiBase}/reception/online-arrivals`, {
@@ -105,18 +106,21 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
       });
       if (res.status === 401 || res.status === 403) {
         onlineArrivalsStoppedRef.current = true;
-        return;
+        return [];
       }
       if (res.ok) {
         const data = await res.json();
-        setOnlineArrivals(data.items || []);
+        const items = data.items || [];
+        setOnlineArrivals(items);
         setUnreadArrivalsCount(data.unread_count || 0);
+        return items;
       }
     } catch (err) {
       console.error("Failed to fetch online arrivals:", err);
     } finally {
       setOnlineArrivalsLoading(false);
     }
+    return [];
   }, [_apiBase, _deviceHeaders]);
 
   useEffect(() => {
@@ -198,6 +202,22 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
 
       const result = await res.json();
       setCheckInSuccessPayload(result);
+      setQueueList((prev) => [
+        {
+          id: result.visit_id || `Q-${Date.now()}`,
+          token: result.token_display,
+          name: selectedArrival.patient_name,
+          uhid: result.uhid,
+          phone: selectedArrival.phone_masked,
+          age: selectedArrival.age ?? 0,
+          gender: selectedArrival.gender,
+          doctorName: result.doctor_name || "Assigned on Duty",
+          checkedInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          status: "Waiting",
+          isSample: false,
+        },
+        ...prev,
+      ]);
       fetchOnlineArrivals();
       setToastMessage(`Patient checked in! Token: ${result.token_display} (${result.token_colour} ${result.token_symbol})`);
     } catch (err: any) {
@@ -205,6 +225,55 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     } finally {
       setCheckInSubmitting(false);
     }
+  };
+
+  const handleScanPassSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = scanCodeInput.trim();
+    if (!raw) return;
+    setScanLookupError(null);
+
+    let targetRef = raw.toUpperCase();
+    let targetId = "";
+    if (raw.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.booking_ref) targetRef = String(parsed.booking_ref).trim().toUpperCase();
+        if (parsed.prereg_id) targetId = String(parsed.prereg_id).trim();
+      } catch {
+        // Treat raw string as booking reference / name query
+      }
+    }
+
+    let pool = onlineArrivals;
+    if (pool.length === 0) {
+      pool = await fetchOnlineArrivals();
+    }
+    const found = pool.find(
+      (a) =>
+        (targetId && a.prereg_id === targetId) ||
+        a.booking_ref.toUpperCase() === targetRef ||
+        a.patient_name.toLowerCase().includes(raw.toLowerCase())
+    );
+    if (!found) {
+      const refreshed = await fetchOnlineArrivals();
+      const foundRetry = refreshed.find(
+        (a) =>
+          (targetId && a.prereg_id === targetId) ||
+          a.booking_ref.toUpperCase() === targetRef ||
+          a.patient_name.toLowerCase().includes(raw.toLowerCase())
+      );
+      if (foundRetry) {
+        setScanCodeInput("");
+        handleOpenVerifyModal(foundRetry);
+        return;
+      }
+      setScanLookupError(`No pending online arrival found for "${raw}".`);
+      return;
+    }
+
+    setScanCodeInput("");
+    handleOpenVerifyModal(found);
   };
 
   // Today's Date formatted
@@ -274,6 +343,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [scanCodeInput, setScanCodeInput] = useState<string>("");
+  const [scanLookupError, setScanLookupError] = useState<string | null>(null);
   const notify = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
@@ -472,6 +543,55 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
           <button
             onClick={() => setToastMessage(null)}
             className="text-xs font-bold underline hover:opacity-80"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Quick Scan / Booking Reference Lookup Bar */}
+      <form
+        onSubmit={handleScanPassSubmit}
+        className="rounded-2xl bg-[var(--color-card)] border border-[var(--color-border)] p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 text-xs"
+      >
+        <div className="flex items-center gap-2 text-[var(--color-muted)] shrink-0">
+          <QrCode className="w-4 h-4 text-[var(--color-action)]" />
+          <span className="font-bold text-[var(--color-text)]">Scan Pass / Booking Ref:</span>
+        </div>
+        <input
+          type="text"
+          value={scanCodeInput}
+          onChange={(e) => {
+            setScanCodeInput(e.target.value);
+            if (scanLookupError) setScanLookupError(null);
+          }}
+          placeholder="Scan QR or enter 6-char booking ref (e.g. 2JTG4X) or patient name..."
+          className="flex-1 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)] font-mono focus:outline-none focus:ring-1 focus:ring-[var(--color-action)]"
+        />
+        <button
+          type="submit"
+          className="px-4 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold hover:brightness-95 transition-all cursor-pointer shrink-0"
+        >
+          Find &amp; Verify Pass
+        </button>
+        {unreadArrivalsCount > 0 && activeTab !== "online_arrivals" && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("online_arrivals")}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0"
+          >
+            View {unreadArrivalsCount} Online Arrival{unreadArrivalsCount > 1 ? "s" : ""}
+          </button>
+        )}
+      </form>
+
+      {scanLookupError && (
+        <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between">
+          <span>{scanLookupError}</span>
+          <button
+            type="button"
+            onClick={() => setScanLookupError(null)}
+            className="text-xs font-bold underline cursor-pointer"
           >
             Dismiss
           </button>

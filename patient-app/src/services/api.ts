@@ -243,13 +243,26 @@ class PatientApiService {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    let parsedQr = data.qr_payload;
+    if (typeof parsedQr === "string") {
+      try {
+        parsedQr = JSON.parse(parsedQr);
+      } catch {
+        parsedQr = {
+          prereg_id: data.prereg_id || data.id || "",
+          booking_ref: data.booking_ref || data.booking_reference || "",
+          checksum: "",
+        };
+      }
+    }
     return {
       ...data,
-      id: data.id || data.prereg_id,
-      booking_reference: data.booking_reference || data.booking_ref,
-      qr_payload: data.qr_payload,
+      prereg_id: data.prereg_id || data.id,
+      booking_ref: data.booking_ref || data.booking_reference || parsedQr?.booking_ref || "",
+      qr_payload: parsedQr,
+      requested_date: data.requested_date || payload.requested_date || new Date().toISOString().split("T")[0],
+      department_name: data.department_name || "OPD Consultation",
       status: data.status,
-      created_at: data.created_at || new Date().toISOString(),
     };
   }
 

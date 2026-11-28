@@ -127,7 +127,11 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
       };
 
       const res = await patientApi.submitPreregistration(payload);
-      onPassGenerated(res);
+      onPassGenerated({
+        ...res,
+        department_name: selectedDept?.name || res.department_name || "Kayachikitsa (General Medicine)",
+        requested_date: res.requested_date || selectedDate,
+      });
     } catch (err: any) {
       setError(err.message || "Failed to generate check-in pass. Please try again.");
     } finally {
