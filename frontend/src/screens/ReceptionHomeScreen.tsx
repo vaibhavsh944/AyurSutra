@@ -51,7 +51,10 @@ interface QueuePatient {
   isSample: boolean;
 }
 
-const DEFAULT_DEVICE_HEADERS: Record<string, string> = {};
+const DEFAULT_DEVICE_HEADERS: Record<string, string> = {
+  "X-Device-Id": "DEV-DESK-01",
+  "X-Device-Token": "dev_desk_secret_token_123",
+};
 
 export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   apiBase: _apiBase = "http://localhost:4100/api/v1",
@@ -89,14 +92,21 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [checkInSubmitting, setCheckInSubmitting] = useState<boolean>(false);
   const [checkInSuccessPayload, setCheckInSuccessPayload] = useState<any | null>(null);
 
+  const onlineArrivalsStoppedRef = React.useRef<boolean>(false);
+
   // Fetch online arrivals from Hospital API (<2s LAN / <5s relay timing per Section 8.3)
   const fetchOnlineArrivals = useCallback(async () => {
+    if (onlineArrivalsStoppedRef.current) return;
     try {
       setOnlineArrivalsLoading(true);
       const res = await fetch(`${_apiBase}/reception/online-arrivals`, {
         headers: { ..._deviceHeaders },
         credentials: "include",
       });
+      if (res.status === 401 || res.status === 403) {
+        onlineArrivalsStoppedRef.current = true;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setOnlineArrivals(data.items || []);
@@ -110,8 +120,13 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   }, [_apiBase, _deviceHeaders]);
 
   useEffect(() => {
+    onlineArrivalsStoppedRef.current = false;
     fetchOnlineArrivals();
-    const interval = setInterval(fetchOnlineArrivals, 5000);
+    const interval = setInterval(() => {
+      if (!onlineArrivalsStoppedRef.current) {
+        fetchOnlineArrivals();
+      }
+    }, 5000);
     return () => clearInterval(interval);
   }, [fetchOnlineArrivals]);
 

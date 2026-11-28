@@ -22,25 +22,29 @@ interface RoleHomeScreenRouterProps {
   currentRole: string;
   userName?: string;
   searchQuery?: string;
+  apiBase?: string;
+  deviceHeaders?: Record<string, string>;
 }
 
 export const RoleHomeScreenRouter: React.FC<RoleHomeScreenRouterProps> = ({
   currentRole,
   userName = "Staff Member",
   searchQuery,
+  apiBase,
+  deviceHeaders,
 }) => {
   // Render authorized role screen
   switch (currentRole) {
     case "ADMIN":
       return <AdminHomeScreen />;
     case "DOCTOR":
-      return <DoctorHomeScreen searchQuery={searchQuery} />;
+      return <DoctorHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} />;
     case "SUPERVISOR":
       return <SupervisorHomeScreen />;
     case "THERAPIST":
       return <TherapistHomeScreen userName={userName} />;
     case "RECEPTION":
-      return <ReceptionHomeScreen searchQuery={searchQuery} />;
+      return <ReceptionHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} />;
     default:
       return (
         <div className="p-8 max-w-md mx-auto rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] shadow-lg space-y-4 text-center mt-12">

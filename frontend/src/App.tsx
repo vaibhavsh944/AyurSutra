@@ -446,6 +446,11 @@ function MainContent() {
               currentRole={currentUser.role_id}
               userName={currentUser.name}
               searchQuery={searchQuery}
+              apiBase={apiBase}
+              deviceHeaders={{
+                "X-Device-Id": deviceId,
+                "X-Device-Token": deviceToken,
+              }}
             />
           </main>
 
