@@ -11,7 +11,7 @@ echo =====================================================================
 echo.
 
 :: 1. If frontend and patient app are already running, open browsers directly!
-powershell -Command "try { $r1 = Invoke-WebRequest -Uri 'http://localhost:5179' -UseBasicParsing -TimeoutSec 1; $r2 = Invoke-WebRequest -Uri 'http://localhost:5180' -UseBasicParsing -TimeoutSec 1; exit 0 } catch { exit 1 }" >nul 2>&1
+powershell -Command "try { $r1 = Invoke-WebRequest -Uri 'http://127.0.0.1:5179' -UseBasicParsing -TimeoutSec 2; $r2 = Invoke-WebRequest -Uri 'http://127.0.0.1:5180' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>&1
 if %errorlevel% equ 0 (
     echo [STATUS] AyurSutra services are already online and ready!
     echo Opening Staff UI at http://localhost:5179 and Patient Dashboard at http://localhost:5180 ...
@@ -38,7 +38,7 @@ docker compose up -d
 echo [3/3] Waiting for AyurSutra Web Services to be ready...
 :WAIT_LOOP
 ping 127.0.0.1 -n 2 >nul
-powershell -Command "try { $r = Invoke-WebRequest -Uri 'http://localhost:5179' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>&1
+powershell -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:5179' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>&1
 if %errorlevel% neq 0 (
     echo       Services are starting up... please wait...
     goto WAIT_LOOP
