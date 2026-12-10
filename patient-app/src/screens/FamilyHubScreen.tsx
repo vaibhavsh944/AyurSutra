@@ -1,28 +1,50 @@
 import React from "react";
-import { User, Users, Plus, Calendar, ShieldCheck, ChevronRight, FileText, Activity } from "lucide-react";
+import { User, Users, Plus, Calendar, ShieldCheck, ChevronRight, Activity, Bot, QrCode, ClipboardCheck, CheckCircle2, Sparkles } from "lucide-react";
 import { SHARED_TRANSLATIONS } from "@ayursutra/shared-i18n";
 import { AudioPlayButton } from "../components/AudioPlayButton";
-import { FamilyMember } from "../services/api";
+import { DashboardBooking, FamilyMember } from "../services/api";
 
 interface FamilyHubScreenProps {
   currentLang: string;
   audioMode: boolean;
   members: FamilyMember[];
+  recentBookings?: DashboardBooking[];
   onSelectMember: (member: FamilyMember) => void;
+  onOpenExistingBooking?: (booking: DashboardBooking, member: FamilyMember) => void;
+  onStartWellnessIntake?: (member: FamilyMember, preregId?: string) => void;
   onAddNewMember: () => void;
   onOpenRights: () => void;
   onOpenQueue: () => void;
+  onOpenPanchakarma?: () => void;
+  onOpenCareSummary?: () => void;
+  onOpenFaq?: () => void;
 }
 
 export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
   currentLang,
   audioMode,
   members,
+  recentBookings = [],
   onSelectMember,
+  onOpenExistingBooking,
+  onStartWellnessIntake,
   onAddNewMember,
   onOpenRights,
   onOpenQueue,
+  onOpenPanchakarma,
+  onOpenCareSummary,
+  onOpenFaq,
 }) => {
+  const findActiveBooking = (member: FamilyMember): DashboardBooking | undefined => {
+    const activeStatuses = new Set(["SUBMITTED", "ARRIVED_LOBBY", "VERIFIED_CHECKED_IN", "CHECKED_IN", "WAITING", "IN_CONSULTATION"]);
+    return recentBookings.find((b) => {
+      if (!activeStatuses.has((b.status || "").toUpperCase())) return false;
+      if (b.family_member_id && b.family_member_id === member.id) return true;
+      if (b.linked_uhid && member.uhid && b.linked_uhid === member.uhid) return true;
+      if (b.patient_name && member.name && b.patient_name.trim().toLowerCase() === member.name.trim().toLowerCase()) return true;
+      return false;
+    });
+  };
   const t = (key: string, defaultText: string) =>
     SHARED_TRANSLATIONS[key]?.[currentLang] || SHARED_TRANSLATIONS[key]?.["en"] || defaultText;
 
@@ -84,88 +106,185 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
             </button>
           </div>
         ) : (
-          members.map((member) => (
-            <div
-              key={member.id}
-              onClick={() => onSelectMember(member)}
-              className="bg-white rounded-2xl p-4 sm:p-5 border border-ayur-border hover:border-ayur-primary hover:shadow-md cursor-pointer transition-all flex items-center justify-between group"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-ayur-raised group-hover:bg-ayur-primary/10 flex items-center justify-center text-ayur-primary flex-shrink-0 transition-colors">
-                  <User className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-sm sm:text-base text-ayur-dark truncate">
-                      {member.name}
-                    </h3>
-                    {member.native_name && member.native_name !== member.name && (
-                      <span className="text-xs font-normal text-ayur-muted px-1.5 py-0.5 bg-ayur-raised rounded">
-                        {member.native_name}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-ayur-muted mt-0.5 flex-wrap">
-                    <span className="capitalize font-medium text-ayur-primary">
-                      {member.relationship}
-                    </span>
-                    <span>•</span>
-                    <span>{member.age} yrs</span>
-                    <span>•</span>
-                    <span className="capitalize">{member.gender}</span>
-                    {member.uhid && (
-                      <>
-                        <span>•</span>
-                        <span className="font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded font-semibold">
-                          {member.uhid}
+          members.map((member) => {
+            const activeBooking = findActiveBooking(member);
+            const isCheckedIn = activeBooking && ["VERIFIED_CHECKED_IN", "CHECKED_IN", "IN_CONSULTATION"].includes((activeBooking.status || "").toUpperCase());
+            return (
+              <div
+                key={member.id}
+                onClick={() => {
+                  if (activeBooking && onOpenExistingBooking) {
+                    onOpenExistingBooking(activeBooking, member);
+                  } else {
+                    onSelectMember(member);
+                  }
+                }}
+                className="bg-white rounded-2xl p-4 sm:p-5 border border-ayur-border hover:border-ayur-primary hover:shadow-md cursor-pointer transition-all space-y-3 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-ayur-raised group-hover:bg-ayur-primary/10 flex items-center justify-center text-ayur-primary flex-shrink-0 transition-colors">
+                      <User className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-sm sm:text-base text-ayur-dark truncate">
+                          {member.name}
+                        </h3>
+                        {member.native_name && member.native_name !== member.name && (
+                          <span className="text-xs font-normal text-ayur-muted px-1.5 py-0.5 bg-ayur-raised rounded">
+                            {member.native_name}
+                          </span>
+                        )}
+                        {activeBooking && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {isCheckedIn ? "Checked In" : `Booked · Ref ${activeBooking.booking_ref}`}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-ayur-muted mt-0.5 flex-wrap">
+                        <span className="capitalize font-medium text-ayur-primary">
+                          {member.relationship}
                         </span>
-                      </>
-                    )}
+                        <span>•</span>
+                        <span>{member.age} yrs</span>
+                        <span>•</span>
+                        <span className="capitalize">{member.gender}</span>
+                        {member.uhid && (
+                          <>
+                            <span>•</span>
+                            <span className="font-mono text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded font-semibold">
+                              {member.uhid}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                    <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-ayur-primary bg-ayur-primary/5 px-2.5 py-1 rounded-lg">
+                      {activeBooking ? <QrCode className="w-3.5 h-3.5" /> : <Calendar className="w-3.5 h-3.5" />}
+                      <span>
+                        {activeBooking
+                          ? isCheckedIn
+                            ? t("family.view_queue", "View Queue")
+                            : t("family.view_pass", "View Check-In Pass")
+                          : t("family.book_visit", "Book Visit")}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-5 h-5 text-ayur-muted group-hover:text-ayur-primary group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-ayur-primary bg-ayur-primary/5 px-2.5 py-1 rounded-lg">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>Book Visit</span>
-                </span>
-                <ChevronRight className="w-5 h-5 text-ayur-muted group-hover:text-ayur-primary group-hover:translate-x-0.5 transition-all" />
+                {activeBooking && onStartWellnessIntake && (
+                  <div className="pt-2 border-t border-ayur-border/60 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-ayur-muted">
+                      {activeBooking.intake_submitted
+                        ? "Pre-visit 21-Q Wellness Form shared with doctor"
+                        : "Save time at OPD: fill 21-question wellness profile before check-in"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onStartWellnessIntake(member, activeBooking.prereg_id);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                        activeBooking.intake_submitted
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                          : "bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100"
+                      }`}
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      <span>{activeBooking.intake_submitted ? "Update 21-Q Form" : "Fill 21-Q Form"}</span>
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
-      {/* Auxiliary Nav Buttons (Queue, DPDP Rights) */}
-      <div className="grid grid-cols-2 gap-3 pt-2">
+      {/* Auxiliary Nav Buttons (Queue, Panchakarma Schedule, DPDP Rights, Hospital FAQ Guide) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
         <button
           type="button"
           onClick={onOpenQueue}
-          className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3"
+          className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3 cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
             <Activity className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-bold text-ayur-dark">Live Queue</div>
-            <div className="text-[11px] text-ayur-muted">Check token status</div>
+            <div className="text-xs font-bold text-ayur-dark">{t("family.live_queue", "Live Queue")}</div>
+            <div className="text-[11px] text-ayur-muted">{t("family.live_queue_sub", "Check token status")}</div>
           </div>
         </button>
+
+        {onOpenPanchakarma && (
+          <button
+            type="button"
+            onClick={onOpenPanchakarma}
+            className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3 cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-ayur-dark">Therapy Schedule</div>
+              <div className="text-[11px] text-ayur-muted">Panchakarma sittings &amp; availability</div>
+            </div>
+          </button>
+        )}
+
+        {onOpenCareSummary && (
+          <button
+            type="button"
+            onClick={onOpenCareSummary}
+            className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3 cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center flex-shrink-0">
+              <ClipboardCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-ayur-dark">Diet &amp; Discharge Care</div>
+              <div className="text-[11px] text-ayur-muted">Samsarjana diet, PDF summary &amp; follow-ups</div>
+            </div>
+          </button>
+        )}
 
         <button
           type="button"
           onClick={onOpenRights}
-          className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3"
+          className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3 cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-bold text-ayur-dark">Privacy & Rights</div>
-            <div className="text-[11px] text-ayur-muted">DPDP 2023 requests</div>
+            <div className="text-xs font-bold text-ayur-dark">{t("family.privacy_rights", "Privacy & Rights")}</div>
+            <div className="text-[11px] text-ayur-muted">{t("family.privacy_rights_sub", "DPDP 2023 requests")}</div>
           </div>
         </button>
+
+        {onOpenFaq && (
+          <button
+            type="button"
+            onClick={onOpenFaq}
+            className="p-3.5 bg-white rounded-2xl border border-ayur-border hover:border-ayur-primary hover:shadow-sm text-left transition-all flex items-center gap-3"
+          >
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <Bot className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-ayur-dark">{t("family.faq_guide", "Hospital Guide AI")}</div>
+              <div className="text-[11px] text-ayur-muted">{t("family.faq_guide_sub", "OPD & Panchakarma FAQs")}</div>
+            </div>
+          </button>
+        )}
       </div>
     </div>
   );

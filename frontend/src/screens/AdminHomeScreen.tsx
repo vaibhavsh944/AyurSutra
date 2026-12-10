@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { AiGovernanceView } from "../ui/components/AiGovernanceView";
 import { AiMasterHubView } from "../ui/components/AiMasterHubView";
+import { AdminSurakshaClearancePanel } from "./AdminSurakshaClearancePanel";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export interface StaffUserItem {
   id: string; // uuid
@@ -51,36 +53,40 @@ const DEPARTMENTS = [
   { id: "KAUMARABHRITYA", name: "Kaumarabhritya (Pediatrics)" },
 ];
 
-const ROLES = ["ADMIN", "DOCTOR", "RECEPTION", "SUPERVISOR", "THERAPIST"];
+const ROLES = ["ADMIN", "DOCTOR", "RECEPTION", "SUPERVISOR", "THERAPIST", "DIETICIAN", "NURSE"];
 
 const CADRES_BY_ROLE: Record<string, string[]> = {
   DOCTOR: ["Senior Doctor", "PG Scholar", "Intern", "Visiting Consultant"],
   THERAPIST: ["Senior Therapist", "Junior Therapist", "Trainee Therapist"],
   RECEPTION: ["Reception Desk Lead", "Front Desk Assistant"],
   SUPERVISOR: ["Panchakarma Supervisor", "Clinical Operations Supervisor"],
+  DIETICIAN: ["Clinical Dietician", "Ayurveda Nutritionist"],
+  NURSE: ["Ward Nurse", "Nursing Supervisor"],
   ADMIN: ["Hospital Administrator", "IT Systems Administrator"],
 };
 
-export const AdminHomeScreen: React.FC = () => {
+interface AdminHomeScreenProps {
+  apiBase?: string;
+  deviceHeaders?: Record<string, string>;
+}
+
+export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
+  apiBase: propApiBase,
+  deviceHeaders: propDeviceHeaders,
+}) => {
+  const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<
     "users" | "devices" | "settings" | "activity" | "system_status" | "ai_hub"
   >("users");
 
-  const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
-  const deviceHeaders = {
+  const apiBase = propApiBase || (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
+  const deviceHeaders = propDeviceHeaders || {
     "X-Device-Id": "DEV-DESK-01",
     "X-Device-Token": "dev_desk_secret_token_123",
   };
 
-  // User Accounts State (loaded from backend with fallback)
-  const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([
-    { id: "1", user_id: "admin", name: "Prakash Hegde", role_id: "ADMIN", job_title: "Hospital Administrator", active: true },
-    { id: "2", user_id: "doctor_01", name: "Dr. Anita Desai", role_id: "DOCTOR", job_title: "Senior Doctor", cadre: "Senior Doctor", active: true },
-    { id: "3", user_id: "doctor_02", name: "Dr. Sandeep Joshi", role_id: "DOCTOR", job_title: "PG Scholar", cadre: "PG Scholar", supervising_faculty_id: "doctor_01", active: true },
-    { id: "4", user_id: "supervisor_01", name: "Suresh Sharma", role_id: "SUPERVISOR", job_title: "Panchakarma Supervisor", active: true },
-    { id: "5", user_id: "therapist_01", name: "Deepa Hegde", role_id: "THERAPIST", job_title: "Senior Therapist", therapist_gender: "FEMALE", active: true },
-    { id: "6", user_id: "reception_01", name: "Kavita Patil", role_id: "RECEPTION", job_title: "Receptionist", active: true },
-  ]);
+  // User Accounts State (loaded strictly from backend /admin/users)
+  const [staffUsers, setStaffUsers] = useState<StaffUserItem[]>([]);
 
   // Expiring accounts
   const [expiringData, setExpiringData] = useState<{
@@ -89,17 +95,30 @@ export const AdminHomeScreen: React.FC = () => {
     expired_registrations: any[];
   }>({ count: 0, expiring_users: [], expired_registrations: [] });
 
-  // Devices State
-  const [devicesList, setDevicesList] = useState([
-    { id: "DEV-DESK-01", name: "Reception Counter 1", type: "Desktop", location: "Reception Desk", status: "Active" },
-    { id: "DEV-TAB-01", name: "Consultation Tablet 1", type: "Tablet", location: "OPD Room 1", status: "Active" },
-    { id: "DEV-TAB-02", name: "Therapy Room Tablet 1", type: "Tablet", location: "Shirodhara Suite 1", status: "Active" },
-  ]);
+  // Devices State (loaded from backend /admin/devices)
+  const [devicesList, setDevicesList] = useState<Array<{
+    id: string;
+    name: string;
+    type: string;
+    location: string;
+    status: string;
+  }>>([]);
+
+  // Audit Activity Events (loaded from backend /admin/events)
+  const [activityEvents, setActivityEvents] = useState<Array<{
+    id?: string;
+    sequence_num?: number;
+    action: string;
+    entity_type: string;
+    entity_id: string;
+    user_id: string;
+    server_time: string;
+  }>>([]);
 
   // Settings State
   const [hospitalName, setHospitalName] = useState("AyurSutra");
   const [presenterMode, setPresenterMode] = useState<boolean>(() => {
-    return localStorage.getItem("ayursutra_presenter_mode") === "true";
+    return localStorage.getItem("ayursutra_presenter_mode") !== "false";
   });
   const [sessionTimeout, setSessionTimeout] = useState("600");
 
@@ -179,12 +198,61 @@ export const AdminHomeScreen: React.FC = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.users && Array.isArray(data.users)) {
-          setStaffUsers(data.users);
+        const rows = Array.isArray(data) ? data : data?.users;
+        if (Array.isArray(rows)) {
+          setStaffUsers(rows);
         }
       }
     } catch {
-      // Keep existing
+      // Ignore network errors
+    }
+  }, [apiBase]);
+
+  // Fetch devices from backend
+  const fetchDevices = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiBase}/admin/devices`, {
+        headers: deviceHeaders,
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : [];
+        setDevicesList(
+          rows.map((d: any) => ({
+            id: d.id,
+            name: d.name,
+            type: d.type,
+            location: d.location || "-",
+            status: d.active ? "Active" : "Disabled",
+          }))
+        );
+      }
+    } catch {
+      // Ignore
+    }
+  }, [apiBase]);
+
+  // Fetch audit events from backend
+  const fetchActivityEvents = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiBase}/admin/events?limit=25`, {
+        headers: deviceHeaders,
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const rows = Array.isArray(data?.events)
+          ? data.events
+          : Array.isArray(data?.items)
+            ? data.items
+            : Array.isArray(data)
+              ? data
+              : [];
+        setActivityEvents(rows);
+      }
+    } catch {
+      // Ignore
     }
   }, [apiBase]);
 
@@ -207,27 +275,38 @@ export const AdminHomeScreen: React.FC = () => {
   useEffect(() => {
     fetchStaffAccounts();
     fetchExpiringSoon();
-  }, [fetchStaffAccounts, fetchExpiringSoon]);
+    fetchDevices();
+    fetchActivityEvents();
+  }, [fetchStaffAccounts, fetchExpiringSoon, fetchDevices, fetchActivityEvents]);
 
   const handleTogglePresenterMode = (val: boolean) => {
     setPresenterMode(val);
     localStorage.setItem("ayursutra_presenter_mode", String(val));
+    window.dispatchEvent(new Event("ayursutra-presenter-change"));
     notify(
       val
-        ? "Presenter mode enabled: 'Switch role' is now available in your user menu."
+        ? "Presenter mode enabled: 'Switch role' is now available in your user menu (in demo/non-production mode)."
         : "Presenter mode disabled."
     );
   };
 
-  const handleToggleDevice = (devId: string) => {
-    setDevicesList((prev) =>
-      prev.map((d) =>
-        d.id === devId
-          ? { ...d, status: d.status === "Active" ? "Disabled" : "Active" }
-          : d
-      )
-    );
-    notify(`Terminal ${devId} status updated.`);
+  const handleToggleDevice = async (devId: string) => {
+    try {
+      const res = await fetch(`${apiBase}/admin/devices/${encodeURIComponent(devId)}/disable`, {
+        method: "POST",
+        headers: deviceHeaders,
+        credentials: "include",
+      });
+      if (res.ok) {
+        await fetchDevices();
+        notify(`Terminal ${devId} disabled in hospital records.`);
+        return;
+      }
+      const err = await res.json().catch(() => null);
+      notify(err?.detail?.message || err?.detail || `Failed to update terminal ${devId}.`);
+    } catch {
+      notify(`Failed to reach server for terminal ${devId}.`);
+    }
   };
 
   const handleToggleModule = (modId: string) => {
@@ -409,7 +488,7 @@ export const AdminHomeScreen: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-[var(--color-text)]">
-              Hospital Administration & Settings
+              {tr("admin.title", "Hospital Administration & Settings")}
             </h2>
             <p className="text-xs text-[var(--color-muted)] mt-1">
               Manage staff accounts, terminals, hospital settings, and inspect system health.
@@ -417,7 +496,7 @@ export const AdminHomeScreen: React.FC = () => {
           </div>
           <div className="flex gap-2">
             <span className="px-3 py-1 bg-[var(--color-raised)] border border-[var(--color-border)] text-[var(--color-muted)] rounded-full text-xs font-semibold">
-              Administrator View
+              {tr("admin.badge", "Administrator View")}
             </span>
           </div>
         </div>
@@ -425,12 +504,12 @@ export const AdminHomeScreen: React.FC = () => {
         {/* Navigation Tabs (PRD Section 6.3) */}
         <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-[var(--color-border)] text-xs">
           {[
-            { id: "users", label: "Staff Accounts", icon: Users },
-            { id: "devices", label: "Terminals & Tablets", icon: Smartphone },
-            { id: "settings", label: "Hospital Settings", icon: Sliders },
-            { id: "activity", label: "Activity Log", icon: Activity },
-            { id: "system_status", label: "System Status & Diagnostics", icon: Server },
-            { id: "ai_hub", label: "AI Model & Dataset Hub", icon: Brain },
+            { id: "users", label: tr("admin.tab.users", "Staff Accounts"), icon: Users },
+            { id: "devices", label: tr("admin.tab.devices", "Terminals & Tablets"), icon: Smartphone },
+            { id: "settings", label: tr("admin.tab.settings", "Hospital Settings"), icon: Sliders },
+            { id: "activity", label: tr("admin.tab.activity", "Activity Log"), icon: Activity },
+            { id: "system_status", label: tr("admin.tab.system_status", "System Status & Diagnostics"), icon: Server },
+            { id: "ai_hub", label: tr("admin.tab.ai_hub", "AI Model & Dataset Hub"), icon: Brain },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -754,6 +833,8 @@ export const AdminHomeScreen: React.FC = () => {
                 <div className="w-11 h-6 bg-slate-400 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-action)]"></div>
               </label>
             </div>
+
+            <AdminSurakshaClearancePanel apiBase={apiBase} deviceHeaders={deviceHeaders} />
           </div>
         </div>
       )}
@@ -761,32 +842,49 @@ export const AdminHomeScreen: React.FC = () => {
       {/* Tab 4: Activity Log */}
       {activeTab === "activity" && (
         <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
-          <h3 className="font-bold text-sm text-[var(--color-text)]">
-            Administrative Audit Trail
-          </h3>
-          <p className="text-xs text-[var(--color-muted)]">
-            Immutable log of staff logins, credential changes, and terminal registrations.
-          </p>
-          <div className="space-y-2 text-xs">
-            {[
-              { time: "Today 15:40", action: "Administrator Prakash Hegde updated hospital settings.", ref: "ADM-8491" },
-              { time: "Today 14:12", action: "PIN reset completed for Dr. Sandeep Joshi (PG Scholar).", ref: "SEC-9182" },
-              { time: "Today 11:05", action: "Registered room tablet DEV-TAB-02 in Shirodhara Suite 1.", ref: "DEV-1039" },
-            ].map((log, idx) => (
-              <div
-                key={idx}
-                className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 flex items-center justify-between"
-              >
-                <div>
-                  <span className="font-bold text-[var(--color-text)]">{log.action}</span>
-                  <p className="text-[11px] text-[var(--color-muted)] mt-0.5">{log.time}</p>
-                </div>
-                <span className="font-mono text-[10px] text-[var(--color-muted)] bg-[var(--color-raised)] px-2 py-0.5 rounded border border-[var(--color-border)]">
-                  {log.ref}
-                </span>
-              </div>
-            ))}
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-bold text-sm text-[var(--color-text)]">
+                Administrative Audit Trail
+              </h3>
+              <p className="text-xs text-[var(--color-muted)]">
+                Immutable hash-chained hospital log of staff logins, visits, safety checks, and admin changes.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchActivityEvents}
+              className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs font-bold text-[var(--color-text)] cursor-pointer"
+            >
+              Refresh Log
+            </button>
           </div>
+          {activityEvents.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[var(--color-muted)]">
+              No recent audit events loaded.
+            </div>
+          ) : (
+            <div className="space-y-2 text-xs">
+              {activityEvents.map((log, idx) => (
+                <div
+                  key={log.id || log.sequence_num || idx}
+                  className="p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <span className="font-bold text-[var(--color-text)]">
+                      {log.action} · {log.entity_type} ({log.entity_id})
+                    </span>
+                    <p className="text-[11px] text-[var(--color-muted)] mt-0.5">
+                      By {log.user_id} · {new Date(log.server_time).toLocaleString()}
+                    </p>
+                  </div>
+                  <span className="font-mono text-[10px] text-[var(--color-muted)] bg-[var(--color-raised)] px-2 py-0.5 rounded border border-[var(--color-border)] shrink-0">
+                    {log.id ? log.id.slice(0, 8) : `#${log.sequence_num ?? idx}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

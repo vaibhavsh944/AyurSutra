@@ -36,6 +36,8 @@ class DoctorQueueItem(BaseModel):
     check_in_time: str
     minutes_waiting: int
     assigned_doctor_id: str | None = None
+    assigned_doctor_name: str | None = None
+    department_code: str | None = None
     consulting_doctor_id: str | None = None
     consulting_doctor_name: str | None = None
     consultation_started_at: str | None = None
@@ -51,8 +53,17 @@ class VitalsCreate(BaseModel):
     temperature_val: Decimal = Field(..., description="Temperature value")
     temperature_unit: str = Field("C", description="'C' for Celsius, 'F' for Fahrenheit")
     spo2_percent: int = Field(..., ge=50, le=100, description="SpO2 percentage (50 to 100)")
+    respiratory_rate: int | None = Field(
+        None, ge=6, le=60, description="Respiratory rate (6 to 60 breaths/min)"
+    )
     random_blood_sugar_mg_dl: int | None = Field(
         None, ge=10, le=1000, description="Optional random blood sugar (10 to 1000 mg/dL)"
+    )
+    supersedes_vitals_id: UUID | None = Field(
+        None, description="ID of prior vitals entry being corrected"
+    )
+    correction_reason: str | None = Field(
+        None, max_length=256, description="Audit reason when correcting an existing measurement"
     )
 
     @model_validator(mode="after")
@@ -61,6 +72,8 @@ class VitalsCreate(BaseModel):
             raise ValueError("Systolic BP must be strictly greater than Diastolic BP.")
 
         unit = self.temperature_unit.upper()
+        if unit not in ("C", "F"):
+            raise ValueError("temperature_unit must be 'C' or 'F'.")
         if unit == "F":
             c_val = (self.temperature_val - Decimal("32")) * Decimal("5") / Decimal("9")
         else:
@@ -78,6 +91,7 @@ class VitalsResponse(BaseModel):
     patient_uhid: str
     visit_id: str
     recorded_by: str
+    recorded_by_name: str | None = None
     weight_kg: Decimal
     height_cm: Decimal
     bmi: Decimal | None
@@ -85,9 +99,15 @@ class VitalsResponse(BaseModel):
     diastolic_bp: int
     pulse_bpm: int
     temperature_c: Decimal
+    temperature_f: Decimal | None = None
+    temperature_unit_entered: str = "C"
     spo2_percent: int
+    respiratory_rate: int | None = None
     random_blood_sugar_mg_dl: int | None
     alert_flags: dict[str, Any]
+    supersedes_vitals_id: UUID | None = None
+    correction_reason: str | None = None
+    recorded_at: str | None = None
     created_at: str
 
 
@@ -96,12 +116,17 @@ class AllergyEntryCreate(BaseModel):
     allergen_type: str = Field(..., description="DRUG, FOOD, SUBSTANCE, OTHER")
     allergen_code: str = Field(..., description="Allergen code (e.g. SESAME, COW_MILK)")
     allergen_name: str = Field(..., description="Allergen name (e.g. Sesame Oil)")
+    reaction: str | None = Field(None, max_length=256, description="Clinical reaction observed")
     severity: str = Field("MODERATE", description="MILD, MODERATE, SEVERE")
     reaction_notes: str | None = None
 
 
 class AllergyStatusUpdate(BaseModel):
-    status: str = Field(..., description="NO_KNOWN, UNKNOWN, ALLERGIC, NO_KNOWN_ALLERGIES, RECORDED_LIST")
+    status: str = Field(
+        ...,
+        description="NOT_ASSESSED, NO_KNOWN, NO_KNOWN_ALLERGIES, UNKNOWN, ALLERGIC, RECORDED_LIST, UNABLE_TO_CONFIRM",
+    )
+    notes: str | None = None
     allergies: list[AllergyEntryCreate] = Field(default_factory=list)
 
 
@@ -109,9 +134,12 @@ class AllergyStatusResponse(BaseModel):
     patient_uhid: str
     status: str
     recorded_by: str
+    recorded_by_name: str | None = None
     recorded_at: str
+    notes: str | None = None
     has_active_allergy: bool
     allergies: list[dict[str, Any]]
+    audit_history: list[dict[str, Any]] = Field(default_factory=list)
 
 
 # --- 4. Pregnancy ---
@@ -238,6 +266,10 @@ class ChecklistResponseItem(BaseModel):
 class PlanCreate(BaseModel):
     procedure_code: str
     number_of_sittings: int = Field(1, ge=1, le=60)
+    frequency: str = Field("DAILY", description="DAILY, ALTERNATE_DAY, WEEKLY, CUSTOM")
+    start_date: date | None = None
+    end_date: date | None = None
+    contraindications_notes: str | None = None
     preferred_start_window: str | None = None
     medicine_or_oil_text: str | None = None
     special_instructions: str | None = None

@@ -41,6 +41,11 @@ class Resource(Base, StandardModelMixin):
     washroom_type: Mapped[str] = mapped_column(String(32), default="NONE", nullable=False)  # NONE, ATTACHED, SHARED_POOL
     parent_room_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resource.id"), nullable=True)
     shared_washroom_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resource.id"), nullable=True)
+    supported_procedures: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
+    open_time: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(8, 0), nullable=False)
+    close_time: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(17, 0), nullable=False)
+    cleaning_buffer_minutes: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    equipment_tags: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     therapist_profile: Mapped[TherapistProfile | None] = relationship(
@@ -61,6 +66,9 @@ class TherapistProfile(Base, StandardModelMixin):
     qualifications: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
     shift_start: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(8, 0), nullable=False)
     shift_end: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(17, 0), nullable=False)
+    max_sessions_per_day: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
+    is_on_leave: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    leave_until: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     resource: Mapped[Resource] = relationship("Resource", back_populates="therapist_profile")
@@ -82,6 +90,18 @@ class Course(Base, StandardModelMixin):
     total_sittings: Mapped[int] = mapped_column(Integer, nullable=False)
     completed_sittings: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="PROPOSED", nullable=False, index=True)
+    doctor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    department_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    priority: Mapped[str] = mapped_column(String(32), default="ROUTINE", nullable=False)
+    frequency: Mapped[str] = mapped_column(String(32), default="DAILY", nullable=False)
+    preferred_start_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
+    preferred_window: Mapped[str] = mapped_column(String(32), default="MORNING", nullable=False)
+    supervisor_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    clarification_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    approved_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
+    patient_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    acknowledged_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     sessions: Mapped[list[Session]] = relationship(
@@ -116,6 +136,8 @@ class Session(Base, StandardModelMixin):
     missed_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     delay_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     actual_delay_proposed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    patient_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    acknowledged_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -165,3 +187,50 @@ class ScheduleAgreement(Base, StandardModelMixin):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     course: Mapped[Course] = relationship("Course", back_populates="agreement")
+
+
+class RoomMaintenance(Base, StandardModelMixin):
+    """Scheduled or active maintenance window blocking a room in Room Calendar & Constraint Engine."""
+
+    __tablename__ = "room_maintenance"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resource.id", ondelete="CASCADE"), nullable=False, index=True)
+    start_at: Mapped[datetime.datetime] = mapped_column(nullable=False)
+    end_at: Mapped[datetime.datetime] = mapped_column(nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="SCHEDULED", nullable=False)  # SCHEDULED, ACTIVE, COMPLETED, CANCELLED
+
+
+class PatientAvailability(Base, StandardModelMixin):
+    """Patient preferred days/times & blocked dates used by Panchakarma scheduler."""
+
+    __tablename__ = "patient_availability"
+
+    patient_uhid: Mapped[str] = mapped_column(ForeignKey("patient.uhid", ondelete="CASCADE"), nullable=False, index=True)
+    course_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), nullable=True)
+    available_days: Mapped[list[str]] = mapped_column(JSONB, default=lambda: ["MON", "TUE", "WED", "THU", "FRI", "SAT"], nullable=False)
+    preferred_start_time: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(8, 0), nullable=False)
+    preferred_end_time: Mapped[datetime.time] = mapped_column(Time, default=datetime.time(16, 30), nullable=False)
+    blocked_dates: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_via: Mapped[str] = mapped_column(String(32), default="STAFF", nullable=False)
+
+
+class RescheduleRequest(Base, StandardModelMixin):
+    """Patient Portal or Staff reschedule request reviewed by Panchakarma Supervisor."""
+
+    __tablename__ = "reschedule_request"
+
+    request_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("session.id", ondelete="CASCADE"), nullable=False)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("course.id", ondelete="CASCADE"), nullable=False)
+    patient_uhid: Mapped[str] = mapped_column(ForeignKey("patient.uhid", ondelete="CASCADE"), nullable=False, index=True)
+    requested_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    requested_via: Mapped[str] = mapped_column(String(32), default="PATIENT_PORTAL", nullable=False)
+    preferred_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
+    preferred_window: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="PENDING", nullable=False)  # PENDING, APPROVED, REJECTED
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)

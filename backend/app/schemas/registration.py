@@ -122,6 +122,8 @@ class ConsentWithdrawRequest(BaseModel):
 class VisitCreateRequest(BaseModel):
     patient_uhid: str
     service_code: str
+    department_code: str | None = None
+    assigned_doctor_id: str | None = None
     visit_type: str = Field("OPD", description="OPD, PRIORITY, VIP, EMERGENCY, IPD")
     priority_reason_code: str | None = None
     payment_category_code: str = Field(
@@ -133,9 +135,21 @@ class VisitCreateRequest(BaseModel):
         ...,
         description="Mandatory verbal identity verification gate (PRD Section 4.1 Step 3 & Section 12)",
     )
+    allow_duplicate_encounter: bool = Field(
+        False, description="Authorized override to create a second same-day visit"
+    )
+    duplicate_override_reason: str | None = Field(
+        None, description="Mandatory reason when creating a legitimate second visit on the same day"
+    )
     flow_started_at: datetime | None = None
     check_in_pressed_at: datetime | None = None
     patient_kind: str = Field("RETURNING", description="NEW, RETURNING, EMERGENCY")
+
+
+class DoctorReassignRequest(BaseModel):
+    assigned_doctor_id: str | None = None
+    department_code: str | None = None
+    reason: str = Field(..., min_length=3, max_length=256)
 
 
 class VisitResponse(BaseModel):
@@ -146,6 +160,9 @@ class VisitResponse(BaseModel):
     token_colour: str
     token_symbol: str
     service_code: str
+    department_code: str | None = None
+    assigned_doctor_id: str | None = None
+    assigned_doctor_name: str | None = None
     status: str
     check_in_time: str
     slip_pdf_base64: str | None = None
@@ -154,6 +171,7 @@ class VisitResponse(BaseModel):
 
 class QueueItemResponse(BaseModel):
     visit_id: str
+    patient_uhid: str | None = None
     token_number: int
     token_series: str
     token_colour: str
@@ -165,6 +183,11 @@ class QueueItemResponse(BaseModel):
     priority_flag: bool
     priority_reason: str | None = None
     service: str
+    department_code: str | None = None
+    assigned_doctor_id: str | None = None
+    assigned_doctor_name: str | None = None
+    consulting_doctor_id: str | None = None
+    consulting_doctor_name: str | None = None
     minutes_waiting: int
     status: str
     check_in_time: str

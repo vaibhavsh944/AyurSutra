@@ -47,7 +47,19 @@ export const LiveTokenScreen: React.FC<LiveTokenScreenProps> = ({
     return () => clearInterval(interval);
   }, []);
 
+  const SYMBOL_ICONS: Record<string, string> = {
+    Lotus: "🪷",
+    Sun: "☀️",
+    Leaf: "🌿",
+    Moon: "🌙",
+    Star: "⭐",
+    Tree: "🌳",
+    Flower: "🌺",
+    Shell: "🐚",
+  };
+
   const token = data?.active_token;
+  const resolvedSymbol = token?.symbol ? (SYMBOL_ICONS[token.symbol] || token.symbol) : "🌿";
 
   const audioPrompt = token
     ? `Your token is ${token.token_number}. Counter is now serving ${token.now_serving}. ${token.patients_ahead} patients ahead.`
@@ -134,10 +146,10 @@ export const LiveTokenScreen: React.FC<LiveTokenScreenProps> = ({
                 Your Assigned Token
               </span>
               <div
-                className="font-mono text-4xl sm:text-5xl font-black tracking-wider text-ayur-primary flex items-center justify-center gap-2"
+                className="font-mono text-4xl sm:text-5xl font-black tracking-wider text-ayur-primary flex items-center justify-center gap-3 whitespace-nowrap"
                 style={{ color: token.color || undefined }}
               >
-                <span>{token.symbol || "🌿"}</span>
+                <span>{resolvedSymbol}</span>
                 <span>{token.token_number}</span>
               </div>
               <div className="text-xs font-bold text-ayur-dark">

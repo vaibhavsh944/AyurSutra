@@ -205,6 +205,7 @@ from backend.app.schemas.clinical import (
     VitalsResponse,
 )
 from backend.app.services.clinical_service import (
+    _format_vitals_response,
     add_consultation_addendum,
     call_patient,
     check_plan_safety,
@@ -212,7 +213,10 @@ from backend.app.services.clinical_service import (
     faculty_cosign_consultation,
     get_doctor_queue,
     get_patient_allergy_status,
+    get_patient_clinical_history,
+    get_patient_vitals_history,
     get_pregnancy_status,
+    get_visit_vitals,
     record_allergy_status,
     record_pregnancy_status,
     record_vitals,
@@ -256,10 +260,14 @@ def call_patient_endpoint(
             "visit_id": visit.visit_id,
             "patient_uhid": visit.patient_uhid,
             "visit_status": visit.status,
+            "consulting_doctor_id": visit.consulting_doctor_id,
+            "assigned_doctor_id": visit.assigned_doctor_id,
             "consultation_started_at": visit.consultation_started_at.isoformat() if visit.consultation_started_at else None,
         }
     except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        msg = str(e)
+        code = status.HTTP_409_CONFLICT if ("Being seen" in msg or "already" in msg.lower()) else status.HTTP_400_BAD_REQUEST
+        raise HTTPException(status_code=code, detail=msg)
 
 
 @router.post("/visits/{visit_id}/reverse-call", summary="Reverse wrong patient pick ('Not this patient')")
@@ -281,7 +289,25 @@ def reverse_call_endpoint(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
-# --- 2. Vitals Recording (PRD Section 6.2) ---
+# --- 2. Vitals Recording & Retrieval (PRD Section 6.2) ---
+
+@router.get("/visits/{visit_id}/vitals", response_model=list[VitalsResponse], summary="Get vitals recorded for visit")
+def get_visit_vitals_endpoint(
+    visit_id: str,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> list[VitalsResponse]:
+    return get_visit_vitals(db, visit_id)
+
+
+@router.get("/patients/{uhid}/vitals", response_model=list[VitalsResponse], summary="Get historical vitals for patient")
+def get_patient_vitals_endpoint(
+    uhid: str,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> list[VitalsResponse]:
+    return get_patient_vitals_history(db, uhid)
+
 
 @router.post("/visits/{visit_id}/vitals", response_model=VitalsResponse, summary="Record patient vitals")
 def record_vitals_endpoint(
@@ -290,29 +316,40 @@ def record_vitals_endpoint(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("vitals:record")),
     db: Session = Depends(get_sync_db),
 ) -> VitalsResponse:
-    """Record patient vitals with fail-closed bounds and amber alert flags."""
+    """Record patient vitals with fail-closed bounds and clinical alert flags."""
     user, device, _ = auth
     try:
         v = record_vitals(db, user, device.id, visit_id, payload)
-        return VitalsResponse(
-            id=v.id,
-            patient_uhid=v.patient_uhid,
-            visit_id=v.visit_id,
-            recorded_by=v.recorded_by,
-            weight_kg=v.weight_kg,
-            height_cm=v.height_cm,
-            bmi=v.bmi,
-            systolic_bp=v.systolic_bp,
-            diastolic_bp=v.diastolic_bp,
-            pulse_bpm=v.pulse_bpm,
-            temperature_c=v.temperature_c,
-            spo2_percent=v.spo2_percent,
-            random_blood_sugar_mg_dl=v.random_blood_sugar_mg_dl,
-            alert_flags=v.alert_flags,
-            created_at=v.created_at.isoformat(),
-        )
+        return _format_vitals_response(v, user.name)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get("/patients/{uhid}/history", summary="Get full clinical visit history for patient")
+def get_patient_history_endpoint(
+    uhid: str,
+    exclude_visit_id: str | None = None,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    """Retrieve complete real saved clinical history (previous visits, vitals, allergies, Prakriti, diagnoses, Rx, therapies, adverse events)."""
+    user, device, _ = auth
+    try:
+        data = get_patient_clinical_history(db, uhid=uhid, exclude_visit_id=exclude_visit_id)
+        sync_log_event(
+            session=db,
+            entity_type="clinical_history",
+            entity_id=uhid,
+            action="VIEW_CLINICAL_HISTORY",
+            user_id=user.user_id,
+            device_id=device.id,
+            new_value={"total_visits": data.get("total_visits", 0)},
+            source="live",
+        )
+        db.commit()
+        return data
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
 
 # --- 3. Allergy Status & Allergens (PRD Section 6.2) ---
@@ -460,7 +497,7 @@ def get_sevana_kala_endpoint(
 
 @router.get("/reference/procedures", response_model=list[ProcedureItem], summary="Get procedure master")
 def get_procedures_endpoint(
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view", "schedule:view")),
     db: Session = Depends(get_sync_db),
 ) -> list[ProcedureItem]:
     """Retrieve procedure master catalogue."""
@@ -485,7 +522,7 @@ def get_procedures_endpoint(
 @router.get("/reference/procedures/{code}/checklist", response_model=list[FitnessChecklistItemResponse], summary="Get procedure fitness checklist")
 def get_procedure_checklist_endpoint(
     code: str,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view", "schedule:view")),
     db: Session = Depends(get_sync_db),
 ) -> list[FitnessChecklistItemResponse]:
     """Retrieve fitness checklist items for a procedure."""
@@ -570,11 +607,36 @@ def get_consultation_endpoint(
             for d in consult.diagnoses
         ],
         prescriptions=[
-            {"medicine_code": p.medicine_code, "dose": p.dose, "timing": p.timing, "duration": p.duration_days}
+            {
+                "medicine_code": p.medicine_code,
+                "dose": p.dose,
+                "unit": p.unit,
+                "route": p.route,
+                "sevana_kala": p.sevana_kala,
+                "timing": p.timing,
+                "anupana": p.anupana,
+                "duration": p.duration_days,
+                "duration_days": p.duration_days,
+                "special_instructions": p.special_instructions,
+            }
             for p in consult.prescriptions
         ],
         plans=[
-            {"procedure_code": pl.procedure_code, "sittings": pl.number_of_sittings, "status": pl.status}
+            {
+                "id": str(pl.id),
+                "procedure_code": pl.procedure_code,
+                "sittings": pl.number_of_sittings,
+                "number_of_sittings": pl.number_of_sittings,
+                "frequency": getattr(pl, "frequency", "DAILY"),
+                "start_date": pl.start_date.isoformat() if getattr(pl, "start_date", None) else None,
+                "end_date": pl.end_date.isoformat() if getattr(pl, "end_date", None) else None,
+                "contraindications_notes": getattr(pl, "contraindications_notes", None),
+                "preferred_start_window": pl.preferred_start_window,
+                "medicine_or_oil_text": pl.medicine_or_oil_text,
+                "special_instructions": pl.special_instructions,
+                "needs_ground_floor": pl.needs_ground_floor,
+                "status": pl.status,
+            }
             for pl in consult.plans
         ],
         addenda=[
@@ -797,7 +859,9 @@ def print_prescription_endpoint(
 
     return {
         "status": "printed",
+        "print_id": str(print_res.print_log.id),
         "consultation_id": consult.consultation_id,
+        "is_reprint": print_res.print_log.is_reprint,
         "reprint_count": print_res.print_log.reprint_count,
         "pdf_base64": print_res.pdf_base64,
         "raw_text": print_res.raw_text,
@@ -812,7 +876,7 @@ class ReprintPrescriptionRequest(BaseModel):
 def reprint_prescription_endpoint(
     consultation_id: str,
     payload: ReprintPrescriptionRequest,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("doc:reprint")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("doc:reprint", "print:reprint")),
     db: Session = Depends(get_sync_db),
 ) -> dict[str, Any]:
     """Reprint prescription and advice sheet (PRD Section 6.5 & 7.6). Accessible to Reception and Doctor."""
@@ -857,16 +921,611 @@ def reprint_prescription_endpoint(
 
     return {
         "status": "reprinted",
+        "print_id": str(print_res.print_log.id),
         "consultation_id": consult.consultation_id,
+        "is_reprint": print_res.print_log.is_reprint,
         "reprint_count": print_res.print_log.reprint_count,
         "pdf_base64": print_res.pdf_base64,
         "raw_text": print_res.raw_text,
     }
 
+
+@router.get("/consultations/signed-archive", summary="List signed consultations for Doctor archive")
+def get_signed_consultations_archive(
+    limit: int = 30,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> list[dict[str, Any]]:
+    """Retrieve persistent signed consultations from PostgreSQL (survives reload)."""
+    consults = db.scalars(
+        select(Consultation)
+        .where(Consultation.status == "SIGNED", Consultation.voided_at.is_(None))
+        .order_by(Consultation.signed_at.desc(), Consultation.created_at.desc())
+        .limit(limit)
+    ).all()
+    dx_map = {d.code: d.name_en for d in db.scalars(select(Diagnosis)).all()}
+    items: list[dict[str, Any]] = []
+    for c in consults:
+        pat = db.scalars(select(Patient).where(Patient.uhid == c.patient_uhid)).first()
+        doc = db.scalars(select(AppUser).where(AppUser.user_id == c.doctor_id)).first()
+        primary = next((d for d in c.diagnoses if d.is_primary), None)
+        dx_label = dx_map.get(primary.diagnosis_code, primary.diagnosis_code) if primary else "General Consultation"
+        items.append({
+            "consultation_id": c.consultation_id,
+            "visit_id": c.visit_id,
+            "uhid": c.patient_uhid,
+            "patientName": pat.name_original if pat else c.patient_uhid,
+            "doctorName": doc.name if doc else c.doctor_id,
+            "diagnosis": dx_label,
+            "signedAt": c.signed_at.isoformat() if c.signed_at else c.created_at.isoformat(),
+            "prescriptionsCount": len(c.prescriptions),
+            "therapiesCount": len(c.plans),
+            "status": c.status,
+        })
+    return items
+
+
+@router.post("/visits/{visit_id}/print-slip", summary="Print 80mm OPD token/consultation slip for a visit")
+def print_visit_slip_endpoint(
+    visit_id: str,
+    is_reprint: bool = False,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("print:render")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    from backend.app.models.visit import Visit
+    from backend.app.models.reference import Service
+    from backend.app.services.print_service import execute_print
+
+    user, device, _ = auth
+    visit = db.scalars(select(Visit).where(Visit.visit_id == visit_id, Visit.voided_at.is_(None))).first()
+    if not visit:
+        raise HTTPException(status_code=404, detail=f"Visit '{visit_id}' not found.")
+    patient = db.scalars(select(Patient).where(Patient.uhid == visit.patient_uhid)).first()
+    service_obj = db.scalars(select(Service).where(Service.code == visit.service_code)).first()
+    doc = (
+        db.scalars(select(AppUser).where(AppUser.user_id == (visit.consulting_doctor_id or visit.assigned_doctor_id))).first()
+        if (visit.consulting_doctor_id or visit.assigned_doctor_id)
+        else None
+    )
+
+    slip_data = {
+        "name": patient.name_original if patient else visit.patient_uhid,
+        "age": patient.estimated_age_years if patient else None,
+        "gender": patient.gender if patient else "-",
+        "uhid": visit.patient_uhid,
+        "visit_id": visit.visit_id,
+        "service_name": service_obj.name_en if service_obj else visit.service_code,
+        "next_place": doc.name if doc else (service_obj.next_place_en if service_obj else "Consultation Room"),
+        "token_number": visit.token_number,
+        "token_series": visit.token_series,
+        "token_colour": visit.token_colour,
+        "token_symbol": visit.token_symbol,
+    }
+    print_res = execute_print(
+        session=db,
+        user=user,
+        device_id=device.id,
+        template_name="patient_visit_slip",
+        document_type="thermal_slip_80mm",
+        language=patient.language if patient else "en",
+        context_reference=f"visit:{visit.visit_id}",
+        data=slip_data,
+        is_reprint_requested=is_reprint,
+    )
+    db.commit()
     return {
-        "status": "reprinted",
-        "consultation_id": consult.consultation_id,
+        "status": "printed",
+        "print_id": str(print_res.print_log.id),
+        "visit_id": visit.visit_id,
+        "is_reprint": print_res.print_log.is_reprint,
         "reprint_count": print_res.print_log.reprint_count,
         "pdf_base64": print_res.pdf_base64,
         "raw_text": print_res.raw_text,
     }
+
+
+@router.post("/visits/{visit_id}/print-summary", summary="Print A4 Patient Visit Summary")
+def print_visit_summary_endpoint(
+    visit_id: str,
+    is_reprint: bool = False,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    from backend.app.models.visit import Visit
+    from backend.app.services.print_service import execute_print
+
+    user, device, _ = auth
+    visit = db.scalars(select(Visit).where(Visit.visit_id == visit_id, Visit.voided_at.is_(None))).first()
+    if not visit:
+        raise HTTPException(status_code=404, detail=f"Visit '{visit_id}' not found.")
+    patient = db.scalars(select(Patient).where(Patient.uhid == visit.patient_uhid)).first()
+    consult = db.scalars(select(Consultation).where(Consultation.visit_id == visit.visit_id, Consultation.voided_at.is_(None))).first()
+    doc_id = (consult.doctor_id if consult else None) or visit.consulting_doctor_id or visit.assigned_doctor_id
+    doc = db.scalars(select(AppUser).where(AppUser.user_id == doc_id)).first() if doc_id else None
+    vit_list = get_visit_vitals(db, visit.visit_id)
+    allergy = get_patient_allergy_status(db, visit.patient_uhid)
+    allergy_text = allergy.status
+    if allergy.allergies:
+        allergy_text = f"{allergy.status}: " + ", ".join(a.get("name", "") for a in allergy.allergies)
+
+    summary_data = {
+        "visit_id": visit.visit_id,
+        "visit_status": visit.status,
+        "consultation_status": consult.status if consult else visit.status,
+        "uhid": visit.patient_uhid,
+        "name": patient.name_original if patient else visit.patient_uhid,
+        "age": patient.estimated_age_years if patient else "-",
+        "gender": patient.gender if patient else "-",
+        "doctor_name": doc.name if doc else (doc_id or "Duty Physician"),
+        "department_code": visit.department_code or "KAYACHIKITSA",
+        "vitals": vit_list[0].model_dump() if vit_list else None,
+        "allergy_summary": allergy_text,
+        "examination_notes": consult.examination_notes if consult else None,
+        "diagnoses": [{"code": d.diagnosis_code, "is_primary": d.is_primary} for d in consult.diagnoses] if consult else [],
+        "prescriptions": [
+            {
+                "medicine_code": p.medicine_code,
+                "dose": p.dose,
+                "unit": p.unit,
+                "sevana_kala": p.sevana_kala,
+                "timing": p.timing,
+                "anupana": p.anupana,
+                "duration_days": p.duration_days,
+            }
+            for p in consult.prescriptions
+        ] if consult else [],
+        "plans": [
+            {"procedure_code": pl.procedure_code, "sittings": pl.number_of_sittings, "instructions": pl.special_instructions}
+            for pl in consult.plans
+        ] if consult else [],
+        "follow_up_date": consult.follow_up_date.isoformat() if (consult and consult.follow_up_date) else None,
+        "approval_label": (
+            f"Signed by {consult.signed_by}" if (consult and consult.status == "SIGNED")
+            else f"Status: {consult.status if consult else 'DRAFT'}"
+        ),
+    }
+
+    print_res = execute_print(
+        session=db,
+        user=user,
+        device_id=device.id,
+        template_name="visit_summary",
+        document_type="a4_pdf",
+        language=patient.language if patient else "en",
+        context_reference=f"visit_summary:{visit.visit_id}",
+        data=summary_data,
+        is_reprint_requested=is_reprint,
+    )
+    db.commit()
+    return {
+        "status": "printed",
+        "print_id": str(print_res.print_log.id),
+        "visit_id": visit.visit_id,
+        "is_reprint": print_res.print_log.is_reprint,
+        "reprint_count": print_res.print_log.reprint_count,
+        "pdf_base64": print_res.pdf_base64,
+        "raw_text": print_res.raw_text,
+    }
+
+
+# ---------------------------------------------------------------------------
+# WP-AI-INT-3: Consultation Prakriti Intake Pre-fill & NIMHANS Evaluate
+# ---------------------------------------------------------------------------
+
+consultations_router = APIRouter(prefix="/consultations", tags=["Consultations"])
+
+
+def _resolve_visit_or_404(db: Session, visit_id_or_code: str):
+    import uuid as _uuid
+    from backend.app.models.visit import Visit
+    from sqlalchemy import select
+    from fastapi import HTTPException, status
+
+    visit = None
+    try:
+        v_uuid = _uuid.UUID(visit_id_or_code)
+        visit = db.scalars(select(Visit).where(Visit.id == v_uuid, Visit.voided_at.is_(None))).first()
+    except ValueError:
+        visit = None
+    if not visit:
+        visit = db.scalars(select(Visit).where(Visit.visit_id == visit_id_or_code, Visit.voided_at.is_(None))).first()
+    if not visit:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Visit '{visit_id_or_code}' not found.")
+    return visit
+
+
+def _find_patient_prakriti_intake(db: Session, visit):
+    from backend.app.models.patient_app import PatientPrakritiIntake, PatientPreregistration
+    from sqlalchemy import select
+
+    intake = db.scalars(
+        select(PatientPrakritiIntake)
+        .where(PatientPrakritiIntake.visit_id == visit.visit_id, PatientPrakritiIntake.voided_at.is_(None))
+        .order_by(PatientPrakritiIntake.updated_at.desc())
+        .limit(1)
+    ).first()
+    if intake:
+        return intake
+
+    linked_preregs = db.scalars(
+        select(PatientPreregistration).where(
+            PatientPreregistration.linked_uhid == visit.patient_uhid,
+            PatientPreregistration.voided_at.is_(None),
+        )
+    ).all()
+    prereg_ids = [p.id for p in linked_preregs]
+    member_ids = [p.family_member_id for p in linked_preregs if p.family_member_id]
+    if member_ids:
+        sibling_ids = db.scalars(
+            select(PatientPreregistration.id).where(
+                PatientPreregistration.family_member_id.in_(member_ids),
+                PatientPreregistration.voided_at.is_(None),
+            )
+        ).all()
+        prereg_ids = list({*prereg_ids, *sibling_ids})
+    if prereg_ids:
+        intake = db.scalars(
+            select(PatientPrakritiIntake)
+            .where(PatientPrakritiIntake.prereg_id.in_(prereg_ids), PatientPrakritiIntake.voided_at.is_(None))
+            .order_by(PatientPrakritiIntake.updated_at.desc())
+            .limit(1)
+        ).first()
+        if intake:
+            return intake
+
+    return db.scalars(
+        select(PatientPrakritiIntake)
+        .where(PatientPrakritiIntake.uhid == visit.patient_uhid, PatientPrakritiIntake.voided_at.is_(None))
+        .order_by(PatientPrakritiIntake.updated_at.desc())
+        .limit(1)
+    ).first()
+
+
+class ConsultationPrakritiEvaluateIn(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    answers: dict[str, str]
+    who_answered: str = Field(default="DOCTOR", pattern="^(PATIENT|ATTENDANT|DOCTOR)$")
+    acute_illness: bool = False
+    language: str = Field(default="en", pattern="^(en|kn|hi|mr)$")
+    doctor_preliminary_dosha: str = Field(..., min_length=1, max_length=32)
+    doctor_secondary_dosha: str | None = Field(default=None, max_length=32)
+
+
+@consultations_router.get("/{visit_id}/prakriti-intake")
+def get_consultation_prakriti_intake(
+    visit_id: str,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    """Fetch patient's pre-visit 21-Q NIMHANS answers & latest verification status for doctor consultation."""
+    from backend.app.models.ai import ModelRegistry, PrakritiAssessment
+    from backend.app.services.ai_service import get_model_by_name
+    from backend.app.services.prakriti_service import format_patient_type, get_prakriti_questions
+    from sqlalchemy import select
+
+    visit = _resolve_visit_or_404(db, visit_id)
+    intake = _find_patient_prakriti_intake(db, visit)
+
+    latest_ass = db.scalars(
+        select(PrakritiAssessment)
+        .where(PrakritiAssessment.patient_uhid == visit.patient_uhid, PrakritiAssessment.voided_at.is_(None))
+        .order_by(PrakritiAssessment.created_at.desc())
+        .limit(1)
+    ).first()
+
+    model = get_model_by_name(db, "prakriti_ann")
+    model_status = model.status if model else "DISABLED"
+    model_version = model.version if model else "v1.0.0-nimhans"
+
+    questions = [q.model_dump() for q in get_prakriti_questions()]
+
+    latest_payload = None
+    if latest_ass:
+        sugg = latest_ass.ai_suggestion or {}
+        latest_payload = {
+            "assessment_id": latest_ass.assessment_id,
+            "status": latest_ass.status,
+            "verified_dosha_primary": latest_ass.verified_dosha_primary,
+            "verified_dosha_secondary": latest_ass.verified_dosha_secondary,
+            "patient_type": (
+                format_patient_type(
+                    latest_ass.verified_dosha_primary,
+                    bool(latest_ass.verified_dosha_secondary),
+                    latest_ass.verified_dosha_secondary,
+                )
+                if latest_ass.verified_dosha_primary
+                else sugg.get("patient_type")
+            ),
+            "label_source": latest_ass.label_source,
+            "ai_suggestion": sugg if sugg else None,
+        }
+
+    return {
+        "visit_id": str(visit.id),
+        "visit_code": visit.visit_id,
+        "patient_uhid": visit.patient_uhid,
+        "has_patient_intake": intake is not None,
+        "intake_id": str(intake.id) if intake else None,
+        "form_version": intake.form_version if intake else "NIMHANS_BPI_V1",
+        "answers": intake.answers if intake else (latest_ass.answers if latest_ass else {}),
+        "who_answered": intake.who_answered if intake else "PATIENT",
+        "acute_illness": bool(intake.acute_illness) if intake else False,
+        "language": intake.language if intake else "en",
+        "is_consumed": bool(intake.is_consumed) if intake else False,
+        "consumed_at": intake.consumed_at.isoformat() if (intake and intake.consumed_at) else None,
+        "submitted_at": intake.updated_at.isoformat() if (intake and intake.updated_at) else None,
+        "model_status": model_status,
+        "model_version": model_version,
+        "questions": questions,
+        "latest_assessment": latest_payload,
+    }
+
+
+@consultations_router.post("/{visit_id}/prakriti/evaluate")
+def evaluate_consultation_prakriti(
+    visit_id: str,
+    payload: ConsultationPrakritiEvaluateIn,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    """Run Model 1 NIMHANS BPI evaluation respecting Doctor-First + SHADOW/APPROVED governance."""
+    from datetime import UTC, datetime
+    from backend.app.models.ai import ModelPrediction, PrakritiAssessment
+    from backend.app.models.ai_governance import ShadowResult
+    from backend.app.models.setting import Setting
+    from backend.app.services.ai_service import get_model_by_name
+    from backend.app.services.id_service import generate_assessment_id
+    from backend.app.services.prakriti_service import (
+        DEFAULT_DUAL_TYPE_MARGIN,
+        PRAKRITI_QUESTIONS_DATA,
+        format_patient_type,
+        predict_prakriti_nimhans,
+        validate_inference_allow_list,
+    )
+    from sqlalchemy import select
+
+    user, device, _ = auth
+    validate_inference_allow_list(payload.answers)
+    visit = _resolve_visit_or_404(db, visit_id)
+    intake = _find_patient_prakriti_intake(db, visit)
+
+    kill_switch = db.scalars(select(Setting).where(Setting.key == "ai.kill_switch_prakriti")).first()
+    is_killed = bool(kill_switch and kill_switch.value and kill_switch.value.lower() == "true")
+
+    model = get_model_by_name(db, "prakriti_ann")
+    model_status = "DISABLED" if is_killed else (model.status if model else "DISABLED")
+    model_version = model.version if model else "v1.0.0-nimhans"
+
+    doctor_first = {
+        "primary": payload.doctor_preliminary_dosha.upper().strip(),
+        "secondary": payload.doctor_secondary_dosha.upper().strip() if payload.doctor_secondary_dosha else None,
+    }
+    assessment_id = generate_assessment_id(db)
+
+    if model_status == "DISABLED":
+        ass = PrakritiAssessment(
+            assessment_id=assessment_id,
+            patient_uhid=visit.patient_uhid,
+            answers=payload.answers,
+            who_answered=payload.who_answered,
+            acute_illness=payload.acute_illness,
+            language=payload.language,
+            ai_suggestion=None,
+            doctor_first_value=doctor_first,
+            status="PENDING_DOCTOR_VERIFICATION",
+            label_source="DOCTOR_INDEPENDENT",
+            is_demo=False,
+            created_by=user.user_id,
+            created_device=str(device.id),
+            updated_by=user.user_id,
+        )
+        db.add(ass)
+        if intake:
+            intake.visit_id = visit.visit_id
+            intake.is_consumed = True
+            intake.consumed_at = datetime.now(UTC)
+            intake.consumed_by = user.user_id
+        db.commit()
+        return {
+            "assessment_id": assessment_id,
+            "visit_id": str(visit.id),
+            "patient_uhid": visit.patient_uhid,
+            "status": "MODEL_DISABLED",
+            "advisory_available": False,
+            "advisory_flag": False,
+            "model_name": "prakriti_ann",
+            "model_version": model_version,
+            "patient_type": None,
+            "leading_dosha": None,
+            "doctor_first": doctor_first,
+            "message": "Model 1 (prakriti_ann) is currently DISABLED. Doctor preliminary assessment saved cleanly.",
+        }
+
+    margin_s = db.scalars(select(Setting).where(Setting.key == "prakriti.dual_type_margin")).first()
+    margin = float(margin_s.value) if margin_s and margin_s.value else DEFAULT_DUAL_TYPE_MARGIN
+    result = predict_prakriti_nimhans(payload.answers, dual_type_margin=margin)
+    answered_known = sum(1 for v in payload.answers.values() if str(v or "").upper().strip() in {"V", "P", "K"})
+    missing_count = max(0, 21 - answered_known)
+
+    if model_status == "SHADOW":
+        pred_dosha = str(result.get("leading_dosha") or "VATA").upper()[:32]
+        shadow = ShadowResult(
+            model_name=model.name if model else "prakriti_ann",
+            model_version=model_version,
+            assessment_id=assessment_id,
+            predicted_dosha=pred_dosha,
+            confidence=float(result.get("confidence", 0.0)),
+            actual_dosha=doctor_first["primary"],
+            agreement=(doctor_first["primary"] in pred_dosha),
+            missing_answers_count=missing_count,
+            input_features=payload.answers,
+            created_by=user.user_id,
+            created_device=str(device.id),
+            updated_by=user.user_id,
+        )
+        db.add(shadow)
+        ass = PrakritiAssessment(
+            assessment_id=assessment_id,
+            patient_uhid=visit.patient_uhid,
+            answers=payload.answers,
+            who_answered=payload.who_answered,
+            acute_illness=payload.acute_illness,
+            language=payload.language,
+            ai_suggestion=None,
+            doctor_first_value=doctor_first,
+            status="PENDING_DOCTOR_VERIFICATION",
+            label_source="DOCTOR_INDEPENDENT",
+            is_demo=False,
+            created_by=user.user_id,
+            created_device=str(device.id),
+            updated_by=user.user_id,
+        )
+        db.add(ass)
+        if intake:
+            intake.visit_id = visit.visit_id
+            intake.is_consumed = True
+            intake.consumed_at = datetime.now(UTC)
+            intake.consumed_by = user.user_id
+        db.commit()
+        return {
+            "assessment_id": assessment_id,
+            "visit_id": str(visit.id),
+            "patient_uhid": visit.patient_uhid,
+            "status": "SHADOW",
+            "advisory_available": False,
+            "advisory_flag": False,
+            "model_name": model.name if model else "prakriti_ann",
+            "model_version": model_version,
+            "patient_type": None,
+            "leading_dosha": None,
+            "doctor_first": doctor_first,
+            "message": "Model is in SHADOW evaluation mode. Silent shadow agreement logged; approve prakriti_ann in Admin AI Hub to display AI classification.",
+        }
+
+    # APPROVED status -> expose AI classification & patient type to consulting physician
+    ass = PrakritiAssessment(
+        assessment_id=assessment_id,
+        patient_uhid=visit.patient_uhid,
+        answers=payload.answers,
+        who_answered=payload.who_answered,
+        acute_illness=payload.acute_illness,
+        language=payload.language,
+        ai_suggestion=result,
+        doctor_first_value=doctor_first,
+        status="AI_SUGGESTED_UNVERIFIED",
+        label_source="DOCTOR_INDEPENDENT",
+        is_demo=False,
+        created_by=user.user_id,
+        created_device=str(device.id),
+        updated_by=user.user_id,
+    )
+    db.add(ass)
+    db.add(
+        ModelPrediction(
+            model_name=model.name if model else "prakriti_ann",
+            model_version=model_version,
+            input_reference=assessment_id,
+            input_payload={"answer_count": answered_known, "form_version": "NIMHANS_BPI_V1"},
+            output_payload=result,
+            confidence=float(result.get("confidence", 0.0)),
+            advisory_flag=True,
+            created_by=user.user_id,
+            created_device=str(device.id),
+            updated_by=user.user_id,
+        )
+    )
+    if intake:
+        intake.visit_id = visit.visit_id
+        intake.is_consumed = True
+        intake.consumed_at = datetime.now(UTC)
+        intake.consumed_by = user.user_id
+    db.commit()
+
+    trait_counts = {"V": 0, "P": 0, "K": 0, "UNKNOWN": 0}
+    q_meta = {q["id"]: q for q in PRAKRITI_QUESTIONS_DATA}
+    breakdown = []
+    for qid in [f"q{i:03d}" for i in range(1, 22)]:
+        code = str(payload.answers.get(qid, "UNKNOWN") or "UNKNOWN").upper().strip()
+        trait_counts[code if code in trait_counts else "UNKNOWN"] += 1
+        meta = q_meta.get(qid, {})
+        breakdown.append({
+            "id": qid,
+            "category": meta.get("category", qid),
+            "answer": code,
+            "trait": {"V": "Vata", "P": "Pitta", "K": "Kapha"}.get(code, "Not Answered"),
+        })
+
+    return {
+        "assessment_id": assessment_id,
+        "visit_id": str(visit.id),
+        "patient_uhid": visit.patient_uhid,
+        "status": "APPROVED",
+        "advisory_available": True,
+        "advisory_flag": True,
+        "model_name": model.name if model else "prakriti_ann",
+        "model_version": result.get("model_version") or model_version,
+        "leading_dosha": result["leading_dosha"],
+        "patient_type": result["patient_type"],
+        "secondary_dosha": result.get("secondary_dosha"),
+        "is_dual_type": result.get("is_dual_type", False),
+        "confidence": result.get("confidence", 0.0),
+        "vata_prob": result.get("vata_prob", 0.0),
+        "pitta_prob": result.get("pitta_prob", 0.0),
+        "kapha_prob": result.get("kapha_prob", 0.0),
+        "top_contributing_questions": result.get("top_contributing_questions", []),
+        "abstention_message": result.get("abstention_message"),
+        "trait_counts": trait_counts,
+        "question_breakdown": breakdown,
+        "doctor_first": doctor_first,
+    }
+
+
+@router.get("/panchakarma/courses", summary="List Panchakarma therapy courses and sitting progress for Doctor Progress Dashboard")
+def list_doctor_panchakarma_courses(
+    mine_only: bool = False,
+    patient_uhid: str | None = None,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view", "course:view")),
+    db: Session = Depends(get_sync_db),
+) -> list[dict[str, Any]]:
+    from backend.app.services.clinical_service import get_doctor_panchakarma_courses
+
+    user, _, _ = auth
+    return get_doctor_panchakarma_courses(
+        db,
+        doctor_id=user.user_id if mine_only else None,
+        patient_uhid=patient_uhid,
+    )
+
+
+class DoctorCourseUpdateRequest(BaseModel):
+    total_sittings: int | None = None
+    frequency: str | None = None
+    supervisor_notes: str | None = None
+    cancel: bool = False
+
+
+@router.post("/panchakarma/courses/{course_id}/doctor-update", summary="Modify or cancel Panchakarma course order by Doctor")
+def doctor_update_course_order(
+    course_id: str,
+    payload: DoctorCourseUpdateRequest,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("plan:change", "plan:create")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    from backend.app.services.clinical_service import update_course_order_by_doctor
+
+    user, device, _ = auth
+    try:
+        c = update_course_order_by_doctor(
+            db,
+            course_id=course_id,
+            user=user,
+            device_id=device.id,
+            total_sittings=payload.total_sittings,
+            frequency=payload.frequency,
+            supervisor_notes=payload.supervisor_notes,
+            cancel=payload.cancel,
+        )
+        return {"course_id": c.course_id, "status": c.status, "total_sittings": c.total_sittings}
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

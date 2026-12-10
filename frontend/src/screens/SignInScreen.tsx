@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { Loader2, Languages } from "lucide-react";
+import { Loader2, Languages, UserCheck } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "../i18n/translations";
+import { useLanguage } from "../i18n/LanguageContext";
+import { QUICK_LOGIN_ROLES } from "../config/quickRoles";
 
 interface SignInScreenProps {
   onSignIn: (staffId: string, pin: string) => Promise<void>;
@@ -9,6 +11,7 @@ interface SignInScreenProps {
   selectedLang: string;
   onLanguageChange: (lang: string) => void;
   hospitalName?: string;
+  showQuickRoles?: boolean;
 }
 
 export const SignInScreen: React.FC<SignInScreenProps> = ({
@@ -18,7 +21,9 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
   selectedLang,
   onLanguageChange,
   hospitalName = "AyurSutra",
+  showQuickRoles = false,
 }) => {
+  const { tr } = useLanguage();
   const [staffId, setStaffId] = useState("");
   const [pin, setPin] = useState("");
 
@@ -30,7 +35,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[var(--color-page)] text-[var(--color-text)]">
-      <div className="w-full max-w-sm rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-8 shadow-xl space-y-6">
+      <div className="w-full max-w-md rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-8 shadow-xl space-y-6">
         {/* Hospital Branding */}
         <div className="text-center space-y-2">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--color-raised)] border border-[var(--color-border)] flex items-center justify-center text-2xl shadow-inner">
@@ -41,7 +46,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
               {hospitalName}
             </h1>
             <p className="text-xs text-[var(--color-muted)] mt-0.5">
-              Clinical Management System
+              {tr("shell.cms_subtitle", "Clinical Management System")}
             </p>
           </div>
         </div>
@@ -53,7 +58,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
               htmlFor="staffId"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              Staff ID
+              {tr("auth.staff_id", "Staff ID")}
             </label>
             <input
               id="staffId"
@@ -73,7 +78,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
               htmlFor="staffPin"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              PIN or password
+              {tr("auth.pin_or_password", "PIN or password")}
             </label>
             <input
               id="staffPin"
@@ -93,7 +98,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
               htmlFor="signInLang"
               className="block text-xs font-semibold text-[var(--color-text)]"
             >
-              Language
+              {tr("common.language", "Language")}
             </label>
             <div className="relative">
               <select
@@ -131,13 +136,41 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Signing in...</span>
+                <span>{tr("auth.signing_in", "Signing in...")}</span>
               </>
             ) : (
-              <span>Sign in</span>
+              <span>{tr("auth.login", "Sign in")}</span>
             )}
           </button>
         </form>
+
+        {/* Quick One-Click Role Login (Demo/Presenter environments only) */}
+        {showQuickRoles && (
+          <div className="pt-4 border-t border-[var(--color-border)] space-y-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>{tr("auth.quick_role_login", "Quick Role Login (Presenter Mode)")}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {QUICK_LOGIN_ROLES.map((role) => (
+                <button
+                  key={role.role_id}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => {
+                    setStaffId(role.user_id);
+                    setPin(role.pin);
+                    void onSignIn(role.user_id, role.pin);
+                  }}
+                  className="text-left px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] hover:border-[var(--color-action)]/60 hover:bg-[var(--color-border)]/30 disabled:opacity-50 transition-all cursor-pointer last:col-span-2"
+                >
+                  <div className="text-xs font-bold text-[var(--color-text)]">{tr(`role.${role.role_id}`, role.label)}</div>
+                  <div className="text-[11px] text-[var(--color-muted)] truncate">{role.name}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

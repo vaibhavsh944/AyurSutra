@@ -12,8 +12,10 @@ from backend.app.models.patient import Patient
 from backend.app.models.procedure import Procedure
 from backend.app.models.scheduling import (
     Course,
+    PatientAvailability,
     Reservation,
     Resource,
+    RoomMaintenance,
     ScheduleAgreement,
     Session as SchedSession,
     TherapistProfile,
@@ -96,27 +98,57 @@ def check_session_constraints(
     total_occupancy_mins = duration_mins + WASHROOM_BUFFER_MINUTES + CLEANING_BUFFER_MINUTES
     room_occupied_end_dt = start_dt + datetime.timedelta(minutes=total_occupancy_mins)
 
-    # 1. Room type matches procedure
+    # 1. Room type matches procedure + availability/operating hours + maintenance blocks
     room = db.scalars(select(Resource).where(Resource.id == room_id, Resource.type == "ROOM")).first()
     room_type_ok = False
     if not room:
         reasons.append(f"Room with id '{room_id}' not found.")
+    elif getattr(room, "status", "AVAILABLE") in ("OUT_OF_SERVICE", "MAINTENANCE", "DISABLED"):
+        reasons.append(f"Room '{room.code}' is currently marked {room.status}.")
     elif room.room_type != proc.room_type_needed:
         reasons.append(
             f"Room '{room.code}' ({room.room_type}) cannot accommodate procedure '{proc.code}' (requires '{proc.room_type_needed}')."
         )
     else:
-        room_type_ok = True
+        supported = getattr(room, "supported_procedures", None) or []
+        if supported and proc.code not in supported:
+            reasons.append(f"Room '{room.code}' is not configured to support procedure '{proc.code}'.")
+        else:
+            room_type_ok = True
 
-    # 2. Session falls inside allowed time window
+    # 2. Session falls inside allowed time window, room operating hours, and patient availability
     time_window_ok = False
     window_start = proc.allowed_time_window_start or datetime.time(7, 0)
     window_end = proc.allowed_time_window_end or datetime.time(18, 0)
+    if room:
+        r_open = getattr(room, "open_time", None)
+        r_close = getattr(room, "close_time", None)
+        if r_open and r_open > window_start:
+            window_start = r_open
+        if r_close and r_close < window_end:
+            window_end = r_close
+
+    pat_avail = db.scalars(
+        select(PatientAvailability)
+        .where(PatientAvailability.patient_uhid == patient_uhid, PatientAvailability.voided_at.is_(None))
+        .order_by(PatientAvailability.created_at.desc())
+    ).first()
+    if pat_avail:
+        weekday_code = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][session_date.weekday()]
+        if pat_avail.available_days and weekday_code not in pat_avail.available_days:
+            reasons.append(f"Patient is not available on {weekday_code} ({session_date}).")
+        elif pat_avail.blocked_dates and session_date.isoformat() in pat_avail.blocked_dates:
+            reasons.append(f"Date {session_date} is marked unavailable in patient availability.")
+        elif start_time < pat_avail.preferred_start_time or end_time > pat_avail.preferred_end_time:
+            reasons.append(
+                f"Slot {start_time.strftime('%H:%M')}-{end_time.strftime('%H:%M')} falls outside patient's preferred window ({pat_avail.preferred_start_time.strftime('%H:%M')}-{pat_avail.preferred_end_time.strftime('%H:%M')})."
+            )
+
     if start_time < window_start or end_time > window_end:
         reasons.append(
             f"Session time {start_time.strftime('%H:%M')}-{end_time.strftime('%H:%M')} falls outside allowed window ({window_start.strftime('%H:%M')}-{window_end.strftime('%H:%M')}) for {proc.code}."
         )
-    else:
+    elif not any("patient" in r.lower() and ("available" in r.lower() or "preferred window" in r.lower()) for r in reasons):
         time_window_ok = True
 
     # 3 & 4. Therapist qualifications & Gender match
@@ -134,20 +166,41 @@ def check_session_constraints(
         if not profile:
             reasons.append(f"Therapist '{therapist.name}' has no profile.")
         else:
+            # Leave / absence check
+            if getattr(profile, "is_on_leave", False) and (
+                not getattr(profile, "leave_until", None) or session_date <= profile.leave_until
+            ):
+                reasons.append(f"Therapist '{therapist.name}' is marked on leave for {session_date}.")
             # Shift check
-            if start_time < profile.shift_start or end_time > profile.shift_end:
+            elif start_time < profile.shift_start or end_time > profile.shift_end:
                 reasons.append(
                     f"Session time falls outside therapist shift ({profile.shift_start.strftime('%H:%M')}-{profile.shift_end.strftime('%H:%M')})."
                 )
             else:
-                # Qualification check
-                quals = profile.qualifications or []
-                if "ALL" in quals or proc.code in quals:
-                    therapist_qualified_ok = True
-                else:
-                    reasons.append(
-                        f"Therapist '{therapist.name}' is not qualified for procedure '{proc.code}'."
+                # Workload check
+                day_count = db.scalars(
+                    select(func.count(SchedSession.id)).where(
+                        SchedSession.therapist_id == therapist.id,
+                        SchedSession.session_date == session_date,
+                        SchedSession.status.notin_(["CANCELLED", "MISSED"]),
+                        SchedSession.voided_at.is_(None),
+                        SchedSession.id != exclude_session_id if exclude_session_id else True,
                     )
+                ).one()
+                max_per_day = getattr(profile, "max_sessions_per_day", 6) or 6
+                if day_count >= max_per_day:
+                    reasons.append(
+                        f"Therapist '{therapist.name}' reached daily workload limit ({day_count}/{max_per_day} sessions on {session_date})."
+                    )
+                else:
+                    # Qualification check
+                    quals = profile.qualifications or []
+                    if "ALL" in quals or proc.code in quals:
+                        therapist_qualified_ok = True
+                    else:
+                        reasons.append(
+                            f"Therapist '{therapist.name}' is not qualified for procedure '{proc.code}'."
+                        )
 
             # Gender match check (PRD Section 8.2 #4):
             # Female patient -> female therapist; male therapist requires recorded chaperone
@@ -195,6 +248,22 @@ def check_session_constraints(
 
     # 6. Full occupancy buffer (room & therapist free)
     occupancy_buffer_ok = True
+    # Check room maintenance windows
+    maint_overlap = db.scalars(
+        select(RoomMaintenance).where(
+            RoomMaintenance.room_id == room_id,
+            RoomMaintenance.status.in_(["SCHEDULED", "ACTIVE"]),
+            RoomMaintenance.voided_at.is_(None),
+            RoomMaintenance.start_at < room_occupied_end_dt,
+            RoomMaintenance.end_at > start_dt,
+        )
+    ).first()
+    if maint_overlap:
+        occupancy_buffer_ok = False
+        reasons.append(
+            f"Room '{room.name if room else room_id}' has scheduled maintenance ({maint_overlap.reason}) during this slot."
+        )
+
     # Check room occupancy (including 15m washroom + 15m cleaning)
     room_overlap = db.scalars(
         select(Reservation).where(
@@ -287,20 +356,55 @@ def find_earliest_feasible_slot(
     if not rooms:
         return None
 
-    # Get compatible therapists
-    therapists = db.scalars(
+    # Get compatible therapists (pre-filtered by procedure qualification)
+    all_therapists = db.scalars(
         select(Resource).where(Resource.type == "THERAPIST", Resource.voided_at.is_(None))
     ).all()
+    if not all_therapists:
+        return None
+    prof_rows = db.scalars(
+        select(TherapistProfile).where(
+            TherapistProfile.resource_id.in_([t.id for t in all_therapists]),
+            TherapistProfile.voided_at.is_(None),
+        )
+    ).all()
+    prof_map = {p.resource_id: p for p in prof_rows}
+    therapists = [
+        t
+        for t in all_therapists
+        if (p := prof_map.get(t.id)) is not None
+        and ("ALL" in (p.qualifications or []) or proc.code in (p.qualifications or []))
+    ]
     if not therapists:
         return None
 
     window_start = proc.allowed_time_window_start or datetime.time(8, 0)
     window_end = proc.allowed_time_window_end or datetime.time(17, 0)
 
+    pat_avail = db.scalars(
+        select(PatientAvailability)
+        .where(PatientAvailability.patient_uhid == patient_uhid, PatientAvailability.voided_at.is_(None))
+        .order_by(PatientAvailability.created_at.desc())
+    ).first()
+    if pat_avail:
+        if pat_avail.preferred_start_time > window_start:
+            window_start = pat_avail.preferred_start_time
+        if pat_avail.preferred_end_time < window_end:
+            window_end = pat_avail.preferred_end_time
+
     cur_date = start_date
     days_checked = 0
 
     while days_checked < max_days_horizon:
+        if pat_avail:
+            weekday_code = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][cur_date.weekday()]
+            if (pat_avail.available_days and weekday_code not in pat_avail.available_days) or (
+                pat_avail.blocked_dates and cur_date.isoformat() in pat_avail.blocked_dates
+            ):
+                cur_date += datetime.timedelta(days=1)
+                days_checked += 1
+                continue
+
         # Generate 15-minute slots between window_start and window_end
         cur_min = window_start.hour * 60 + window_start.minute
         max_min = window_end.hour * 60 + window_end.minute - proc.standard_duration_minutes
@@ -340,8 +444,9 @@ def create_or_get_course_proposal(
     plan_id: uuid.UUID | None = None,
     user_id: str = "system",
     device_id: str = "system",
+    course_id: str | None = None,
 ) -> CourseProposalResponse:
-    """Generate or retrieve proposed treatment course with 6-constraint checks on each sitting."""
+    """Generate or retrieve proposed treatment course with 6-constraint checks & partial honesty."""
     patient = db.scalars(select(Patient).where(Patient.uhid == patient_uhid)).first()
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found.")
@@ -355,15 +460,20 @@ def create_or_get_course_proposal(
             f"Procedure '{procedure_code}' is missing duration or room type and cannot be scheduled."
         )
 
-    # Check for existing proposed course
-    course = db.scalars(
-        select(Course).where(
-            Course.patient_uhid == patient_uhid,
-            Course.procedure_code == procedure_code,
-            Course.status == "PROPOSED",
-            Course.voided_at.is_(None),
-        )
-    ).first()
+    # Check for existing proposed/partial course
+    if course_id:
+        course = db.scalars(
+            select(Course).where(Course.course_id == course_id, Course.voided_at.is_(None))
+        ).first()
+    else:
+        course = db.scalars(
+            select(Course).where(
+                Course.patient_uhid == patient_uhid,
+                Course.procedure_code == procedure_code,
+                Course.status == "PROPOSED",
+                Course.voided_at.is_(None),
+            )
+        ).first()
 
     if not course:
         course_id_str = generate_course_id(db)
@@ -384,22 +494,34 @@ def create_or_get_course_proposal(
         db.add(course)
         db.flush()
 
-        # Generate proposed sessions
-        start_date = datetime.date.today()
+    unscheduled_sittings: list[dict[str, Any]] = []
+    if not course.sessions:
+        base_start = getattr(course, "preferred_start_date", None) or datetime.date.today()
+        if base_start < datetime.date.today():
+            base_start = datetime.date.today()
         rest_days = proc.rest_days_between or 0
+        freq = (getattr(course, "frequency", "DAILY") or "DAILY").upper()
+        freq_step = 7 if freq == "WEEKLY" else 2 if freq == "ALTERNATE_DAY" else 1
+        step_days = max(freq_step, 1 + rest_days)
 
-        for sitting_num in range(1, total_sittings + 1):
+        start_date = base_start
+        created_count = 0
+        for sitting_num in range(1, course.total_sittings + 1):
             slot = find_earliest_feasible_slot(
                 db=db,
                 patient_uhid=patient_uhid,
                 procedure_code=procedure_code,
                 start_date=start_date,
+                max_days_horizon=30,
             )
             if not slot:
-                db.rollback()
-                raise SchedulingConstraintError(
-                    f"No feasible slot could be found for sitting {sitting_num} of {proc.code}. Please adjust available resources or dates."
-                )
+                unscheduled_sittings.append({
+                    "sitting_number": sitting_num,
+                    "attempted_from": start_date.isoformat(),
+                    "reason": f"No conflict-free slot found within 30 days from {start_date.isoformat()} satisfying room, therapist, gender, and patient availability rules.",
+                })
+                start_date = start_date + datetime.timedelta(days=step_days)
+                continue
 
             s_date, s_start, s_end, s_room_id, s_ther_id, s_eq_id = slot
             ses = SchedSession(
@@ -420,9 +542,16 @@ def create_or_get_course_proposal(
                 updated_by=user_id,
             )
             db.add(ses)
-            # Advance start date by 1 + rest_days
-            start_date = s_date + datetime.timedelta(days=1 + rest_days)
+            created_count += 1
+            start_date = s_date + datetime.timedelta(days=step_days)
 
+        db.flush()
+        db.refresh(course)
+        if created_count == 0 and unscheduled_sittings:
+            db.rollback()
+            raise SchedulingConstraintError(
+                f"No feasible slot could be found for sitting 1 of {proc.code}: {unscheduled_sittings[0]['reason']}"
+            )
         db.commit()
         db.refresh(course)
 
@@ -468,6 +597,20 @@ def create_or_get_course_proposal(
             )
         )
 
+    scheduled_nums = {s.sitting_number for s in course.sessions}
+    for n in range(1, course.total_sittings + 1):
+        if n not in scheduled_nums and not any(u["sitting_number"] == n for u in unscheduled_sittings):
+            unscheduled_sittings.append({
+                "sitting_number": n,
+                "reason": "Not yet scheduled due to resource, maintenance, or availability constraint.",
+            })
+
+    partial_scheduled = len(session_items) < course.total_sittings
+    if partial_scheduled:
+        all_feasible = False
+        partial_msg = f"Partial schedule only: {len(session_items)} of {course.total_sittings} sittings could be placed ({len(unscheduled_sittings)} unscheduled due to constraints)."
+        blocking_msg = f"{partial_msg} {blocking_msg or ''}".strip()
+
     return CourseProposalResponse(
         course_id=course.course_id,
         patient_uhid=course.patient_uhid,
@@ -480,6 +623,9 @@ def create_or_get_course_proposal(
         sessions=session_items,
         feasible=all_feasible,
         blocking_reason=blocking_msg,
+        partial_scheduled=partial_scheduled,
+        scheduled_count=len(session_items),
+        unscheduled_sittings=unscheduled_sittings,
     )
 
 
@@ -760,8 +906,10 @@ def accept_course_and_reserve(
             ses.status = "SCHEDULED"
             ses.updated_by = user_id
 
-        # Update course status
-        course.status = "SCHEDULED"
+        # Update course status honestly (PARTIAL if not all sittings were scheduled)
+        course.status = "PARTIAL" if len(course.sessions) < course.total_sittings else "SCHEDULED"
+        course.approved_by = user_id
+        course.approved_at = datetime.datetime.now(datetime.timezone.utc)
         course.updated_by = user_id
 
         # Commit transaction - PostgreSQL exclusion constraint will fire here if overlapping!

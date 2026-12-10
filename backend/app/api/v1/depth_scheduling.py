@@ -20,17 +20,25 @@ from typing import Any
 import uuid
 
 from backend.app.api.deps import get_sync_db, require_permission
+from backend.app.models.clinical import Consultation
 from backend.app.models.depth_scheduling import (
     DoctorAlert,
     PatientInformTask,
     ResourceAvailability,
+    RosterPublish,
     ScheduleChangeSet,
 )
 from backend.app.models.device import Device
 from backend.app.models.login_session import LoginSession
 from backend.app.models.patient import Patient
 from backend.app.models.procedure import Procedure
-from backend.app.models.scheduling import Course, Resource, Session as SchedSession
+from backend.app.models.scheduling import (
+    Course,
+    Reservation,
+    Resource,
+    Session as SchedSession,
+    TherapistProfile,
+)
 from backend.app.models.user import AppUser
 from backend.app.schemas.depth_scheduling import (
     AbsenceHandlingResponse,
@@ -385,7 +393,85 @@ def confirm_vip(
         is_demo=False,
     )
 
-    return {"status": "SUCCESS", "change_set_id": cs.change_set_id}
+    # Also actually insert the VIP course + session + reservations!
+    from backend.app.services.id_service import generate_course_id, generate_session_id
+    from backend.app.services.scheduler_service import (
+        CLEANING_BUFFER_MINUTES,
+        WASHROOM_BUFFER_MINUTES,
+        _build_tsrange_str,
+    )
+
+    target_date = payload.session_date or datetime.date.today()
+    proc = db.scalars(select(Procedure).where(Procedure.code == payload.procedure_code)).first()
+    room = db.scalars(select(Resource).where(Resource.type == "ROOM", Resource.name == opt.vip_room_name)).first()
+    if not room and proc:
+        room = db.scalars(select(Resource).where(Resource.type == "ROOM", Resource.room_type == proc.room_type_needed)).first()
+    therapist = db.scalars(select(Resource).where(Resource.type == "THERAPIST", Resource.name == opt.vip_therapist_name)).first()
+    if not therapist:
+        therapist = db.scalars(select(Resource).where(Resource.type == "THERAPIST")).first()
+
+    vip_course_id_str = None
+    vip_session_id_str = None
+    if proc and room and therapist:
+        vip_start = datetime.datetime.strptime(opt.vip_start_time, "%H:%M").time()
+        dur = proc.standard_duration_minutes or 45
+        vip_end = (datetime.datetime.combine(target_date, vip_start) + datetime.timedelta(minutes=dur)).time()
+
+        vip_course = Course(
+            course_id=generate_course_id(db),
+            patient_uhid=payload.patient_uhid,
+            procedure_code=proc.code,
+            total_sittings=1,
+            completed_sittings=0,
+            status="SCHEDULED",
+            doctor_id=user.user_id,
+            priority="VIP",
+            approved_by=user.user_id,
+            approved_at=datetime.datetime.now(datetime.timezone.utc),
+            is_demo=False,
+            created_by=user.user_id,
+            created_device=dev_id,
+            updated_by=user.user_id,
+        )
+        db.add(vip_course)
+        db.flush()
+
+        vip_ses = SchedSession(
+            session_id=generate_session_id(db, target_date),
+            course_id=vip_course.id,
+            sitting_number=1,
+            session_date=target_date,
+            start_time=vip_start,
+            end_time=vip_end,
+            room_id=room.id,
+            therapist_id=therapist.id,
+            status="SCHEDULED",
+            version=1,
+            is_demo=False,
+            created_by=user.user_id,
+            created_device=dev_id,
+            updated_by=user.user_id,
+        )
+        db.add(vip_ses)
+        db.flush()
+
+        start_dt = _to_ist_datetime(target_date, vip_start)
+        end_dt = start_dt + datetime.timedelta(minutes=dur)
+        room_end_dt = start_dt + datetime.timedelta(minutes=dur + WASHROOM_BUFFER_MINUTES + CLEANING_BUFFER_MINUTES)
+        db.add(Reservation(session_id=vip_ses.id, resource_id=room.id, time_range=_build_tsrange_str(start_dt, room_end_dt), reservation_type="ROOM", created_by=user.user_id, created_device=dev_id, updated_by=user.user_id))
+        db.add(Reservation(session_id=vip_ses.id, resource_id=therapist.id, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="THERAPIST", created_by=user.user_id, created_device=dev_id, updated_by=user.user_id))
+        db.add(Reservation(session_id=vip_ses.id, patient_uhid=payload.patient_uhid, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="PATIENT", created_by=user.user_id, created_device=dev_id, updated_by=user.user_id))
+        calculate_session_segments(db, vip_ses.id, target_date, vip_start, room.id, dur, user.user_id, dev_id)
+        db.commit()
+        vip_course_id_str = vip_course.course_id
+        vip_session_id_str = vip_ses.session_id
+
+    return {
+        "status": "SUCCESS",
+        "change_set_id": cs.change_set_id,
+        "vip_course_id": vip_course_id_str,
+        "vip_session_id": vip_session_id_str,
+    }
 
 
 # ==============================================================================
@@ -605,12 +691,13 @@ def publish_roster(
 @router.get("/roster/therapist", response_model=list[TherapistRosterItem])
 def get_therapist_roster(
     roster_date: datetime.date | None = None,
+    include_all_therapists: bool = False,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("roster:view_own")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("roster:view_own", "schedule:view")),
 ) -> list[TherapistRosterItem]:
-    """Therapist room tablet next-day assignment list."""
+    """Therapist duty roster & room assignment list (defaults to today; Supervisors may view all)."""
     user, _, _ = auth
-    target_date = roster_date or (datetime.date.today() + datetime.timedelta(days=1))
+    target_date = roster_date or datetime.date.today()
 
     # Find therapist resource linked to this user
     ther_prof = db.scalars(select(TherapistProfile).where(TherapistProfile.user_id == user.user_id)).first()
@@ -618,10 +705,11 @@ def get_therapist_roster(
 
     query = select(SchedSession).where(
         SchedSession.session_date == target_date,
+        SchedSession.status != "CANCELLED",
         SchedSession.voided_at.is_(None),
     ).order_by(SchedSession.start_time)
 
-    if ther_id:
+    if ther_id and not (include_all_therapists and user.role_id in ("SUPERVISOR", "ADMIN")):
         query = query.where(SchedSession.therapist_id == ther_id)
 
     sessions = db.scalars(query).all()
@@ -633,18 +721,46 @@ def get_therapist_roster(
         items.append(
             TherapistRosterItem(
                 session_id=s.id,
+                session_code=s.session_id,
+                course_id=s.course.course_id,
+                patient_uhid=s.course.patient_uhid,
                 sitting_number=s.sitting_number,
+                total_sittings=s.course.total_sittings,
                 patient_token=s.sitting_number,
                 patient_first_name=pat.full_name.split()[0] if pat else "Patient",
+                procedure_code=s.course.procedure_code,
                 procedure_name=proc.name_en if proc else s.course.procedure_code,
-                room_name=s.room.name,
+                room_id=s.room_id,
+                room_name=s.room.name if s.room else "Room",
+                therapist_id=s.therapist_id,
+                therapist_name=s.therapist.name if s.therapist else None,
+                session_date=s.session_date,
                 start_time=s.start_time.strftime("%H:%M"),
                 end_time=s.end_time.strftime("%H:%M"),
                 status=s.status,
                 is_changed=s.is_changed,
+                hold_reason=s.hold_reason,
+                patient_acknowledged=getattr(s, "patient_acknowledged", False),
             )
         )
     return items
+
+
+@router.get("/roster/status")
+def get_roster_publish_status(
+    roster_date: datetime.date | None = None,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("roster:view_own", "schedule:view")),
+) -> dict[str, Any]:
+    target = roster_date or datetime.date.today()
+    rp = db.scalars(select(RosterPublish).where(RosterPublish.roster_date == target, RosterPublish.voided_at.is_(None))).first()
+    return {
+        "roster_date": target.isoformat(),
+        "is_locked": bool(rp and rp.is_locked),
+        "published_at": rp.published_at.isoformat() if rp and rp.published_at else None,
+        "published_by": rp.published_by if rp else None,
+        "total_sessions_published": rp.total_sessions_published if rp else 0,
+    }
 
 
 # ==============================================================================

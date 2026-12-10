@@ -272,6 +272,7 @@ class VipInsertPreviewResponse(BaseModel):
 class ConfirmVipInsertRequest(BaseModel):
     patient_uhid: str
     procedure_code: str
+    session_date: datetime.date | None = None
     selected_option: CascadeOption
     chaperone_name: str | None = None
 
@@ -375,15 +376,26 @@ class RosterPublishResponse(BaseModel):
 
 class TherapistRosterItem(BaseModel):
     session_id: uuid.UUID
+    session_code: str | None = None
+    course_id: str | None = None
+    patient_uhid: str | None = None
     sitting_number: int
+    total_sittings: int = 1
     patient_token: int
     patient_first_name: str
+    procedure_code: str | None = None
     procedure_name: str
+    room_id: uuid.UUID | None = None
     room_name: str
+    therapist_id: uuid.UUID | None = None
+    therapist_name: str | None = None
+    session_date: datetime.date | None = None
     start_time: str
     end_time: str
     status: str
     is_changed: bool = False
+    hold_reason: str | None = None
+    patient_acknowledged: bool = False
 
 
 # ==============================================================================

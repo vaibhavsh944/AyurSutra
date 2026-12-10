@@ -8,6 +8,7 @@ PRD Phase 2 Section 7 & 12:
 - OverrideRecord: Logged overrides for allergy, time window, contraindication, or vital limits
 """
 
+import datetime
 import uuid
 from datetime import time
 from typing import Any
@@ -90,6 +91,10 @@ class Plan(Base, StandardModelMixin):
         String(64), ForeignKey("procedure.code", ondelete="RESTRICT"), nullable=False
     )
     number_of_sittings: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    frequency: Mapped[str] = mapped_column(String(32), default="DAILY", nullable=False)
+    start_date: Mapped[datetime.date | None] = mapped_column(nullable=True)
+    end_date: Mapped[datetime.date | None] = mapped_column(nullable=True)
+    contraindications_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     preferred_start_window: Mapped[str | None] = mapped_column(String(32), nullable=True)
     medicine_or_oil_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     special_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)

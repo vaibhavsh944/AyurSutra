@@ -395,11 +395,18 @@ def raise_adverse_event(
     )
     db.add(ae)
 
+    # Moderate/Severe adverse events halt session immediately (HOLD) pending Doctor & Faculty clearance
+    old_status = ses.status
+    if severity.upper() in ("MODERATE", "SEVERE"):
+        ses.status = "HOLD"
+        ses.hold_reason = f"Ayush Suraksha ({severity.upper()}): {', '.join(symptoms)}"
+        ses.updated_by = user_id
+
     # Append session event
     db.add(
         SessionEvent(
             session_id=ses.id,
-            from_status=ses.status,
+            from_status=old_status,
             to_status=ses.status,
             event_type="ADVERSE_EVENT",
             notes=f"Severity: {severity.upper()}, Symptoms: {', '.join(symptoms)}",

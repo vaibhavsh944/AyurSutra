@@ -27,7 +27,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -177,6 +177,13 @@ class AiDocument(Base, StandardModelMixin):
     approved_by: Mapped[str] = mapped_column(ForeignKey("app_user.user_id"), nullable=False)
     approved_on: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="ACTIVE", nullable=False, index=True)
+    corpus_type: Mapped[str] = mapped_column(
+        ENUM("CLINICAL", "PATIENT_FAQ", name="ai_corpus_type", create_type=False),
+        default="CLINICAL",
+        server_default="CLINICAL",
+        nullable=False,
+        index=True,
+    )
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     chunks: Mapped[list["AiChunk"]] = relationship(

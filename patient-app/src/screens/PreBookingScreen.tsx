@@ -15,13 +15,13 @@ interface PreBookingScreenProps {
 }
 
 const DEFAULT_DEPARTMENTS = [
-  { id: "dept_kayachikitsa", code: "KAYA", name: "Kayachikitsa (General Medicine)" },
-  { id: "dept_panchakarma", code: "PK", name: "Panchakarma (Detoxification & Rejuvenation)" },
-  { id: "dept_shalya", code: "SHAL", name: "Shalya Tantra (Surgical & Wound Care)" },
-  { id: "dept_shalakya", code: "SHALAK", name: "Shalakya Tantra (ENT & Ophthalmology)" },
-  { id: "dept_prasuti", code: "PRAS", name: "Prasuti & Stri Roga (Gynecology & Obstetrics)" },
-  { id: "dept_kaumara", code: "KAUM", name: "Kaumarbhritya (Pediatrics)" },
-  { id: "dept_swastha", code: "SWAS", name: "Swasthavritta & Yoga (Preventive Health)" },
+  { id: "dept_kayachikitsa", code: "KAYACHIKITSA", name: "Kayachikitsa (General Medicine)" },
+  { id: "dept_panchakarma", code: "PANCHAKARMA", name: "Panchakarma (Detoxification & Rejuvenation)" },
+  { id: "dept_shalya", code: "SHALYA_TANTRA", name: "Shalya Tantra (Surgical & Wound Care)" },
+  { id: "dept_shalakya", code: "SHALAKYA_TANTRA", name: "Shalakya Tantra (ENT & Ophthalmology)" },
+  { id: "dept_prasuti", code: "PRASUTI_STRI", name: "Prasuti & Stri Roga (Gynecology & Obstetrics)" },
+  { id: "dept_kaumara", code: "KAUMARABHRITYA", name: "Kaumarabhritya (Pediatrics)" },
+  { id: "dept_swastha", code: "SWASTHAVRITTA", name: "Swasthavritta & Yoga (Preventive Health)" },
 ];
 
 export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
@@ -120,7 +120,7 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
           attendant_relation: member.attendant_relation,
           blood_group: member.blood_group,
           referral_source: member.referral_source,
-          department_code: selectedDept?.code || "KAYA",
+          department_code: selectedDept?.code || "KAYACHIKITSA",
           symptom_category: symptomCategory,
         },
         consent_snapshot: normalizedConsent,

@@ -85,6 +85,7 @@ from backend.app.models.patient_app import (
     DpdpRightsRequest,
     PatientFamilyAccount,
     PatientFamilyMember,
+    PatientPrakritiIntake,
     PatientPreregistration,
 )
 from backend.app.models.permission import Permission, RolePermission
@@ -139,6 +140,17 @@ from backend.app.models.clinical_depth import (
     ShuddhiAssessment,
     ShuddhiCriteria,
     VegaEntry,
+)
+from backend.app.models.hospital_ops import (
+    Bed,
+    DietPlan,
+    DischargeSummary,
+    FollowUpPlan,
+    IpdAdmission,
+    MedicationAdminLog,
+    NurseObservation,
+    NursingTask,
+    Ward,
 )
 from backend.app.models.role import Role
 from backend.app.models.rules_forms import FormDefinition, RuleSet, RuleVersion
@@ -233,6 +245,7 @@ __all__ = [
     "PatientFamilyMember",
     "PatientInformTask",
     "PatientMergeLog",
+    "PatientPrakritiIntake",
     "PatientPreregistration",
     "PaymentCategory",
     "Permission",
@@ -273,4 +286,13 @@ __all__ = [
     "UhidAlias",
     "Visit",
     "Vitals",
+    "Ward",
+    "Bed",
+    "IpdAdmission",
+    "NurseObservation",
+    "MedicationAdminLog",
+    "NursingTask",
+    "DietPlan",
+    "DischargeSummary",
+    "FollowUpPlan",
 ]

@@ -49,9 +49,27 @@ export interface DpdpTicket {
   resolution_note?: string;
 }
 
+export interface DashboardBooking {
+  prereg_id: string;
+  family_member_id?: string | null;
+  booking_ref: string;
+  qr_payload?: any;
+  status: string;
+  linked_uhid?: string | null;
+  department_code?: string;
+  patient_name?: string | null;
+  requested_date: string;
+  expires_at?: string | null;
+  intake_submitted?: boolean;
+}
+
 export interface DashboardData {
   uhid?: string;
+  recent_bookings?: DashboardBooking[];
   active_token?: {
+    visit_id?: string;
+    uhid?: string;
+    prereg_id?: string | null;
     token_number: string;
     department_code: string;
     department_name: string;
@@ -62,6 +80,7 @@ export interface DashboardData {
     symbol: string;
     status: string;
   } | null;
+  live_token?: DashboardData["active_token"];
   upcoming_sittings?: Array<{
     sitting_date: string;
     procedure_name: string;
@@ -72,6 +91,40 @@ export interface DashboardData {
     pathya_dos: string[];
     pathya_donts: string[];
   } | null;
+}
+
+export interface PrakritiOptionItem {
+  code: string;
+  text_en: string;
+  text_kn: string;
+  text_hi: string;
+  text_mr: string;
+}
+
+export interface PrakritiQuestionItem {
+  id: string;
+  category?: string;
+  text_en: string;
+  text_kn: string;
+  text_hi: string;
+  text_mr: string;
+  options: PrakritiOptionItem[];
+}
+
+export interface FaqResponse {
+  answer: string;
+  citations: Array<{
+    document_title: string;
+    version: string;
+    section?: string;
+    chunk_id: string;
+    passage_text: string;
+  }>;
+  is_fallback: boolean;
+  degraded_mode: boolean;
+  outcome: string;
+  model_version: string;
+  advisory_badge: boolean;
 }
 
 const API_BASE = (import.meta as any).env?.VITE_API_BASE_URL || "/api/v1/patient-app";
@@ -132,7 +185,9 @@ class PatientApiService {
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(extractErrorMessage(errData, `Request failed with status ${res.status}`));
+      const err: any = new Error(extractErrorMessage(errData, `Request failed with status ${res.status}`));
+      err.status = res.status;
+      throw err;
     }
     return res.json();
   }
@@ -216,6 +271,7 @@ class PatientApiService {
       ...m,
       name: m.name || m.full_name,
       age: m.age ?? m.age_years,
+      uhid: m.uhid || m.linked_uhid,
     }));
   }
 
@@ -267,7 +323,62 @@ class PatientApiService {
   }
 
   async getPreregistration(id: string): Promise<PreregistrationResponse> {
-    return this.fetchWithAuth(`/preregistrations/${id}`);
+    const data = await this.fetchWithAuth(`/preregistrations/${id}`);
+    let parsedQr = data.qr_payload;
+    if (typeof parsedQr === "string") {
+      try {
+        parsedQr = JSON.parse(parsedQr);
+      } catch {
+        parsedQr = {
+          prereg_id: data.prereg_id || id,
+          booking_ref: data.booking_ref || "",
+          checksum: "",
+        };
+      }
+    }
+    return {
+      ...data,
+      prereg_id: data.prereg_id || id,
+      qr_payload: parsedQr,
+      requested_date: data.requested_date || new Date().toISOString().split("T")[0],
+      department_name: data.department_name || "OPD Consultation",
+    };
+  }
+
+  async getPrakritiQuestions(language: string = "en"): Promise<{
+    form_version: string;
+    question_count: number;
+    questions: PrakritiQuestionItem[];
+  }> {
+    return this.fetchWithAuth(`/prakriti/questions?language=${encodeURIComponent(language)}`);
+  }
+
+  async submitPrakritiIntake(payload: {
+    prereg_id?: string | null;
+    answers: Record<string, string>;
+    who_answered: "PATIENT" | "ATTENDANT";
+    acute_illness: boolean;
+    language: string;
+  }): Promise<{ intake_id: string; status: string; answered_count: number; message: string }> {
+    return this.fetchWithAuth("/prakriti/intake", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getPrakritiIntakeStatus(preregId: string): Promise<{
+    submitted: boolean;
+    answered_count: number;
+    answers?: Record<string, string>;
+  }> {
+    return this.fetchWithAuth(`/prakriti/intake-status?prereg_id=${encodeURIComponent(preregId)}`);
+  }
+
+  async askFaq(question: string, language: string = "en"): Promise<FaqResponse> {
+    return this.fetchWithAuth("/assistant/faq", {
+      method: "POST",
+      body: JSON.stringify({ question, language }),
+    });
   }
 
   async getDashboard(): Promise<DashboardData> {
@@ -289,11 +400,167 @@ class PatientApiService {
 
   async getDepartments(): Promise<Array<{ id: string; code: string; name: string }>> {
     const data = await this.fetchWithAuth("/reference/departments");
-    return data.departments || [];
+    const rows = Array.isArray(data) ? data : data.departments || [];
+    return rows.map((d: any) => ({
+      id: String(d.id),
+      code: d.code,
+      name: d.name || d.names_i18n?.en || d.code,
+    }));
   }
 
   async getLocations(): Promise<any> {
     return this.fetchWithAuth("/reference/locations");
+  }
+
+  async getPanchakarmaSchedule(): Promise<{
+    uhids: string[];
+    courses: Array<{
+      course_id: string;
+      patient_uhid: string;
+      patient_name: string;
+      procedure_code: string;
+      procedure_name: string;
+      status: string;
+      total_sittings: number;
+      completed_sittings: number;
+      prep_instructions: string;
+      post_instructions: string;
+      patient_acknowledged: boolean;
+      sessions: Array<{
+        id: string;
+        session_id: string;
+        sitting_number: number;
+        session_date: string;
+        start_time: string;
+        end_time: string;
+        room_name: string;
+        therapist_name: string;
+        status: string;
+        is_changed: boolean;
+        patient_acknowledged: boolean;
+      }>;
+    }>;
+    availability: {
+      patient_uhid: string;
+      available_days: string[];
+      preferred_start_time: string;
+      preferred_end_time: string;
+      blocked_dates: string[];
+      notes?: string | null;
+    } | null;
+    reschedule_requests: Array<{
+      request_id: string;
+      session_id: string;
+      preferred_date?: string | null;
+      preferred_window?: string | null;
+      reason: string;
+      status: string;
+      review_notes?: string | null;
+      created_at: string;
+    }>;
+  }> {
+    return this.fetchWithAuth("/panchakarma/schedule");
+  }
+
+  async savePanchakarmaAvailability(payload: {
+    patient_uhid?: string;
+    available_days: string[];
+    preferred_start_time: string;
+    preferred_end_time: string;
+    blocked_dates: string[];
+    notes?: string;
+  }): Promise<any> {
+    return this.fetchWithAuth("/panchakarma/availability", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async acknowledgePanchakarmaSession(sessionId: string): Promise<any> {
+    return this.fetchWithAuth(`/panchakarma/sessions/${sessionId}/acknowledge`, {
+      method: "POST",
+    });
+  }
+
+  async submitRescheduleRequest(
+    sessionId: string,
+    payload: { preferred_date?: string; preferred_window?: string; reason: string }
+  ): Promise<any> {
+    return this.fetchWithAuth(`/panchakarma/sessions/${sessionId}/reschedule-request`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getCareSummary(): Promise<{
+    diet_plans: Array<{
+      plan_id: string;
+      patient_uhid: string;
+      patient_name: string;
+      plan_type: string;
+      shuddhi_grade?: string | null;
+      duration_days: number;
+      annakala_count: number;
+      start_date: string;
+      meals: Array<{ day: number; stage: string; morning: string; evening: string; hydration?: string }>;
+      restrictions?: string | null;
+      notes?: string | null;
+      status: string;
+    }>;
+    ipd_admissions: Array<{
+      admission_id: string;
+      patient_uhid: string;
+      patient_name: string;
+      bed_code?: string | null;
+      ward_name?: string | null;
+      admission_date: string;
+      discharged_at?: string | null;
+      status: string;
+      reason: string;
+    }>;
+    discharge_summaries: Array<{
+      discharge_id: string;
+      patient_uhid: string;
+      patient_name: string;
+      doctor_name: string;
+      finalized_at?: string | null;
+      diagnosis_summary: string;
+      treatment_given: string;
+      panchakarma_summary?: string | null;
+      diet_advice?: string | null;
+      followup_date?: string | null;
+      followup_instructions?: string | null;
+    }>;
+    followups: Array<{
+      followup_id: string;
+      patient_uhid: string;
+      patient_name: string;
+      recommended_date: string;
+      department_code: string;
+      doctor_name?: string | null;
+      notes?: string | null;
+      status: string;
+    }>;
+  }> {
+    return this.fetchWithAuth("/care-summary");
+  }
+
+  async downloadDischargePdf(dischargeId: string): Promise<void> {
+    const token = this.token || localStorage.getItem("ayursutra_patient_token");
+    const res = await fetch(`${API_BASE}/discharge/${encodeURIComponent(dischargeId)}/pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("Unable to download discharge PDF.");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${dischargeId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 }
 

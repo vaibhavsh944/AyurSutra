@@ -62,6 +62,15 @@ class Vitals(Base, StandardModelMixin):
     pulse_bpm: Mapped[int] = mapped_column(Integer, nullable=False)
     temperature_c: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
     spo2_percent: Mapped[int] = mapped_column(Integer, nullable=False)
+    respiratory_rate: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    temperature_unit_entered: Mapped[str] = mapped_column(String(4), default="C", nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    supersedes_vitals_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("vitals.id", ondelete="SET NULL"), nullable=True
+    )
+    correction_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
     random_blood_sugar_mg_dl: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     alert_flags: Mapped[dict[str, Any]] = mapped_column(
@@ -82,13 +91,14 @@ class PatientAllergyStatus(Base, StandardModelMixin):
     patient_uhid: Mapped[str] = mapped_column(
         String(32), ForeignKey("patient.uhid", ondelete="RESTRICT"), unique=True, nullable=False, index=True
     )
-    status: Mapped[str] = mapped_column(String(32), nullable=False)  # NO_KNOWN, UNKNOWN, ALLERGIC
+    status: Mapped[str] = mapped_column(String(32), nullable=False)  # NOT_ASSESSED, NO_KNOWN, NO_KNOWN_ALLERGIES, UNKNOWN, ALLERGIC, RECORDED_LIST, UNABLE_TO_CONFIRM
     recorded_by: Mapped[str] = mapped_column(
         String(64), ForeignKey("app_user.user_id"), nullable=False
     )
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
@@ -107,8 +117,13 @@ class AllergyEntry(Base, StandardModelMixin):
     allergen_type: Mapped[str] = mapped_column(String(32), nullable=False)  # DRUG, FOOD, SUBSTANCE, OTHER
     allergen_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     allergen_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    reaction: Mapped[str | None] = mapped_column(String(256), nullable=True)
     severity: Mapped[str] = mapped_column(String(32), default="MODERATE", nullable=False)  # MILD, MODERATE, SEVERE
     reaction_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recorded_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 

@@ -10,16 +10,19 @@ PRD Phase 1 Section 4.4, Section 4.6, Section 4.7, Section 6.1, Section 6.3, Sec
 - LEFT_WITHOUT_SEEN workflow (does not block future visits).
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
 from backend.app.models.patient import Patient
+from backend.app.models.user import AppUser
 from backend.app.models.visit import RegistrationTiming, Visit
 from backend.app.services.audit import sync_log_event
 from backend.app.services.id_service import generate_token, generate_visit_id
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 TOKEN_COLOURS = ["Red", "Blue", "Green", "Yellow", "Orange", "Purple"]
 TOKEN_SYMBOLS = ["Lotus", "Sun", "Tree", "Lamp", "Leaf", "Moon", "Star", "Conch"]
@@ -33,6 +36,46 @@ def get_token_colour(token_number: int) -> str:
 def get_token_symbol(token_number: int) -> str:
     """Fixed deterministic mapping: 8 repeating symbols."""
     return TOKEN_SYMBOLS[(token_number - 1) % len(TOKEN_SYMBOLS)]
+
+
+def find_active_duplicate_visit(
+    db: Session,
+    patient_uhid: str,
+    target_date: date | None = None,
+) -> Visit | None:
+    """Return an existing unclosed or same-day active OPD visit for this patient (Asia/Kolkata day)."""
+    ist_now = datetime.now(IST)
+    day = target_date or ist_now.date()
+    day_start = datetime.combine(day, datetime.min.time(), tzinfo=IST).astimezone(UTC)
+    day_end = datetime.combine(day, datetime.max.time(), tzinfo=IST).astimezone(UTC)
+
+    # Check open/in-progress visits anytime OR any active visit checked in today
+    stmt = (
+        select(Visit)
+        .where(
+            Visit.patient_uhid == patient_uhid,
+            Visit.voided_at.is_(None),
+            Visit.status.notin_(["VOIDED", "LEFT_WITHOUT_SEEN"]),
+            (
+                Visit.status.in_(["CHECKED_IN", "IN_CONSULTATION", "PENDING_FACULTY_SIGNOFF"])
+                | ((Visit.check_in_time >= day_start) & (Visit.check_in_time <= day_end))
+            ),
+        )
+        .order_by(Visit.check_in_time.desc())
+    )
+    return db.scalars(stmt).first()
+
+
+class DuplicateActiveVisitError(Exception):
+    """Raised when checking in a patient who already has an active/same-day visit."""
+
+    def __init__(self, existing_visit: Visit, doctor_name: str | None = None):
+        self.existing_visit = existing_visit
+        self.doctor_name = doctor_name
+        super().__init__(
+            f"Patient already has an active visit today (Token {existing_visit.token_number:02d}, "
+            f"Visit {existing_visit.visit_id}, Status: {existing_visit.status})."
+        )
 
 
 def create_visit(
@@ -51,12 +94,18 @@ def create_visit(
     check_in_pressed_at: datetime | None = None,
     patient_kind: str = "RETURNING",
     date_val: date | None = None,
+    department_code: str | None = None,
+    assigned_doctor_id: str | None = None,
+    check_duplicate_active: bool = False,
+    allow_duplicate_encounter: bool = False,
+    duplicate_override_reason: str | None = None,
 ) -> Visit:
     """Check in patient, issue Visit ID and token, and add to reception live queue.
 
     PRD Section 4.4 & Section 4.6:
     - Enforces VIP permission rule: SUPERVISOR only (visit:set_vip).
     - Enforces daily counter token sequence (1 to 999).
+    - Prevents accidental same-day duplicate check-ins unless authorized with an audit reason.
     """
     # 1. VIP rule check (PRD Section 3 & 4.4: RECEPTION cannot set VIP. SUPERVISOR can.)
     if visit_type == "VIP":
@@ -74,7 +123,45 @@ def create_visit(
     if not patient:
         raise ValueError(f"Patient with UHID '{patient_uhid}' not found.")
 
-    # 4. Generate Visit ID (V-YYMMDD-NNNN) and Token
+    # 4. Duplicate Active Visit Detection (Phase 1 Fix 2.5)
+    if check_duplicate_active:
+        existing_visit = find_active_duplicate_visit(db, patient_uhid=patient_uhid, target_date=date_val)
+        if existing_visit:
+            if not allow_duplicate_encounter:
+                doc_name = None
+                if existing_visit.assigned_doctor_id:
+                    doc = db.scalars(select(AppUser).where(AppUser.user_id == existing_visit.assigned_doctor_id)).first()
+                    doc_name = doc.name if doc else existing_visit.assigned_doctor_id
+                raise DuplicateActiveVisitError(existing_visit, doc_name)
+            if "visit:duplicate_override" not in user_permissions and "visit:create" not in user_permissions:
+                raise PermissionError("Not authorized to create a second same-day visit.")
+            if not duplicate_override_reason or len(duplicate_override_reason.strip()) < 3:
+                raise ValueError("A valid clinical/operational reason (min 3 chars) is required for a second same-day encounter.")
+
+    # 5. Validate assigned doctor if specified
+    resolved_doc_id = assigned_doctor_id.strip() if assigned_doctor_id else None
+    if resolved_doc_id:
+        doc_user = db.scalars(
+            select(AppUser).where(
+                AppUser.user_id == resolved_doc_id,
+                AppUser.role_id == "DOCTOR",
+                AppUser.active.is_(True),
+            )
+        ).first()
+        if not doc_user:
+            raise ValueError(f"Assigned doctor '{resolved_doc_id}' is invalid or inactive.")
+        if not department_code and doc_user.department_id:
+            department_code = doc_user.department_id
+
+    if not department_code:
+        dept_map = {
+            "OPD_PANCHAKARMA": "PANCHAKARMA",
+            "OPD_SHALYA": "SHALYA_TANTRA",
+            "OPD_KAYA_CHIKITSA": "KAYACHIKITSA",
+        }
+        department_code = dept_map.get(service_code, "KAYACHIKITSA")
+
+    # 6. Generate Visit ID (V-YYMMDD-NNNN) and Token
     visit_id = generate_visit_id(db, date_val=date_val)
     token_num = generate_token(db, counter_id=counter_code, date_val=date_val)
     if token_num > 999:
@@ -87,11 +174,14 @@ def create_visit(
     pressed_time = check_in_pressed_at or now
     started_time = flow_started_at or now
 
-    # 5. Create Visit row
+    # 7. Create Visit row
     visit = Visit(
         visit_id=visit_id,
         patient_uhid=patient_uhid,
         service_code=service_code,
+        department_code=department_code,
+        assigned_doctor_id=resolved_doc_id,
+        duplicate_override_reason=duplicate_override_reason.strip() if duplicate_override_reason else None,
         visit_type=visit_type,
         priority_reason_code=priority_reason_code,
         payment_category_code=payment_category_code,
@@ -112,7 +202,7 @@ def create_visit(
     db.add(visit)
     db.flush()
 
-    # 6. Record Registration Timing
+    # 8. Record Registration Timing
     duration = Decimal(str(max(0.1, (pressed_time - started_time).total_seconds())))
     timing = RegistrationTiming(
         visit_id=visit_id,
@@ -127,12 +217,12 @@ def create_visit(
     db.add(timing)
     db.flush()
 
-    # 7. Audit Log
+    # 9. Audit Log
     sync_log_event(
         session=db,
         entity_type="visit",
         entity_id=visit_id,
-        action="visit_check_in",
+        action="visit_duplicate_override" if (allow_duplicate_encounter and duplicate_override_reason) else "visit_check_in",
         user_id=user_id,
         device_id=device_id,
         new_value={
@@ -141,9 +231,69 @@ def create_visit(
             "token": token_num,
             "counter": counter_code,
             "service": service_code,
+            "department_code": department_code,
+            "assigned_doctor_id": resolved_doc_id,
             "visit_type": visit_type,
+            "duplicate_override_reason": duplicate_override_reason,
             "duration_sec": float(duration),
         },
+    )
+    return visit
+
+
+def reassign_visit_doctor(
+    db: Session,
+    visit_id: str,
+    assigned_doctor_id: str | None,
+    department_code: str | None,
+    reason: str,
+    user_id: str,
+    device_id: str,
+) -> Visit:
+    """Reassign an OPD visit's assigned consulting physician with full audit logging."""
+    visit = db.scalars(select(Visit).where(Visit.visit_id == visit_id, Visit.voided_at.is_(None))).first()
+    if not visit:
+        raise ValueError(f"Active visit '{visit_id}' not found.")
+    if visit.status == "CONSULT_DONE":
+        raise ValueError("Cannot reassign doctor on a completed visit.")
+
+    if assigned_doctor_id:
+        doc = db.scalars(
+            select(AppUser).where(
+                AppUser.user_id == assigned_doctor_id,
+                AppUser.role_id == "DOCTOR",
+                AppUser.active.is_(True),
+            )
+        ).first()
+        if not doc:
+            raise ValueError(f"Doctor '{assigned_doctor_id}' not found or inactive.")
+
+    old_val = {
+        "assigned_doctor_id": visit.assigned_doctor_id,
+        "department_code": visit.department_code,
+    }
+    visit.assigned_doctor_id = assigned_doctor_id or None
+    if department_code:
+        visit.department_code = department_code
+    visit.reassignment_reason = reason
+    visit.updated_by = user_id
+    visit.updated_at = datetime.now(UTC)
+    visit.version += 1
+
+    sync_log_event(
+        session=db,
+        entity_type="visit",
+        entity_id=visit_id,
+        action="DOCTOR_REASSIGNED",
+        user_id=user_id,
+        device_id=device_id,
+        old_value=old_val,
+        new_value={
+            "assigned_doctor_id": visit.assigned_doctor_id,
+            "department_code": visit.department_code,
+            "reason": reason,
+        },
+        reason_code="DOCTOR_REASSIGN",
     )
     return visit
 
@@ -220,6 +370,7 @@ def get_live_queue(
     db: Session,
     service_code: str | None = None,
     counter_code: str | None = None,
+    include_all_today: bool = False,
 ) -> list[dict[str, Any]]:
     """Retrieve today's active visits on live queue sorted by priority then token.
 
@@ -227,11 +378,16 @@ def get_live_queue(
     Token, name, age, gender, visit type, priority flag, service, minutes waiting, status.
     Sorts by visit type priority (EMERGENCY -> VIP -> PRIORITY -> OPD), then token.
     """
+    allowed_statuses = (
+        ["CHECKED_IN", "IN_CONSULTATION", "PENDING_FACULTY_SIGNOFF", "CONSULT_DONE", "COMPLETED"]
+        if include_all_today
+        else ["CHECKED_IN"]
+    )
     stmt = (
         select(Visit, Patient)
         .join(Patient, Patient.uhid == Visit.patient_uhid)
         .where(
-            Visit.status == "CHECKED_IN",
+            Visit.status.in_(allowed_statuses),
             Visit.voided_at.is_(None),
         )
     )
@@ -243,6 +399,16 @@ def get_live_queue(
     now = datetime.now(UTC)
     rows = db.execute(stmt).all()
 
+    doc_ids = {
+        v.assigned_doctor_id for v, _ in rows if v.assigned_doctor_id
+    } | {
+        v.consulting_doctor_id for v, _ in rows if v.consulting_doctor_id
+    }
+    doc_names: dict[str, str] = {}
+    if doc_ids:
+        for u in db.scalars(select(AppUser).where(AppUser.user_id.in_(doc_ids))).all():
+            doc_names[u.user_id] = u.name
+
     type_order = {"EMERGENCY": 0, "VIP": 1, "PRIORITY": 2, "OPD": 3, "IPD": 4}
 
     queue_items: list[dict[str, Any]] = []
@@ -251,6 +417,7 @@ def get_live_queue(
         queue_items.append(
             {
                 "visit_id": visit.visit_id,
+                "patient_uhid": visit.patient_uhid,
                 "token_number": visit.token_number,
                 "token_series": visit.token_series,
                 "token_colour": visit.token_colour,
@@ -262,6 +429,11 @@ def get_live_queue(
                 "priority_flag": visit.visit_type in ("PRIORITY", "VIP", "EMERGENCY"),
                 "priority_reason": visit.priority_reason_code,
                 "service": visit.service_code,
+                "department_code": visit.department_code,
+                "assigned_doctor_id": visit.assigned_doctor_id,
+                "assigned_doctor_name": doc_names.get(visit.assigned_doctor_id) if visit.assigned_doctor_id else None,
+                "consulting_doctor_id": visit.consulting_doctor_id,
+                "consulting_doctor_name": doc_names.get(visit.consulting_doctor_id) if visit.consulting_doctor_id else None,
                 "minutes_waiting": waiting_minutes,
                 "status": visit.status,
                 "check_in_time": visit.check_in_time.isoformat(),

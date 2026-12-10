@@ -1263,6 +1263,118 @@ class PrintResult:
         return base64.b64encode(self.pdf_bytes).decode()
 
 
+def render_visit_summary_a4(
+    language: str,
+    is_reprint: bool,
+    reprint_count: int,
+    data: dict[str, Any],
+    timestamp_ist: str,
+    device_id: str,
+) -> tuple[bytes, str]:
+    """Render comprehensive A4 Patient Visit Summary (demographics, vitals, allergies, diagnoses, Rx, plans, follow-up)."""
+    ensure_fonts_registered()
+    font_name = get_font_for_language(language)
+    width_pt, height_pt = A4
+    buffer = BytesIO()
+    c = canvas.Canvas(buffer, pagesize=A4)
+
+    y = height_pt - 18 * mm
+    if is_reprint:
+        c.setFillColorRGB(0.8, 0, 0)
+        c.rect(18 * mm, y - 2 * mm, width_pt - 36 * mm, 8 * mm, fill=1, stroke=0)
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont("NotoSans", 11)
+        c.drawCentredString(width_pt / 2.0, y + 0.5 * mm, f"{REPRINT_LABELS.get(language, '*** REPRINT ***')} (Copy #{reprint_count})")
+        y -= 12 * mm
+
+    c.setFillColorRGB(0.1, 0.25, 0.15)
+    c.setFont(font_name, 16)
+    c.drawString(18 * mm, y, "AyurSutra Ayurvedic Hospital — Patient Visit Summary")
+    y -= 6 * mm
+    c.setFillColorRGB(0.3, 0.3, 0.3)
+    c.setFont("NotoSans", 9)
+    c.drawString(
+        18 * mm,
+        y,
+        f"Visit ID: {data.get('visit_id', '-')}  |  UHID: {data.get('uhid', '-')}  |  Status: {data.get('consultation_status', data.get('visit_status', '-'))}",
+    )
+    y -= 4 * mm
+    c.line(18 * mm, y, width_pt - 18 * mm, y)
+    y -= 7 * mm
+
+    c.setFillColorRGB(0, 0, 0)
+    c.setFont(font_name, 10)
+    c.drawString(18 * mm, y, f"Patient: {data.get('name', '-')}   ({data.get('age', '-')} yrs / {data.get('gender', '-')})")
+    y -= 5 * mm
+    c.drawString(18 * mm, y, f"Consulting Physician: {data.get('doctor_name', '-')}   |   Department: {data.get('department_code', 'KAYACHIKITSA')}")
+    y -= 6 * mm
+
+    if data.get("vitals"):
+        vit = data["vitals"]
+        c.setFont("NotoSans", 9)
+        c.drawString(
+            18 * mm,
+            y,
+            f"Vitals: BP {vit.get('systolic_bp','-')}/{vit.get('diastolic_bp','-')} mmHg | Pulse {vit.get('pulse_bpm','-')} bpm | Temp {vit.get('temperature_c','-')}°C | SpO2 {vit.get('spo2_percent','-')}% | Wt {vit.get('weight_kg','-')} kg | BMI {vit.get('bmi','-')}",
+        )
+        y -= 6 * mm
+
+    c.setFont("NotoSans", 9)
+    c.drawString(18 * mm, y, f"Allergy Status: {data.get('allergy_summary', 'Assessed')}")
+    y -= 6 * mm
+
+    if data.get("diagnoses"):
+        dx_str = ", ".join(f"{d.get('code')} ({'Primary' if d.get('is_primary') else 'Secondary'})" for d in data["diagnoses"])
+        c.drawString(18 * mm, y, f"Diagnosis: {dx_str}")
+        y -= 6 * mm
+
+    if data.get("examination_notes"):
+        c.drawString(18 * mm, y, "Examination Notes:")
+        y -= 4.5 * mm
+        for line in str(data["examination_notes"]).splitlines()[:6]:
+            c.drawString(22 * mm, y, line[:105])
+            y -= 4.2 * mm
+        y -= 2 * mm
+
+    if data.get("prescriptions"):
+        c.drawString(18 * mm, y, "Prescribed Medications:")
+        y -= 4.5 * mm
+        for idx, rx in enumerate(data["prescriptions"][:10], start=1):
+            c.drawString(
+                22 * mm,
+                y,
+                f"{idx}. {rx.get('medicine_name', rx.get('medicine_code'))} — {rx.get('dose')} {rx.get('unit') or ''} | {rx.get('sevana_kala') or rx.get('timing')} | {rx.get('anupana')} | {rx.get('duration_days')} days",
+            )
+            y -= 4.5 * mm
+        y -= 2 * mm
+
+    if data.get("plans"):
+        c.drawString(18 * mm, y, "Panchakarma Therapy Plans:")
+        y -= 4.5 * mm
+        for pl in data["plans"][:6]:
+            c.drawString(22 * mm, y, f"- {pl.get('procedure_code')} ({pl.get('sittings')} sittings): {pl.get('instructions') or ''}"[:105])
+            y -= 4.5 * mm
+        y -= 2 * mm
+
+    if data.get("follow_up_date"):
+        c.drawString(18 * mm, y, f"Recommended Follow-Up Date: {data['follow_up_date']}")
+        y -= 6 * mm
+
+    y = max(y, 28 * mm)
+    c.setFillColorRGB(0.35, 0.35, 0.35)
+    c.setFont("NotoSans", 8)
+    c.drawString(18 * mm, 18 * mm, f"Generated: {timestamp_ist} | Device: {device_id} | Approval: {data.get('approval_label', 'Signed Clinical Record')}")
+
+    c.showPage()
+    c.save()
+    pdf_bytes = buffer.getvalue()
+    raw_text = (
+        f"VISIT SUMMARY | Visit: {data.get('visit_id')} | UHID: {data.get('uhid')} | Patient: {data.get('name')}\n"
+        f"Doctor: {data.get('doctor_name')} | Status: {data.get('consultation_status')}\n"
+    )
+    return pdf_bytes, raw_text
+
+
 def execute_print(
     session: Session,
     user: AppUser,
@@ -1359,6 +1471,16 @@ def execute_print(
     elif template_name == "basti_fitness_form":
         document_type = "a4_pdf"
         pdf_bytes, raw_text = render_basti_fitness_form_a4(
+            language=language,
+            is_reprint=is_reprint,
+            reprint_count=reprint_count,
+            data=data,
+            timestamp_ist=now_ist,
+            device_id=device_id,
+        )
+    elif template_name == "visit_summary":
+        document_type = "a4_pdf"
+        pdf_bytes, raw_text = render_visit_summary_a4(
             language=language,
             is_reprint=is_reprint,
             reprint_count=reprint_count,

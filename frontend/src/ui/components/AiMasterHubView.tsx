@@ -41,6 +41,7 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
   const [selectedModelIdx, setSelectedModelIdx] = useState<number>(0);
   const [selectedSampleIdx, setSelectedSampleIdx] = useState<number>(0);
   const [drillLoading, setDrillLoading] = useState<boolean>(false);
+  const [approvalLoading, setApprovalLoading] = useState<boolean>(false);
 
   // Live RAG query probe
   const [ragQuery, setRagQuery] = useState<string>(
@@ -105,6 +106,29 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
     }
   };
 
+  const handleToggleModelApproval = async () => {
+    const isApproved = selectedModel?.status === "APPROVED";
+    const action = isApproved ? "shadow" : "approve";
+    setApprovalLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/ai/models/prakriti_ann/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.detail || `HTTP ${res.status}`);
+      }
+      flash(body?.message || `prakriti_ann set to ${action.toUpperCase()}.`);
+      await fetchHub();
+    } catch (err: any) {
+      flash(`Governance error: ${err?.message || "request failed"}`);
+    } finally {
+      setApprovalLoading(false);
+    }
+  };
+
   const handleRunLiveRag = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ragQuery.trim()) return;
@@ -116,7 +140,7 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
         method: "POST",
         headers: { "Content-Type": "application/json", ...deviceHeaders },
         credentials: "include",
-        body: JSON.stringify({ query: ragQuery.trim(), language: "en" }),
+        body: JSON.stringify({ question: ragQuery.trim(), language: "en" }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -181,15 +205,36 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchHub}
-          disabled={loading}
-          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer shrink-0"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>{loading ? "Refreshing..." : "Refresh Live State"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleToggleModelApproval}
+            disabled={approvalLoading || loading}
+            className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors ${
+              selectedModel?.status === "APPROVED"
+                ? "bg-amber-950/70 hover:bg-amber-900/70 border-amber-700 text-amber-200"
+                : "bg-emerald-700 hover:bg-emerald-600 border-emerald-500 text-white"
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" />
+            <span>
+              {approvalLoading
+                ? "Updating..."
+                : selectedModel?.status === "APPROVED"
+                  ? "Revert to SHADOW"
+                  : "Approve NIMHANS Model"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={fetchHub}
+            disabled={loading}
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>{loading ? "Refreshing..." : "Refresh Live State"}</span>
+          </button>
+        </div>
       </div>
 
       {notice && (

@@ -30,14 +30,18 @@ from backend.app.models.patient_app import (
     DpdpRightsRequest,
     PatientFamilyAccount,
     PatientFamilyMember,
+    PatientPrakritiIntake,
     PatientPreregistration,
 )
 from backend.app.models.reference import LocationDistrict, LocationState, LocationTaluka
 from backend.app.models.setting import Setting
+from backend.app.models.visit import Visit
+from backend.app.services.assistant_service import answer_patient_faq_query
 from backend.app.services.id_service import BOOKING_REF_ALPHABET, BOOKING_REF_LENGTH, validate_uhid
+from backend.app.services.prakriti_service import get_prakriti_questions, validate_inference_allow_list
 from backend.app.services.transliteration import transliterate_to_english
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -403,12 +407,106 @@ def verify_firebase_phone_otp(body: FirebaseVerifyIn, db: Session = Depends(get_
     )
 
 
+def _resolve_or_create_family_member(
+    db: Session,
+    account: PatientFamilyAccount,
+    payload: dict[str, Any],
+    member_uuid: uuid.UUID | None = None,
+    linked_uhid: str | None = None,
+    prereg_id: uuid.UUID | None = None,
+) -> PatientFamilyMember | None:
+    """Find or create a persistent PatientFamilyMember from pre-registration details."""
+    if member_uuid:
+        existing = db.scalars(
+            select(PatientFamilyMember).where(
+                PatientFamilyMember.id == member_uuid,
+                PatientFamilyMember.family_group_id == account.id,
+                PatientFamilyMember.voided_at.is_(None),
+            )
+        ).first()
+        if existing:
+            if linked_uhid and not existing.linked_uhid:
+                existing.linked_uhid = linked_uhid
+            if prereg_id:
+                existing.prereg_id = prereg_id
+            return existing
+
+    raw_name = str(payload.get("full_name") or payload.get("name") or "").strip()
+    if not raw_name:
+        return None
+
+    rel = str(payload.get("relationship") or "SELF").upper()
+    if rel not in {"SELF", "SPOUSE", "CHILD", "PARENT", "OTHER"}:
+        rel = "OTHER"
+
+    gender = str(payload.get("gender") or "OTHER").upper()
+    if gender not in {"MALE", "FEMALE", "OTHER"}:
+        gender = "OTHER"
+
+    age_val = payload.get("age_years") if payload.get("age_years") is not None else payload.get("age")
+    try:
+        age_int = int(age_val) if age_val is not None else None
+    except (TypeError, ValueError):
+        age_int = None
+
+    existing_by_name = db.scalars(
+        select(PatientFamilyMember).where(
+            PatientFamilyMember.family_group_id == account.id,
+            PatientFamilyMember.voided_at.is_(None),
+        )
+    ).all()
+    for cand in existing_by_name:
+        if cand.full_name.strip().lower() == raw_name.lower() and cand.relationship == rel:
+            if linked_uhid and not cand.linked_uhid:
+                cand.linked_uhid = linked_uhid
+            if prereg_id:
+                cand.prereg_id = prereg_id
+            return cand
+
+    created = PatientFamilyMember(
+        family_group_id=account.id,
+        full_name=raw_name[:128],
+        transliterated_name=transliterate_to_english(raw_name),
+        relationship=rel,
+        age_years=age_int,
+        gender=gender,
+        linked_uhid=linked_uhid,
+        prereg_id=prereg_id,
+        created_by="patient_app",
+        updated_by="patient_app",
+    )
+    db.add(created)
+    db.flush()
+    return created
+
+
 @router.get("/family/members", response_model=list[FamilyMemberOut])
 def list_family_members(
     account: PatientFamilyAccount = Depends(get_current_patient_account),
     db: Session = Depends(get_sync_db),
 ):
     """PRD Section 8.2: List family profiles (only visible after verified OTP)."""
+    # Auto-link any legacy pre-registrations under this phone account that omitted family_member_id
+    unlinked_preregs = db.scalars(
+        select(PatientPreregistration).where(
+            PatientPreregistration.family_group_id == account.id,
+            PatientPreregistration.family_member_id.is_(None),
+            PatientPreregistration.voided_at.is_(None),
+        )
+    ).all()
+    if unlinked_preregs:
+        for p in unlinked_preregs:
+            linked = _resolve_or_create_family_member(
+                db=db,
+                account=account,
+                payload=p.payload_jsonb or {},
+                linked_uhid=p.linked_uhid,
+                prereg_id=p.id,
+            )
+            if linked:
+                p.family_member_id = linked.id
+        db.commit()
+
     members = db.scalars(
         select(PatientFamilyMember)
         .where(
@@ -581,13 +679,22 @@ def submit_preregistration(
         except ValueError:
             pass
 
+    member = _resolve_or_create_family_member(
+        db=db,
+        account=account,
+        payload=body.payload,
+        member_uuid=member_uuid,
+        prereg_id=prereg_id,
+    )
+    resolved_member_id = member.id if member else member_uuid
+
     prereg = PatientPreregistration(
         id=prereg_id,
         booking_ref=booking_ref,
         source_channel=body.source_channel,
         mobile_phone=account.primary_phone,
         family_group_id=account.id,
-        family_member_id=member_uuid,
+        family_member_id=resolved_member_id,
         payload_jsonb=body.payload,
         consent_snapshot_jsonb=body.consent_snapshot,
         requested_department_id=dept_id,
@@ -668,7 +775,6 @@ def get_patient_dashboard(
     db: Session = Depends(get_sync_db),
 ):
     """PRD Section 8.2: Live token, schedule, and visits for family members."""
-    # Find active pre-registrations
     preregs = db.scalars(
         select(PatientPreregistration)
         .where(
@@ -676,10 +782,9 @@ def get_patient_dashboard(
             PatientPreregistration.voided_at.is_(None),
         )
         .order_by(PatientPreregistration.created_at.desc())
-        .limit(5)
+        .limit(10)
     ).all()
 
-    # Find active visits if linked UHIDs exist
     members = db.scalars(
         select(PatientFamilyMember).where(
             PatientFamilyMember.family_group_id == account.id,
@@ -687,46 +792,114 @@ def get_patient_dashboard(
         )
     ).all()
 
-    live_token_data = None
-    # If any member has a verified check-in today, return token info
+    candidate_uhids: list[str] = []
     for m in members:
-        if m.linked_uhid:
-            # Query visit table for active token
-            v_res = db.execute(
-                text("""
-                    SELECT token_number, token_symbol, token_color, status, created_at
-                    FROM visit
-                    WHERE patient_uhid = :uhid AND status IN ('WAITING', 'IN_CONSULTATION')
-                    ORDER BY created_at DESC LIMIT 1
-                """),
-                {"uhid": m.linked_uhid},
+        if m.linked_uhid and m.linked_uhid not in candidate_uhids:
+            candidate_uhids.append(m.linked_uhid)
+    for p in preregs:
+        if p.linked_uhid and p.linked_uhid not in candidate_uhids:
+            candidate_uhids.append(p.linked_uhid)
+
+    active_token_data = None
+    active_uhid = candidate_uhids[0] if candidate_uhids else None
+
+    if candidate_uhids:
+        start_of_today = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+        active_visit = db.scalars(
+            select(Visit)
+            .where(
+                Visit.patient_uhid.in_(candidate_uhids),
+                Visit.status.in_(["CHECKED_IN", "WAITING", "IN_CONSULTATION"]),
+                Visit.check_in_time >= start_of_today,
+                Visit.voided_at.is_(None),
+            )
+            .order_by(Visit.check_in_time.desc())
+            .limit(1)
+        ).first()
+        if active_visit:
+            active_uhid = active_visit.patient_uhid
+            ahead_visits = db.scalars(
+                select(Visit).where(
+                    Visit.status == "CHECKED_IN",
+                    Visit.check_in_time >= start_of_today,
+                    Visit.token_number < active_visit.token_number,
+                    Visit.voided_at.is_(None),
+                )
+            ).all()
+            current_serving_visit = db.scalars(
+                select(Visit)
+                .where(
+                    Visit.status.in_(["IN_CONSULTATION", "CHECKED_IN"]),
+                    Visit.check_in_time >= start_of_today,
+                    Visit.voided_at.is_(None),
+                )
+                .order_by(Visit.token_number.asc())
+                .limit(1)
             ).first()
-            if v_res:
-                live_token_data = {
-                    "token_number": v_res.token_number,
-                    "token_symbol": v_res.token_symbol or "🌿",
-                    "token_color": v_res.token_color or "#10b981",
-                    "status": v_res.status,
-                    "patients_ahead": 2,  # Live queue estimate
-                    "consultation_room": "Room 101",
-                }
-                break
+            token_display = f"T-{active_visit.token_number:03d}"
+            now_serving_display = (
+                f"T-{current_serving_visit.token_number:03d}"
+                if current_serving_visit
+                else token_display
+            )
+            active_token_data = {
+                "visit_id": str(active_visit.id),
+                "uhid": active_visit.patient_uhid,
+                "prereg_id": str(active_visit.prereg_id) if getattr(active_visit, "prereg_id", None) else None,
+                "token_number": token_display,
+                "raw_token_number": active_visit.token_number,
+                "department_code": active_visit.service_code or "KAYACHIKITSA",
+                "department_name": "Kayachikitsa (OPD Consultation)",
+                "counter_name": f"Counter {active_visit.counter_code} · Room 101",
+                "now_serving": now_serving_display,
+                "patients_ahead": len(ahead_visits),
+                "color": active_visit.token_colour or "Green",
+                "symbol": active_visit.token_symbol or "🌿",
+                "token_color": active_visit.token_colour or "Green",
+                "token_symbol": active_visit.token_symbol or "🌿",
+                "status": active_visit.status,
+                "consultation_room": "Room 101",
+            }
+
+    intake_prereg_ids = {
+        str(pid)
+        for pid in db.scalars(
+            select(PatientPrakritiIntake.prereg_id).where(
+                PatientPrakritiIntake.prereg_id.in_([p.id for p in preregs]),
+                PatientPrakritiIntake.voided_at.is_(None),
+            )
+        ).all()
+        if pid is not None
+    } if preregs else set()
+
+    def _qr_payload(p: PatientPreregistration) -> str:
+        checksum = hashlib.sha256(f"{p.id}:{p.booking_ref}:{settings.SECRET_KEY}".encode("utf-8")).hexdigest()[:8].upper()
+        return json.dumps({"prereg_id": str(p.id), "booking_ref": p.booking_ref, "checksum": checksum}, separators=(",", ":"))
 
     return {
         "family_group_id": str(account.id),
         "primary_phone": account.primary_phone,
         "language": account.language,
+        "uhid": active_uhid,
         "members_count": len(members),
         "recent_bookings": [
             {
                 "prereg_id": str(p.id),
+                "family_member_id": str(p.family_member_id) if p.family_member_id else None,
                 "booking_ref": p.booking_ref,
+                "qr_payload": _qr_payload(p),
                 "status": p.status,
+                "linked_uhid": p.linked_uhid,
+                "department_code": (p.payload_jsonb or {}).get("department_code", "KAYACHIKITSA"),
+                "patient_name": (p.payload_jsonb or {}).get("full_name") or (p.payload_jsonb or {}).get("name"),
                 "requested_date": p.requested_date.isoformat(),
+                "expires_at": p.expires_at.isoformat() if p.expires_at else None,
+                "intake_submitted": str(p.id) in intake_prereg_ids,
             }
             for p in preregs
         ],
-        "live_token": live_token_data,
+        "active_token": active_token_data,
+        "live_token": active_token_data,
     }
 
 
@@ -837,3 +1010,591 @@ def get_reference_locations(db: Session = Depends(get_sync_db)):
         {"state_code": "MH", "name_en": "Kolhapur", "talukas": ["Karvir", "Hatkangale", "Shirol"]},
     ]
     return {"states": states, "districts": districts}
+
+
+# ---------------------------------------------------------------------------
+# WP-AI-INT-3: Patient Pre-Visit NIMHANS 21-Q Intake & FAQ Assistant
+# ---------------------------------------------------------------------------
+
+class PatientPrakritiIntakeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prereg_id: str | None = None
+    answers: dict[str, str] = Field(..., description="NIMHANS_BPI_V1 answers keyed q001..q021")
+    who_answered: str = Field(default="PATIENT", pattern="^(PATIENT|ATTENDANT)$")
+    acute_illness: bool = False
+    language: str = Field(default="en", pattern="^(en|kn|hi|mr)$")
+
+
+class PatientFaqIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(..., min_length=2, max_length=500)
+    language: str = Field(default="en", pattern="^(en|kn|hi|mr)$")
+
+
+@router.get("/prakriti/questions")
+def get_patient_prakriti_questions(
+    language: str = Query(default="en", pattern="^(en|kn|hi|mr)$"),
+):
+    """Return all 21 NIMHANS BPI v1 questions localized in 4 languages (zero-prediction reference)."""
+    questions = get_prakriti_questions(language=language)
+    return {
+        "form_version": "NIMHANS_BPI_V1",
+        "language": language,
+        "question_count": len(questions),
+        "questions": [q.model_dump() for q in questions],
+    }
+
+
+@router.post("/prakriti/intake")
+def submit_patient_prakriti_intake(
+    body: PatientPrakritiIntakeIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Persist patient's pre-visit 21-Q NIMHANS answers.
+
+    Zero-clinical-leakage rule: NEVER computes or returns AI dosha/probabilities to the patient.
+    """
+    validate_inference_allow_list(body.answers)
+
+    prereg: PatientPreregistration | None = None
+    if body.prereg_id:
+        try:
+            p_uuid = uuid.UUID(body.prereg_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid prereg_id UUID.")
+        prereg = db.scalars(
+            select(PatientPreregistration).where(
+                PatientPreregistration.id == p_uuid,
+                PatientPreregistration.family_group_id == account.id,
+                PatientPreregistration.voided_at.is_(None),
+            )
+        ).first()
+        if not prereg:
+            raise HTTPException(status_code=404, detail="Pre-registration not found for this family account.")
+
+    clean_answers = {
+        k: str(v).upper().strip() or "UNKNOWN"
+        for k, v in body.answers.items()
+    }
+
+    existing: PatientPrakritiIntake | None = None
+    if prereg:
+        existing = db.scalars(
+            select(PatientPrakritiIntake).where(
+                PatientPrakritiIntake.prereg_id == prereg.id,
+                PatientPrakritiIntake.voided_at.is_(None),
+            )
+        ).first()
+
+    linked_visit_id: str | None = None
+    linked_uhid = prereg.linked_uhid if prereg else None
+    if linked_uhid:
+        latest_v = db.scalars(
+            select(Visit)
+            .where(Visit.patient_uhid == linked_uhid, Visit.voided_at.is_(None))
+            .order_by(Visit.check_in_time.desc())
+            .limit(1)
+        ).first()
+        if latest_v:
+            linked_visit_id = latest_v.visit_id
+
+    if existing:
+        existing.answers = clean_answers
+        existing.who_answered = body.who_answered
+        existing.acute_illness = body.acute_illness
+        existing.language = body.language
+        existing.visit_id = linked_visit_id or existing.visit_id
+        existing.uhid = linked_uhid or existing.uhid
+        existing.updated_by = "patient_app"
+        intake = existing
+    else:
+        intake = PatientPrakritiIntake(
+            prereg_id=prereg.id if prereg else None,
+            visit_id=linked_visit_id,
+            uhid=linked_uhid,
+            form_version="NIMHANS_BPI_V1",
+            answers=clean_answers,
+            who_answered=body.who_answered,
+            acute_illness=body.acute_illness,
+            language=body.language,
+            created_by="patient_app",
+            created_device="patient_app",
+            updated_by="patient_app",
+        )
+        db.add(intake)
+
+    db.commit()
+    db.refresh(intake)
+
+    answered_count = sum(1 for v in clean_answers.values() if v in {"V", "P", "K"})
+    return {
+        "intake_id": str(intake.id),
+        "prereg_id": str(intake.prereg_id) if intake.prereg_id else None,
+        "form_version": intake.form_version,
+        "answered_count": answered_count,
+        "status": "SUBMITTED",
+        "message": "Your wellness responses are safely shared with the consulting Ayurvedic physician.",
+    }
+
+
+@router.get("/prakriti/intake-status")
+def get_patient_prakriti_intake_status(
+    prereg_id: str | None = Query(default=None),
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Return completion status only (never clinical classifications) for a pre-registration."""
+    intake: PatientPrakritiIntake | None = None
+    if prereg_id:
+        try:
+            p_uuid = uuid.UUID(prereg_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid prereg_id UUID.")
+        prereg = db.scalars(
+            select(PatientPreregistration).where(
+                PatientPreregistration.id == p_uuid,
+                PatientPreregistration.family_group_id == account.id,
+                PatientPreregistration.voided_at.is_(None),
+            )
+        ).first()
+        if prereg:
+            intake = db.scalars(
+                select(PatientPrakritiIntake).where(
+                    PatientPrakritiIntake.prereg_id == prereg.id,
+                    PatientPrakritiIntake.voided_at.is_(None),
+                )
+            ).first()
+    if not intake:
+        return {"submitted": False, "prereg_id": prereg_id, "form_version": "NIMHANS_BPI_V1", "answered_count": 0}
+
+    answered_count = sum(1 for v in (intake.answers or {}).values() if str(v).upper() in {"V", "P", "K"})
+    return {
+        "submitted": True,
+        "intake_id": str(intake.id),
+        "prereg_id": str(intake.prereg_id) if intake.prereg_id else None,
+        "form_version": intake.form_version,
+        "answered_count": answered_count,
+        "answers": intake.answers,
+        "submitted_at": intake.updated_at.isoformat() if intake.updated_at else None,
+    }
+
+
+@router.post("/assistant/faq")
+def ask_patient_faq_assistant(
+    body: PatientFaqIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Patient-facing FAQ RAG assistant strictly restricted to corpus_type == 'PATIENT_FAQ'."""
+    res = answer_patient_faq_query(db=db, query=body.question, language=body.language)
+    return res.model_dump()
+
+
+def _resolve_family_uhids(db: Session, account: PatientFamilyAccount) -> list[str]:
+    from backend.app.models.patient import PatientContact
+
+    uhids: list[str] = []
+    members = db.scalars(
+        select(PatientFamilyMember).where(
+            PatientFamilyMember.family_group_id == account.id,
+            PatientFamilyMember.voided_at.is_(None),
+        )
+    ).all()
+    preregs = db.scalars(
+        select(PatientPreregistration).where(
+            PatientPreregistration.family_group_id == account.id,
+            PatientPreregistration.voided_at.is_(None),
+        )
+    ).all()
+    for m in members:
+        if m.linked_uhid and m.linked_uhid not in uhids:
+            uhids.append(m.linked_uhid)
+    for p in preregs:
+        if p.linked_uhid and p.linked_uhid not in uhids:
+            uhids.append(p.linked_uhid)
+
+    clean_digits = re.sub(r"\D", "", account.primary_phone or "")[-10:]
+    if clean_digits:
+        contacts = db.scalars(
+            select(PatientContact).where(PatientContact.phone.like(f"%{clean_digits}"), PatientContact.voided_at.is_(None))
+        ).all()
+        for c in contacts:
+            if c.patient_uhid not in uhids:
+                uhids.append(c.patient_uhid)
+    return uhids
+
+
+@router.get("/panchakarma/schedule")
+def get_patient_panchakarma_schedule(
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Return patient's published/scheduled Panchakarma courses, sittings, availability & reschedule requests."""
+    from backend.app.models.patient import Patient
+    from backend.app.models.procedure import Procedure
+    from backend.app.models.scheduling import (
+        Course,
+        PatientAvailability,
+        RescheduleRequest,
+        Resource,
+        Session as SchedSession,
+    )
+
+    uhids = _resolve_family_uhids(db, account)
+    if not uhids:
+        return {"uhids": [], "courses": [], "availability": None, "reschedule_requests": []}
+
+    pats = {p.uhid: p.name_original for p in db.scalars(select(Patient).where(Patient.uhid.in_(uhids))).all()}
+    procs = {pr.code: pr for pr in db.scalars(select(Procedure)).all()}
+    res_map = {r.id: r.name for r in db.scalars(select(Resource)).all()}
+
+    courses = db.scalars(
+        select(Course)
+        .where(Course.patient_uhid.in_(uhids), Course.voided_at.is_(None), Course.status != "CANCELLED")
+        .order_by(Course.created_at.desc())
+    ).all()
+
+    cids = [c.id for c in courses]
+    sess_by_course: dict[uuid.UUID, list[SchedSession]] = {}
+    if cids:
+        all_ses = db.scalars(
+            select(SchedSession)
+            .where(SchedSession.course_id.in_(cids), SchedSession.status != "CANCELLED", SchedSession.voided_at.is_(None))
+            .order_by(SchedSession.sitting_number.asc(), SchedSession.session_date.asc())
+        ).all()
+        for s in all_ses:
+            sess_by_course.setdefault(s.course_id, []).append(s)
+
+    avail = db.scalars(
+        select(PatientAvailability)
+        .where(PatientAvailability.patient_uhid.in_(uhids), PatientAvailability.voided_at.is_(None))
+        .order_by(PatientAvailability.created_at.desc())
+    ).first()
+
+    req_rows = db.scalars(
+        select(RescheduleRequest)
+        .where(RescheduleRequest.patient_uhid.in_(uhids), RescheduleRequest.voided_at.is_(None))
+        .order_by(RescheduleRequest.created_at.desc())
+    ).all()
+
+    return {
+        "uhids": uhids,
+        "courses": [
+            {
+                "course_id": c.course_id,
+                "patient_uhid": c.patient_uhid,
+                "patient_name": pats.get(c.patient_uhid, c.patient_uhid),
+                "procedure_code": c.procedure_code,
+                "procedure_name": procs[c.procedure_code].name_en if c.procedure_code in procs else c.procedure_code,
+                "status": c.status,
+                "total_sittings": c.total_sittings,
+                "completed_sittings": c.completed_sittings,
+                "prep_instructions": c.supervisor_notes or "Wear loose cotton clothes; arrive 15 minutes early; take light warm meal unless fasting therapy is advised.",
+                "post_instructions": "Rest cleanly after therapy, avoid cold drafts/cold water, follow prescribed Samsarjana/diet.",
+                "patient_acknowledged": getattr(c, "patient_acknowledged", False),
+                "sessions": [
+                    {
+                        "id": str(s.id),
+                        "session_id": s.session_id,
+                        "sitting_number": s.sitting_number,
+                        "session_date": s.session_date.isoformat(),
+                        "start_time": s.start_time.strftime("%H:%M"),
+                        "end_time": s.end_time.strftime("%H:%M"),
+                        "room_name": res_map.get(s.room_id, "Therapy Suite"),
+                        "therapist_name": res_map.get(s.therapist_id, "Assigned Therapist"),
+                        "status": s.status,
+                        "is_changed": s.is_changed,
+                        "patient_acknowledged": getattr(s, "patient_acknowledged", False),
+                    }
+                    for s in sess_by_course.get(c.id, [])
+                ],
+            }
+            for c in courses
+        ],
+        "availability": (
+            {
+                "patient_uhid": avail.patient_uhid,
+                "available_days": avail.available_days,
+                "preferred_start_time": avail.preferred_start_time.strftime("%H:%M"),
+                "preferred_end_time": avail.preferred_end_time.strftime("%H:%M"),
+                "blocked_dates": avail.blocked_dates,
+                "notes": avail.notes,
+            }
+            if avail
+            else None
+        ),
+        "reschedule_requests": [
+            {
+                "request_id": r.request_id,
+                "session_id": str(r.session_id),
+                "preferred_date": r.preferred_date.isoformat() if r.preferred_date else None,
+                "preferred_window": r.preferred_window,
+                "reason": r.reason,
+                "status": r.status,
+                "review_notes": r.review_notes,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in req_rows
+        ],
+    }
+
+
+class PatientAvailabilityPortalIn(BaseModel):
+    patient_uhid: str | None = None
+    available_days: list[str] = Field(default_factory=lambda: ["MON", "TUE", "WED", "THU", "FRI", "SAT"])
+    preferred_start_time: str = "08:00"
+    preferred_end_time: str = "16:30"
+    blocked_dates: list[str] = Field(default_factory=list)
+    notes: str | None = None
+
+
+@router.put("/panchakarma/availability")
+def save_patient_panchakarma_availability(
+    body: PatientAvailabilityPortalIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    from datetime import time as dt_time
+    from backend.app.models.scheduling import PatientAvailability
+
+    uhids = _resolve_family_uhids(db, account)
+    target_uhid = body.patient_uhid if (body.patient_uhid and body.patient_uhid in uhids) else (uhids[0] if uhids else None)
+    if not target_uhid:
+        raise HTTPException(status_code=400, detail="No linked patient UHID found for this account.")
+    sh, sm = [int(x) for x in body.preferred_start_time.split(":")]
+    eh, em = [int(x) for x in body.preferred_end_time.split(":")]
+    avail = db.scalars(
+        select(PatientAvailability).where(PatientAvailability.patient_uhid == target_uhid, PatientAvailability.voided_at.is_(None))
+    ).first()
+    if not avail:
+        avail = PatientAvailability(
+            patient_uhid=target_uhid,
+            available_days=body.available_days,
+            preferred_start_time=dt_time(sh, sm),
+            preferred_end_time=dt_time(eh, em),
+            blocked_dates=body.blocked_dates,
+            notes=body.notes,
+            submitted_via="PATIENT_PORTAL",
+            created_by=account.primary_phone,
+            created_device="patient_app",
+            updated_by=account.primary_phone,
+        )
+        db.add(avail)
+    else:
+        avail.available_days = body.available_days
+        avail.preferred_start_time = dt_time(sh, sm)
+        avail.preferred_end_time = dt_time(eh, em)
+        avail.blocked_dates = body.blocked_dates
+        avail.notes = body.notes
+        avail.submitted_via = "PATIENT_PORTAL"
+        avail.updated_by = account.primary_phone
+    db.commit()
+    return {"status": "SAVED", "patient_uhid": target_uhid}
+
+
+@router.post("/panchakarma/sessions/{session_id}/acknowledge")
+def acknowledge_patient_session(
+    session_id: uuid.UUID,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    from backend.app.models.scheduling import Session as SchedSession
+
+    uhids = _resolve_family_uhids(db, account)
+    ses = db.get(SchedSession, session_id)
+    if not ses or not ses.course or ses.course.patient_uhid not in uhids:
+        raise HTTPException(status_code=404, detail="Session not found for this patient family account.")
+    now_utc = datetime.now(UTC)
+    ses.patient_acknowledged = True
+    ses.acknowledged_at = now_utc
+    ses.course.patient_acknowledged = True
+    ses.course.acknowledged_at = now_utc
+    db.commit()
+    return {"session_id": str(ses.id), "patient_acknowledged": True}
+
+
+class PatientRescheduleRequestIn(BaseModel):
+    preferred_date: str | None = None
+    preferred_window: str | None = None
+    reason: str = Field(..., min_length=3)
+
+
+@router.post("/panchakarma/sessions/{session_id}/reschedule-request")
+def submit_patient_reschedule_request(
+    session_id: uuid.UUID,
+    body: PatientRescheduleRequestIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    from datetime import date as dt_date
+    from backend.app.models.scheduling import RescheduleRequest, Session as SchedSession
+
+    uhids = _resolve_family_uhids(db, account)
+    ses = db.get(SchedSession, session_id)
+    if not ses or not ses.course or ses.course.patient_uhid not in uhids:
+        raise HTTPException(status_code=404, detail="Session not found for this patient family account.")
+    pref_date = dt_date.fromisoformat(body.preferred_date) if body.preferred_date else None
+    req_row = RescheduleRequest(
+        request_id=f"RSCH-{datetime.now(UTC).strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
+        session_id=ses.id,
+        course_id=ses.course_id,
+        patient_uhid=ses.course.patient_uhid,
+        requested_by=account.primary_phone,
+        requested_via="PATIENT_PORTAL",
+        preferred_date=pref_date,
+        preferred_window=body.preferred_window,
+        reason=body.reason.strip(),
+        status="PENDING",
+        created_by=account.primary_phone,
+        created_device="patient_app",
+        updated_by=account.primary_phone,
+    )
+    db.add(req_row)
+    db.commit()
+    return {"request_id": req_row.request_id, "status": req_row.status}
+
+
+
+@router.get("/care-summary")
+def get_patient_care_summary(
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Return active Diet/Samsarjana Krama plans, IPD admissions, finalized Discharge Summaries, and Follow-Ups."""
+    from backend.app.models.hospital_ops import DietPlan, DischargeSummary, FollowUpPlan, IpdAdmission
+    from backend.app.models.patient import Patient
+    from backend.app.models.user import AppUser
+
+    uhids = _resolve_family_uhids(db, account)
+    if not uhids:
+        return {"diet_plans": [], "ipd_admissions": [], "discharge_summaries": [], "followups": []}
+
+    pat_map = {p.uhid: p.full_name for p in db.scalars(select(Patient).where(Patient.uhid.in_(uhids))).all()}
+
+    diets = db.scalars(
+        select(DietPlan)
+        .where(DietPlan.patient_uhid.in_(uhids), DietPlan.voided_at.is_(None))
+        .order_by(DietPlan.created_at.desc())
+    ).all()
+    admissions = db.scalars(
+        select(IpdAdmission)
+        .where(IpdAdmission.patient_uhid.in_(uhids), IpdAdmission.voided_at.is_(None))
+        .order_by(IpdAdmission.admission_date.desc())
+    ).all()
+    discharges = db.scalars(
+        select(DischargeSummary)
+        .where(
+            DischargeSummary.patient_uhid.in_(uhids),
+            DischargeSummary.status == "FINALIZED",
+            DischargeSummary.voided_at.is_(None),
+        )
+        .order_by(DischargeSummary.finalized_at.desc())
+    ).all()
+    followups = db.scalars(
+        select(FollowUpPlan)
+        .where(FollowUpPlan.patient_uhid.in_(uhids), FollowUpPlan.voided_at.is_(None))
+        .order_by(FollowUpPlan.recommended_date.asc())
+    ).all()
+
+    doc_ids = {d.doctor_id for d in discharges} | {f.doctor_id for f in followups if f.doctor_id}
+    doc_map = {u.user_id: u.name for u in db.scalars(select(AppUser).where(AppUser.user_id.in_(doc_ids))).all()} if doc_ids else {}
+
+    return {
+        "diet_plans": [
+            {
+                "plan_id": d.plan_id,
+                "patient_uhid": d.patient_uhid,
+                "patient_name": pat_map.get(d.patient_uhid, d.patient_uhid),
+                "plan_type": d.plan_type,
+                "shuddhi_grade": d.shuddhi_grade,
+                "duration_days": d.duration_days,
+                "annakala_count": d.annakala_count,
+                "start_date": d.start_date.isoformat(),
+                "meals": d.meals_json or [],
+                "restrictions": d.restrictions,
+                "notes": d.notes,
+                "status": d.status,
+            }
+            for d in diets
+        ],
+        "ipd_admissions": [
+            {
+                "admission_id": a.admission_id,
+                "patient_uhid": a.patient_uhid,
+                "patient_name": pat_map.get(a.patient_uhid, a.patient_uhid),
+                "bed_code": a.bed.bed_code if a.bed else None,
+                "ward_name": a.bed.ward.name if a.bed and a.bed.ward else None,
+                "admission_date": a.admission_date.isoformat(),
+                "discharged_at": a.discharged_at.isoformat() if a.discharged_at else None,
+                "status": a.status,
+                "reason": a.reason,
+            }
+            for a in admissions
+        ],
+        "discharge_summaries": [
+            {
+                "discharge_id": ds.discharge_id,
+                "patient_uhid": ds.patient_uhid,
+                "patient_name": pat_map.get(ds.patient_uhid, ds.patient_uhid),
+                "doctor_name": doc_map.get(ds.doctor_id, ds.doctor_id),
+                "finalized_at": ds.finalized_at.isoformat() if ds.finalized_at else None,
+                "diagnosis_summary": ds.diagnosis_summary,
+                "treatment_given": ds.treatment_given,
+                "panchakarma_summary": ds.panchakarma_summary,
+                "discharge_medications": ds.discharge_medications or [],
+                "diet_advice": ds.diet_advice,
+                "followup_date": ds.followup_date.isoformat() if ds.followup_date else None,
+                "followup_instructions": ds.followup_instructions,
+            }
+            for ds in discharges
+        ],
+        "followups": [
+            {
+                "followup_id": f.followup_id,
+                "patient_uhid": f.patient_uhid,
+                "patient_name": pat_map.get(f.patient_uhid, f.patient_uhid),
+                "recommended_date": f.recommended_date.isoformat(),
+                "department_code": f.department_code,
+                "doctor_name": doc_map.get(f.doctor_id or "", f.doctor_id),
+                "notes": f.notes,
+                "status": f.status,
+            }
+            for f in followups
+        ],
+    }
+
+
+@router.get("/discharge/{discharge_id}/pdf")
+def download_patient_discharge_pdf(
+    discharge_id: str,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Download finalized Discharge Summary PDF for a linked family patient."""
+    from fastapi import Response
+    from backend.app.api.v1.ipd import render_discharge_summary_pdf_bytes
+    from backend.app.models.hospital_ops import DischargeSummary, IpdAdmission
+
+    uhids = _resolve_family_uhids(db, account)
+    ds = db.scalars(
+        select(DischargeSummary).where(
+            DischargeSummary.discharge_id == discharge_id,
+            DischargeSummary.status == "FINALIZED",
+            DischargeSummary.voided_at.is_(None),
+        )
+    ).first()
+    if not ds or ds.patient_uhid not in uhids:
+        raise HTTPException(status_code=404, detail="Finalized discharge summary not found for this account.")
+    adm = db.get(IpdAdmission, ds.admission_id)
+    if not adm:
+        raise HTTPException(status_code=404, detail="Admission record not found.")
+
+    pdf_bytes = render_discharge_summary_pdf_bytes(db, ds, adm)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{ds.discharge_id}.pdf"'},
+    )

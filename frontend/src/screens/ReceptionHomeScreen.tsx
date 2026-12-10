@@ -12,9 +12,13 @@ import {
   AlertTriangle,
   QrCode,
   X,
+  RefreshCw,
 } from "lucide-react";
 import { SampleBadge } from "../ui/components/SampleBadge";
 import { EmptyView } from "../ui/components/EmptyView";
+import { PrintPreviewModal, PrintedDocumentState } from "../ui/components/PrintPreviewModal";
+import { ReceptionFollowUpPanel } from "./ReceptionFollowUpPanel";
+import { useLanguage } from "../i18n/LanguageContext";
 
 interface ReceptionHomeScreenProps {
   apiBase?: string;
@@ -46,10 +50,34 @@ interface QueuePatient {
   phone: string;
   age: number;
   gender: string;
+  departmentCode: string;
+  assignedDoctorId: string | null;
   doctorName: string;
   checkedInTime: string;
   status: "Waiting" | "In Consultation" | "Completed";
   isSample: boolean;
+}
+
+interface DoctorOption {
+  user_id: string;
+  name: string;
+  cadre: string;
+  qualifications: string;
+  department_id: string;
+}
+
+interface DepartmentOption {
+  code: string;
+  name_en: string;
+}
+
+interface DuplicateVisitAlert {
+  message: string;
+  existing_visit_id: string;
+  existing_token_display: string;
+  existing_status: string;
+  existing_department: string;
+  existing_doctor_name: string;
 }
 
 const DEFAULT_DEVICE_HEADERS: Record<string, string> = {
@@ -62,7 +90,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   deviceHeaders: _deviceHeaders = DEFAULT_DEVICE_HEADERS,
   searchQuery = "",
 }) => {
-  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "new_patient" | "find_patient">("queue");
+  const { tr, lang } = useLanguage();
+  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "new_patient" | "find_patient" | "followups">("queue");
   const [filterText, setFilterText] = useState(searchQuery);
 
   // Online Arrivals & Screening State (PRD Section 8.3 & V2-WP4)
@@ -93,11 +122,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [checkInSubmitting, setCheckInSubmitting] = useState<boolean>(false);
   const [checkInSuccessPayload, setCheckInSuccessPayload] = useState<any | null>(null);
 
-  const onlineArrivalsStoppedRef = React.useRef<boolean>(false);
-
   // Fetch online arrivals from Hospital API (<2s LAN / <5s relay timing per Section 8.3)
   const fetchOnlineArrivals = useCallback(async (): Promise<OnlineArrivalItem[]> => {
-    if (onlineArrivalsStoppedRef.current) return [];
     try {
       setOnlineArrivalsLoading(true);
       const res = await fetch(`${_apiBase}/reception/online-arrivals`, {
@@ -105,7 +131,6 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         credentials: "include",
       });
       if (res.status === 401 || res.status === 403) {
-        onlineArrivalsStoppedRef.current = true;
         return [];
       }
       if (res.ok) {
@@ -123,16 +148,86 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     return [];
   }, [_apiBase, _deviceHeaders]);
 
-  useEffect(() => {
-    onlineArrivalsStoppedRef.current = false;
-    fetchOnlineArrivals();
-    const interval = setInterval(() => {
-      if (!onlineArrivalsStoppedRef.current) {
-        fetchOnlineArrivals();
+  // Fetch real live queue from PostgreSQL so checked-in & registered patients persist across reloads/role switches
+  const fetchTodayQueue = useCallback(async () => {
+    try {
+      const res = await fetch(`${_apiBase}/queue?include_all_today=true`, {
+        headers: { ..._deviceHeaders },
+        credentials: "include",
+      });
+      if (res.status === 401 || res.status === 403) {
+        return;
       }
-    }, 5000);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          const mapped: QueuePatient[] = data.map((item: any) => ({
+            id: item.visit_id,
+            token: `${item.token_series === "MAIN" ? "T" : item.token_series || "T"}-${String(item.token_number).padStart(2, "0")}`,
+            name: item.name,
+            uhid: item.patient_uhid || item.visit_id,
+            phone: "Verified Patient",
+            age: item.age ?? 30,
+            gender: item.gender || "Other",
+            departmentCode: item.department_code || "KAYACHIKITSA",
+            assignedDoctorId: item.assigned_doctor_id || null,
+            doctorName: item.assigned_doctor_name || item.consulting_doctor_name || "Shared OPD Pool",
+            checkedInTime: item.check_in_time
+              ? new Date(item.check_in_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              : "Today",
+            status:
+              item.status === "CHECKED_IN" || item.status === "WAITING"
+                ? "Waiting"
+                : item.status === "IN_CONSULTATION"
+                  ? "In Consultation"
+                  : item.status === "COMPLETED" || item.status === "CONSULT_DONE"
+                    ? "Completed"
+                    : item.status,
+            isSample: false,
+          }));
+          setQueueList(mapped);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch live queue:", err);
+    }
+  }, [_apiBase, _deviceHeaders]);
+
+  useEffect(() => {
+    fetchOnlineArrivals();
+    fetchTodayQueue();
+    const interval = setInterval(() => {
+      fetchOnlineArrivals();
+      fetchTodayQueue();
+    }, 3000);
     return () => clearInterval(interval);
-  }, [fetchOnlineArrivals]);
+  }, [fetchOnlineArrivals, fetchTodayQueue]);
+
+  // Fetch real doctors & departments from PostgreSQL
+  const [doctorsList, setDoctorsList] = useState<DoctorOption[]>([]);
+  const [departmentsList, setDepartmentsList] = useState<DepartmentOption[]>([
+    { code: "KAYACHIKITSA", name_en: "Kayachikitsa (General Medicine)" },
+    { code: "PANCHAKARMA", name_en: "Panchakarma (Detox & Rejuvenation)" },
+    { code: "SHALYA_TANTRA", name_en: "Shalya Tantra (Surgical Techniques)" },
+  ]);
+
+  useEffect(() => {
+    fetch(`${_apiBase}/reference/doctors`, { headers: { ..._deviceHeaders }, credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setDoctorsList(rows);
+          setAssignedDoctorId((prev) => prev || rows[0].user_id);
+        }
+      })
+      .catch(() => {});
+    fetch(`${_apiBase}/reference/departments`, { headers: { ..._deviceHeaders }, credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setDepartmentsList(rows);
+      })
+      .catch(() => {});
+  }, [_apiBase]);
 
   // Open Verify modal and run Phase 1 duplicate screening engine (PRD Section 8.3 & Section 5.3)
   const handleOpenVerifyModal = async (arrival: OnlineArrivalItem) => {
@@ -167,7 +262,11 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   };
 
   // Atomic Check-In Execution (PRD Section 8.3: Single atomic DB transaction, verbal confirmation guard)
-  const handleApproveCheckIn = async () => {
+  const [arrivalDoctorId, setArrivalDoctorId] = useState<string>("");
+  const [arrivalDupAlert, setArrivalDupAlert] = useState<DuplicateVisitAlert | null>(null);
+  const [arrivalDupReason, setArrivalDupReason] = useState<string>("");
+
+  const handleApproveCheckIn = async (allowDuplicate = false) => {
     if (!selectedArrival) return;
     if (!identityConfirmedVerbally) {
       alert("Identity confirmed verbally is required to approve and check in.");
@@ -175,6 +274,10 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     }
     if (duplicateResult?.is_blocking && !linkExistingUhid && !duplicateOverrideReason.trim()) {
       alert("High-confidence duplicate alert requires linking to existing UHID or recording an override reason.");
+      return;
+    }
+    if (allowDuplicate && arrivalDupReason.trim().length < 3) {
+      alert("Please enter an operational/clinical reason (min 3 chars) for a second same-day encounter.");
       return;
     }
 
@@ -188,12 +291,23 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
           prereg_id: selectedArrival.prereg_id,
           identity_confirmed_verbally: identityConfirmedVerbally,
           department_code: selectedArrival.department_code,
+          assigned_doctor_id: arrivalDoctorId || null,
           counter_code: "C1",
           payment_category_code: "SELF_PAY",
           link_existing_uhid: linkExistingUhid,
-          duplicate_override_reason: duplicateOverrideReason || null,
+          allow_duplicate_encounter: allowDuplicate,
+          duplicate_override_reason: (allowDuplicate ? arrivalDupReason : duplicateOverrideReason) || null,
         }),
       });
+
+      if (res.status === 409) {
+        const errJson = await res.json().catch(() => null);
+        if (errJson?.detail?.code === "ACTIVE_VISIT_EXISTS") {
+          setArrivalDupAlert(errJson.detail);
+          return;
+        }
+        throw new Error(errJson?.detail?.message || errJson?.detail || "Conflict during check-in");
+      }
 
       if (!res.ok) {
         const errJson = await res.json();
@@ -201,24 +315,11 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
       }
 
       const result = await res.json();
+      setArrivalDupAlert(null);
+      setArrivalDupReason("");
       setCheckInSuccessPayload(result);
-      setQueueList((prev) => [
-        {
-          id: result.visit_id || `Q-${Date.now()}`,
-          token: result.token_display,
-          name: selectedArrival.patient_name,
-          uhid: result.uhid,
-          phone: selectedArrival.phone_masked,
-          age: selectedArrival.age ?? 0,
-          gender: selectedArrival.gender,
-          doctorName: result.doctor_name || "Assigned on Duty",
-          checkedInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          status: "Waiting",
-          isSample: false,
-        },
-        ...prev,
-      ]);
-      fetchOnlineArrivals();
+      await fetchOnlineArrivals();
+      await fetchTodayQueue();
       setToastMessage(`Patient checked in! Token: ${result.token_display} (${result.token_colour} ${result.token_symbol})`);
     } catch (err: any) {
       alert(err.message || "Failed to check in patient");
@@ -268,7 +369,46 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         handleOpenVerifyModal(foundRetry);
         return;
       }
-      setScanLookupError(`No pending online arrival found for "${raw}".`);
+      // Direct backend lookup by booking ref — catches already-verified or any-status bookings
+      if (targetRef.length === 6) {
+        try {
+          const lookupRes = await fetch(`${_apiBase}/reception/lookup-booking/${targetRef}`, {
+            headers: { ..._deviceHeaders },
+            credentials: "include",
+          });
+          if (lookupRes.ok) {
+            const data = await lookupRes.json();
+            if (data.found) {
+              // Synthesize an OnlineArrivalItem so the verify modal can show info
+              const synth: OnlineArrivalItem = {
+                prereg_id: data.prereg_id,
+                booking_ref: data.booking_ref,
+                patient_name: data.patient_name || "Patient",
+                gender: data.gender || "Unknown",
+                age: data.age ?? null,
+                phone_masked: data.phone_masked || "***",
+                department_code: data.department_code || "KAYACHIKITSA",
+                department_name: data.department_name || "OPD",
+                source_channel: data.source_channel || "LAN_KIOSK",
+                requested_date: data.preferred_date || new Date().toISOString().split("T")[0],
+                status: data.status || "SUBMITTED",
+                created_at: new Date().toISOString(),
+                is_new: false,
+              };
+              setScanCodeInput("");
+              if (data.is_checked_in) {
+                notify(`${data.patient_name} (${data.booking_ref}) is already checked in. Status: ${data.status}`);
+              } else {
+                handleOpenVerifyModal(synth);
+              }
+              return;
+            }
+          }
+        } catch {
+          // Fall through to error
+        }
+      }
+      setScanLookupError(`No booking found for "${raw}". Check the QR code or enter the patient's name.`);
       return;
     }
 
@@ -277,55 +417,17 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   };
 
   // Today's Date formatted
-  const todayDateString = new Intl.DateTimeFormat("en-IN", {
+  const dateLocale =
+    lang === "kn" ? "kn-IN" : lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
+  const todayDateString = new Intl.DateTimeFormat(dateLocale, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   }).format(new Date());
 
-  // Sample Queue Data (30-sample standard from PRD Section 7)
-  const [queueList, setQueueList] = useState<QueuePatient[]>([
-    {
-      id: "Q-1",
-      token: "T-01",
-      name: "Sunita Deshmukh",
-      uhid: "AS-2026-0042",
-      phone: "+91 98765 43210",
-      age: 38,
-      gender: "Female",
-      doctorName: "Dr. Anita Desai",
-      checkedInTime: "09:15 AM",
-      status: "Waiting",
-      isSample: true,
-    },
-    {
-      id: "Q-2",
-      token: "T-02",
-      name: "Mallikarjun Patil (ಮಲ್ಲಿಕಾರ್ಜುನ ಪಾಟೀಲ)",
-      uhid: "AS-2026-0043",
-      phone: "+91 98765 43211",
-      age: 52,
-      gender: "Male",
-      doctorName: "Dr. Sandeep Joshi",
-      checkedInTime: "09:30 AM",
-      status: "Waiting",
-      isSample: true,
-    },
-    {
-      id: "Q-3",
-      token: "T-03",
-      name: "Ramesh Sharma (रमेश शर्मा)",
-      uhid: "AS-2026-0044",
-      phone: "+91 98765 43212",
-      age: 44,
-      gender: "Male",
-      doctorName: "Dr. Anita Desai",
-      checkedInTime: "08:50 AM",
-      status: "Completed",
-      isSample: true,
-    },
-  ]);
+  // Live Hospital Patient Queue (loaded strictly from PostgreSQL, zero fake sample data)
+  const [queueList, setQueueList] = useState<QueuePatient[]>([]);
 
   // New Patient Form State
   const [newName, setNewName] = useState("");
@@ -333,13 +435,24 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [newPhone, setNewPhone] = useState("");
   const [newAge, setNewAge] = useState("");
   const [newGender, setNewGender] = useState("Female");
+  const [newDepartmentCode, setNewDepartmentCode] = useState("KAYACHIKITSA");
+  const [newDoctorId, setNewDoctorId] = useState("");
   const [hasGeneralConsent, setHasGeneralConsent] = useState(true);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+  const [walkInDupMatches, setWalkInDupMatches] = useState<Array<{ matched_uhid: string; matched_name: string; matched_age: number | null; matched_gender: string; score: number }>>([]);
 
   // Check In Modal State
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
   const [checkInUhid, setCheckInUhid] = useState("");
-  const [assignedDoctor, setAssignedDoctor] = useState("Dr. Anita Desai");
+  const [checkInDeptCode, setCheckInDeptCode] = useState("KAYACHIKITSA");
+  const [assignedDoctorId, setAssignedDoctorId] = useState("");
+  const [checkInDupAlert, setCheckInDupAlert] = useState<DuplicateVisitAlert | null>(null);
+  const [checkInDupReason, setCheckInDupReason] = useState("");
+
+  // Reassign Doctor Modal State
+  const [reassignTarget, setReassignTarget] = useState<QueuePatient | null>(null);
+  const [reassignDoctorId, setReassignDoctorId] = useState("");
+  const [reassignReason, setReassignReason] = useState("");
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -350,6 +463,20 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  // Directory search results from PostgreSQL
+  const [directoryResults, setDirectoryResults] = useState<
+    Array<{
+      uhid: string;
+      name: string;
+      age: number | null;
+      gender: string;
+      village: string | null;
+      status: string;
+      isSample?: boolean;
+    }>
+  >([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+
   // Sync external search query
   useEffect(() => {
     if (searchQuery) {
@@ -358,89 +485,362 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     }
   }, [searchQuery]);
 
-  // Duplicate Check Handler
-  const handlePhoneChange = (val: string) => {
-    setNewPhone(val);
-    if (val.length >= 10 && queueList.some((p) => p.phone.includes(val))) {
-      setDuplicateWarning("A patient with this mobile number already exists in hospital records.");
-    } else {
-      setDuplicateWarning(null);
+  // Query PostgreSQL patient directory when Find Patient tab is active
+  useEffect(() => {
+    if (activeTab !== "find_patient") return;
+    const q = filterText.trim().length >= 2 ? filterText.trim() : "AS";
+    let cancelled = false;
+    setDirectoryLoading(true);
+    fetch(`${_apiBase}/patients/search?q=${encodeURIComponent(q)}&limit=20`, {
+      headers: { ..._deviceHeaders },
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const rows = await res.json();
+        if (Array.isArray(rows) && !cancelled) {
+          setDirectoryResults(rows);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDirectoryLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, filterText, _apiBase, _deviceHeaders]);
+
+  // Shared helper: record mandatory consents (if missing) and issue real OPD visit + token
+  const recordConsentsAndIssueVisit = async (
+    uhid: string,
+    givenByName: string,
+    patientKind: "NEW" | "RETURNING",
+    deptCode: string,
+    doctorId: string | null,
+    allowDuplicate = false,
+    duplicateReason = ""
+  ) => {
+    const formsRes = await fetch(`${_apiBase}/consents/current?language=en`, {
+      headers: { ..._deviceHeaders },
+      credentials: "include",
+    });
+    if (formsRes.ok) {
+      const forms = await formsRes.json();
+      if (Array.isArray(forms)) {
+        for (const form of forms) {
+          if (form.consent_type === "GENERAL_TREATMENT" || form.consent_type === "DATA_NOTICE") {
+            const cRes = await fetch(`${_apiBase}/patients/${encodeURIComponent(uhid)}/consents`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", ..._deviceHeaders },
+              credentials: "include",
+              body: JSON.stringify({
+                consent_type: form.consent_type,
+                form_version_id: form.id,
+                language: "en",
+                granted: true,
+                given_by_name: givenByName || "Patient",
+                relation: "SELF",
+              }),
+            });
+            if (!cRes.ok) {
+              const errBody = await cRes.json().catch(() => null);
+              throw new Error(errBody?.detail || `Unable to record consent for UHID ${uhid}.`);
+            }
+          }
+        }
+      }
     }
+
+    const deptServiceMap: Record<string, string> = {
+      PANCHAKARMA: "OPD_PANCHAKARMA",
+      SHALYA_TANTRA: "OPD_SHALYA",
+      KAYACHIKITSA: "OPD_KAYA_CHIKITSA",
+    };
+
+    const visitRes = await fetch(`${_apiBase}/visits`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ..._deviceHeaders },
+      credentials: "include",
+      body: JSON.stringify({
+        patient_uhid: uhid,
+        service_code: deptServiceMap[deptCode] || "OPD_GENERAL",
+        department_code: deptCode,
+        assigned_doctor_id: doctorId || null,
+        visit_type: "OPD",
+        payment_category_code: "SELF_PAY",
+        counter_code: "C1",
+        who_answered: "PATIENT",
+        verbal_identity_confirmed: true,
+        patient_kind: patientKind,
+        allow_duplicate_encounter: allowDuplicate,
+        duplicate_override_reason: allowDuplicate ? duplicateReason : null,
+      }),
+    });
+    if (!visitRes.ok) {
+      const errJson = await visitRes.json().catch(() => null);
+      if (visitRes.status === 409 && errJson?.detail?.code === "ACTIVE_VISIT_EXISTS") {
+        const err: any = new Error(errJson.detail.message);
+        err.activeVisitConflict = errJson.detail;
+        throw err;
+      }
+      throw new Error(
+        typeof errJson?.detail === "string"
+          ? errJson.detail
+          : errJson?.detail?.message || "Failed to issue OPD visit token"
+      );
+    }
+    return visitRes.json();
   };
 
-  const handleRegisterPatient = (e: React.FormEvent) => {
+  // Real Server Duplicate Screening for Walk-In Registration
+  const runWalkInDuplicateCheck = useCallback(async (nameVal: string, phoneVal: string, genderVal: string, ageVal: string) => {
+    const cleanPhone = phoneVal.replace(/\D/g, "");
+    if (nameVal.trim().length < 2 && cleanPhone.length < 10) {
+      setWalkInDupMatches([]);
+      setDuplicateWarning(null);
+      return;
+    }
+    try {
+      const res = await fetch(`${_apiBase}/reception/screen-duplicate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ..._deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          name: nameVal.trim().length >= 2 ? nameVal.trim() : "Walk In",
+          gender: genderVal.toUpperCase(),
+          age_years: ageVal ? parseInt(ageVal, 10) : null,
+          phone: cleanPhone.length >= 10 ? `+91${cleanPhone.slice(-10)}` : null,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const matches = data?.matches || [];
+        setWalkInDupMatches(matches);
+        if (matches.length > 0) {
+          setDuplicateWarning(
+            `Possible existing patient match found: ${matches[0].matched_name} (${matches[0].matched_uhid}, score ${matches[0].score}%).`
+          );
+        } else {
+          setDuplicateWarning(null);
+        }
+      }
+    } catch {
+      // Ignore network check error
+    }
+  }, [_apiBase]);
+
+  useEffect(() => {
+    if (activeTab !== "new_patient") return;
+    const timer = setTimeout(() => {
+      void runWalkInDuplicateCheck(newName, newPhone, newGender, newAge);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [activeTab, newName, newPhone, newGender, newAge, runWalkInDuplicateCheck]);
+
+  const handlePhoneChange = (val: string) => {
+    setNewPhone(val);
+  };
+
+  const handleRegisterPatient = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newPhone.trim() || !newAge.trim()) return;
 
-    const newUh = `AS-2026-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-    const nextToken = `T-0${queueList.length + 1}`;
+    const cleanDigits = newPhone.replace(/\D/g, "");
+    const formattedPhone =
+      cleanDigits.length === 10
+        ? `+91${cleanDigits}`
+        : cleanDigits.length === 12 && cleanDigits.startsWith("91")
+          ? `+${cleanDigits}`
+          : newPhone.trim();
+    const ageInt = parseInt(newAge, 10) || 30;
 
-    const newPatient: QueuePatient = {
-      id: `Q-${Date.now()}`,
-      token: nextToken,
-      name: newName,
-      uhid: newUh,
-      phone: newPhone,
-      age: parseInt(newAge) || 30,
-      gender: newGender,
-      doctorName: assignedDoctor,
-      checkedInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      status: "Waiting",
-      isSample: true,
-    };
+    try {
+      const createPayload: Record<string, any> = {
+        name: newName.trim(),
+        gender: newGender.toUpperCase(),
+        estimated_age_years: ageInt,
+        phone: formattedPhone,
+        language: "en",
+        instruction_format: "TEXT",
+        who_is_answering: ageInt < 18 ? "ATTENDANT" : "PATIENT",
+      };
+      if (ageInt < 18) {
+        createPayload.attendant_name = "Parent / Guardian";
+        createPayload.attendant_relation = "PARENT";
+      }
 
-    setQueueList((prev) => [newPatient, ...prev]);
-    notify(`Registered ${newName}. Assigned token ${nextToken} with UHID ${newUh}.`);
-    setNewName("");
-    setNewLatinName("");
-    setNewPhone("");
-    setNewAge("");
-    setActiveTab("queue");
-  };
+      const createRes = await fetch(`${_apiBase}/patients`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ..._deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify(createPayload),
+      });
 
-  const handleCheckInExisting = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!checkInUhid.trim()) return;
-    const target = queueList.find(
-      (p) =>
-        p.uhid.toLowerCase() === checkInUhid.trim().toLowerCase() ||
-        p.phone.includes(checkInUhid.trim())
-    );
+      const createBody = await createRes.json().catch(() => null);
+      if (!createRes.ok) {
+        if (createRes.status === 409 && createBody?.detail?.matched_uhid) {
+          setDuplicateWarning(
+            `Existing patient matched (${createBody.detail.matched_uhid}). Use Check In Patient instead.`
+          );
+          notify(`Duplicate matched: UHID ${createBody.detail.matched_uhid}`);
+          return;
+        }
+        throw new Error(
+          typeof createBody?.detail === "string"
+            ? createBody.detail
+            : createBody?.detail?.message || "Patient registration failed"
+        );
+      }
 
-    if (target) {
-      const nextToken = `T-0${queueList.length + 1}`;
-      setQueueList((prev) => [
-        {
-          ...target,
-          token: nextToken,
-          doctorName: assignedDoctor,
-          checkedInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          status: "Waiting",
-        },
-        ...prev.filter((p) => p.uhid !== target.uhid),
-      ]);
-      notify(`Checked in ${target.name}. Token: ${nextToken}.`);
-      setIsCheckInOpen(false);
-      setCheckInUhid("");
-    } else {
-      notify("No patient found matching this UHID or phone. Please register as new patient.");
+      const uhid: string = createBody.uhid;
+      const visit = await recordConsentsAndIssueVisit(
+        uhid,
+        newName.trim(),
+        "NEW",
+        newDepartmentCode,
+        newDoctorId || null
+      );
+      const tokenDisplay = `${visit.token_series === "MAIN" ? "T" : visit.token_series || "T"}-${String(visit.token_number).padStart(2, "0")}`;
+
+      await fetchTodayQueue();
+      notify(`Registered ${newName.trim()}. Assigned token ${tokenDisplay} with UHID ${uhid}.`);
+      setNewName("");
+      setNewLatinName("");
+      setNewPhone("");
+      setNewAge("");
+      setDuplicateWarning(null);
+      setWalkInDupMatches([]);
+      setActiveTab("queue");
+    } catch (err: any) {
+      notify(err?.message || "Unable to register patient. Check inputs.");
     }
   };
 
-  const [printedSlipPatient, setPrintedSlipPatient] = useState<QueuePatient | null>(null);
+  const executeExistingCheckIn = async (allowDuplicate = false) => {
+    const raw = checkInUhid.trim();
+    if (!raw) return;
+    if (allowDuplicate && checkInDupReason.trim().length < 3) {
+      notify("Please enter a valid operational/clinical reason (min 3 chars) for creating a second same-day token.");
+      return;
+    }
 
-  const handlePrintSlip = (patient: QueuePatient) => {
-    setPrintedSlipPatient(patient);
-    notify(
-      `Printed 80mm check-in slip for ${patient.name} (${patient.token}) with *** SAMPLE *** watermark.`
-    );
+    try {
+      let targetUhid = raw;
+      let targetName = "Patient";
+
+      const searchRes = await fetch(
+        `${_apiBase}/patients/search?q=${encodeURIComponent(raw)}&limit=5`,
+        { headers: { ..._deviceHeaders }, credentials: "include" }
+      );
+      if (searchRes.ok) {
+        const matches = await searchRes.json();
+        if (Array.isArray(matches) && matches.length > 0) {
+          const exact =
+            matches.find((m: any) => m.uhid.toLowerCase() === raw.toLowerCase()) || matches[0];
+          targetUhid = exact.uhid;
+          targetName = exact.name;
+        } else {
+          notify(`No patient found matching "${raw}". Please check the UHID or register as a new patient.`);
+          return;
+        }
+      }
+
+      const visit = await recordConsentsAndIssueVisit(
+        targetUhid,
+        targetName,
+        "RETURNING",
+        checkInDeptCode,
+        assignedDoctorId || null,
+        allowDuplicate,
+        checkInDupReason
+      );
+      const tokenDisplay = `${visit.token_series === "MAIN" ? "T" : visit.token_series || "T"}-${String(visit.token_number).padStart(2, "0")}`;
+      await fetchTodayQueue();
+      notify(`Checked in ${targetName} (${targetUhid}). Token: ${tokenDisplay} · ${visit.assigned_doctor_name || "Shared Pool"}.`);
+      setIsCheckInOpen(false);
+      setCheckInUhid("");
+      setCheckInDupAlert(null);
+      setCheckInDupReason("");
+    } catch (err: any) {
+      if (err?.activeVisitConflict) {
+        setCheckInDupAlert(err.activeVisitConflict);
+        return;
+      }
+      notify(err?.message || "Check-in failed. Please verify UHID and consent.");
+    }
+  };
+
+  const handleCheckInExisting = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeExistingCheckIn(false);
+  };
+
+  const handleReassignSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reassignTarget) return;
+    if (reassignReason.trim().length < 3) {
+      notify("Reassignment reason is mandatory (min 3 chars).");
+      return;
+    }
+    try {
+      const res = await fetch(`${_apiBase}/visits/${encodeURIComponent(reassignTarget.id)}/reassign-doctor`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ..._deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          assigned_doctor_id: reassignDoctorId || null,
+          reason: reassignReason.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.detail || "Doctor reassignment failed.");
+      }
+      await fetchTodayQueue();
+      notify(`Doctor reassigned for ${reassignTarget.name} (${reassignTarget.token}).`);
+      setReassignTarget(null);
+      setReassignReason("");
+    } catch (err: any) {
+      notify(err?.message || "Unable to reassign doctor.");
+    }
+  };
+
+  const [printedDoc, setPrintedDoc] = useState<PrintedDocumentState | null>(null);
+
+  const handlePrintSlip = async (patient: QueuePatient) => {
+    try {
+      const res = await fetch(`${_apiBase}/clinical/visits/${encodeURIComponent(patient.id)}/print-slip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ..._deviceHeaders },
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.detail || "Failed to generate official 80mm token slip.");
+      }
+      const data = await res.json();
+      setPrintedDoc({
+        title: `OPD Token Slip — ${patient.name} (${patient.token})`,
+        printId: data.print_id,
+        documentType: "thermal_slip_80mm",
+        isReprint: Boolean(data.is_reprint),
+        reprintCount: Number(data.reprint_count || 0),
+        pdfBase64: data.pdf_base64,
+        rawText: data.raw_text,
+      });
+    } catch (err: any) {
+      notify(err?.message || "Slip print failed.");
+    }
   };
 
   const filteredQueue = queueList.filter(
     (p) =>
       p.name.toLowerCase().includes(filterText.toLowerCase()) ||
+      p.token.toLowerCase().includes(filterText.toLowerCase()) ||
       p.phone.includes(filterText) ||
-      p.uhid.toLowerCase().includes(filterText.toLowerCase())
+      p.uhid.toLowerCase().includes(filterText.toLowerCase()) ||
+      p.doctorName.toLowerCase().includes(filterText.toLowerCase())
   );
 
   const waitingCount = queueList.filter((p) => p.status === "Waiting").length;
@@ -457,18 +857,18 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               <span>{todayDateString}</span>
             </div>
             <h2 className="text-xl font-bold text-[var(--color-text)] mt-1">
-              Reception Desk & Patient Arrivals
+              {tr("reception.title", "Reception Desk & Patient Arrivals")}
             </h2>
           </div>
 
           {/* Counts & Actions */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs font-bold">
-              <span className="text-[var(--color-muted)]">Waiting:</span>
+              <span className="text-[var(--color-muted)]">{tr("reception.waiting", "Waiting")}:</span>
               <span className="text-[var(--color-action)] text-sm font-mono">{waitingCount}</span>
             </div>
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs font-bold">
-              <span className="text-[var(--color-muted)]">Seen today:</span>
+              <span className="text-[var(--color-muted)]">{tr("reception.seen_today", "Seen today")}:</span>
               <span className="text-emerald-600 dark:text-emerald-400 text-sm font-mono">{seenCount}</span>
             </div>
 
@@ -479,7 +879,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               className="px-4 py-2.5 rounded-2xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold text-xs hover:brightness-95 transition-all shadow-xs flex items-center gap-2 cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
-              <span>New Patient</span>
+              <span>{tr("reception.new_patient", "New Patient")}</span>
             </button>
             <button
               type="button"
@@ -487,7 +887,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               className="px-4 py-2.5 rounded-2xl bg-[var(--color-raised)] text-[var(--color-text)] border border-[var(--color-border)] font-bold text-xs hover:bg-[var(--color-border)]/40 transition-all flex items-center gap-2 cursor-pointer"
             >
               <Ticket className="w-4 h-4 text-[var(--color-action)]" />
-              <span>Check In Patient</span>
+              <span>{tr("reception.check_in_patient", "Check In Patient")}</span>
             </button>
           </div>
         </div>
@@ -495,15 +895,16 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         {/* Navigation Tabs (PRD Section 6.3 & Section 8.3) */}
         <div className="flex flex-wrap gap-2 mt-6 pt-4 border-t border-[var(--color-border)] text-xs">
           {[
-            { id: "queue", label: "Today's Queue", icon: ListOrdered },
+            { id: "queue", label: tr("reception.tab.queue", "Today's Queue"), icon: ListOrdered },
             {
               id: "online_arrivals",
-              label: "Online Arrivals",
+              label: tr("reception.tab.online_arrivals", "Online Arrivals"),
               icon: Smartphone,
-              badge: unreadArrivalsCount > 0 ? unreadArrivalsCount : undefined,
+              badge: onlineArrivals.length > 0 ? onlineArrivals.length : undefined,
             },
-            { id: "new_patient", label: "Register New Patient", icon: UserPlus },
-            { id: "find_patient", label: "Find Patient Records", icon: Search },
+            { id: "new_patient", label: tr("reception.tab.register", "Register New Patient"), icon: UserPlus },
+            { id: "find_patient", label: tr("reception.tab.find_patient", "Find Patient Records"), icon: Search },
+            { id: "followups", label: tr("reception.tab.followups", "Follow-Up Tracker"), icon: Clock },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -556,7 +957,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
       >
         <div className="flex items-center gap-2 text-[var(--color-muted)] shrink-0">
           <QrCode className="w-4 h-4 text-[var(--color-action)]" />
-          <span className="font-bold text-[var(--color-text)]">Scan Pass / Booking Ref:</span>
+          <span className="font-bold text-[var(--color-text)]">{tr("reception.scan_label", "Scan Pass / Booking Ref:")}</span>
         </div>
         <input
           type="text"
@@ -565,14 +966,14 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
             setScanCodeInput(e.target.value);
             if (scanLookupError) setScanLookupError(null);
           }}
-          placeholder="Scan QR or enter 6-char booking ref (e.g. 2JTG4X) or patient name..."
+          placeholder={tr("reception.scan_placeholder", "Scan QR or enter 6-char booking ref (e.g. 2JTG4X) or patient name...")}
           className="flex-1 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)] font-mono focus:outline-none focus:ring-1 focus:ring-[var(--color-action)]"
         />
         <button
           type="submit"
           className="px-4 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold hover:brightness-95 transition-all cursor-pointer shrink-0"
         >
-          Find &amp; Verify Pass
+          {tr("reception.find_verify_pass", "Find & Verify Pass")}
         </button>
         {unreadArrivalsCount > 0 && activeTab !== "online_arrivals" && (
           <button
@@ -604,17 +1005,17 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-bold text-sm text-[var(--color-text)]">
-                Today's Patient Queue ({queueList.length})
+                {tr("reception.todays_queue_title", "Today's Patient Queue")} ({queueList.length})
               </h3>
               <p className="text-xs text-[var(--color-muted)]">
-                Patients checked in for OPD consultation and therapy procedures.
+                {tr("reception.todays_queue_sub", "Patients checked in for OPD consultation and therapy procedures.")}
               </p>
             </div>
             {/* Filter Search */}
             <div className="relative w-64">
               <input
                 type="text"
-                placeholder="Filter by name or token..."
+                placeholder={tr("reception.filter_queue_ph", "Filter by name or token...")}
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-action)]"
@@ -625,9 +1026,9 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
 
           {filteredQueue.length === 0 ? (
             <EmptyView
-              title="No patients in queue"
-              description="No patients match your search. Check in a patient or register a new one."
-              actionLabel="Check In Patient"
+              title={tr("reception.no_queue_title", "No patients in queue")}
+              description={tr("reception.no_queue_desc", "No patients match your search. Check in a patient or register a new one.")}
+              actionLabel={tr("reception.check_in_patient", "Check In Patient")}
               onAction={() => setIsCheckInOpen(true)}
             />
           ) : (
@@ -635,14 +1036,14 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               <table className="w-full text-xs text-left">
                 <thead className="bg-[var(--color-raised)] text-[var(--color-muted)] font-semibold uppercase">
                   <tr>
-                    <th className="p-3">Token</th>
-                    <th className="p-3">Patient Name</th>
-                    <th className="p-3">UHID</th>
-                    <th className="p-3">Age / Gender</th>
-                    <th className="p-3">Assigned Doctor</th>
-                    <th className="p-3">Check-in Time</th>
-                    <th className="p-3">Status</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">{tr("reception.col.token", "Token")}</th>
+                    <th className="p-3">{tr("reception.col.patient_name", "Patient Name")}</th>
+                    <th className="p-3">{tr("reception.col.uhid", "UHID")}</th>
+                    <th className="p-3">{tr("reception.col.age_gender", "Age / Gender")}</th>
+                    <th className="p-3">{tr("reception.col.doctor", "Assigned Doctor")}</th>
+                    <th className="p-3">{tr("reception.col.checkin_time", "Check-in Time")}</th>
+                    <th className="p-3">{tr("common.status", "Status")}</th>
+                    <th className="p-3 text-right">{tr("common.actions", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border)]">
@@ -659,9 +1060,12 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                       </td>
                       <td className="p-3 font-mono text-[var(--color-muted)]">{p.uhid}</td>
                       <td className="p-3 text-[var(--color-muted)]">
-                        {p.age} yrs · {p.gender}
+                        {p.age} {tr("common.yrs", "yrs")} · {p.gender}
                       </td>
-                      <td className="p-3 font-medium text-[var(--color-text)]">{p.doctorName}</td>
+                      <td className="p-3 font-medium text-[var(--color-text)]">
+                        <div>{p.doctorName}</div>
+                        <div className="text-[10px] font-mono text-[var(--color-muted)]">{p.departmentCode}</div>
+                      </td>
                       <td className="p-3 text-[var(--color-muted)]">{p.checkedInTime}</td>
                       <td className="p-3">
                         <span
@@ -671,19 +1075,40 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                               : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
                           }`}
                         >
-                          {p.status}
+                          {p.status === "Waiting"
+                            ? tr("common.waiting", "Waiting")
+                            : p.status === "Completed"
+                              ? tr("common.completed", "Completed")
+                              : p.status}
                         </span>
                       </td>
                       <td className="p-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handlePrintSlip(p)}
-                          className="px-2.5 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] hover:bg-[var(--color-border)]/50 text-[var(--color-text)] transition-colors inline-flex items-center gap-1 cursor-pointer"
-                          title="Print 80mm check-in slip"
-                        >
-                          <Printer className="w-3 h-3 text-[var(--color-action)]" />
-                          <span>Slip</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {p.status !== "Completed" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReassignTarget(p);
+                                setReassignDoctorId(p.assignedDoctorId || "");
+                                setReassignReason("");
+                              }}
+                              className="px-2.5 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] hover:bg-[var(--color-border)]/50 text-[var(--color-text)] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              title="Reassign consulting physician"
+                            >
+                              <RefreshCw className="w-3 h-3 text-amber-500" />
+                              <span>Reassign</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handlePrintSlip(p)}
+                            className="px-2.5 py-1 text-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] hover:bg-[var(--color-border)]/50 text-[var(--color-text)] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                            title="Print official 80mm check-in slip"
+                          >
+                            <Printer className="w-3 h-3 text-[var(--color-action)]" />
+                            <span>{tr("reception.slip", "Slip")}</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -701,7 +1126,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-sm text-[var(--color-text)]">
-                  Online & Kiosk Arrivals Queue ({onlineArrivals.length})
+                  {tr("reception.online_arrivals_title", "Online & Kiosk Arrivals Queue")} ({onlineArrivals.length})
                 </h3>
                 {unreadArrivalsCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold animate-pulse">
@@ -710,7 +1135,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                 )}
               </div>
               <p className="text-xs text-[var(--color-muted)]">
-                Pre-registrations submitted via Patient Mobile App, Kiosk, or Remote Relay (&lt;2s LAN / &lt;5s relay timing).
+                {tr("reception.online_arrivals_sub", "Pre-registrations submitted via Patient Mobile App, Kiosk, or Remote Relay (<2s LAN / <5s relay timing).")}
               </p>
             </div>
 
@@ -722,16 +1147,16 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                 className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-border)]/50 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Clock className={`w-3.5 h-3.5 ${onlineArrivalsLoading ? "animate-spin" : ""}`} />
-                <span>Refresh</span>
+                <span>{tr("reception.refresh", "Refresh")}</span>
               </button>
             </div>
           </div>
 
           {onlineArrivals.length === 0 ? (
             <EmptyView
-              title="No online arrivals pending"
-              description="Patients who pre-register via mobile app, DMZ web relay, or lobby kiosk will appear here immediately."
-              actionLabel="Refresh Arrivals"
+              title={tr("reception.no_arrivals_title", "No online arrivals pending")}
+              description={tr("reception.no_arrivals_desc", "Patients who pre-register via mobile app, DMZ web relay, or lobby kiosk will appear here immediately.")}
+              actionLabel={tr("reception.refresh", "Refresh Arrivals")}
               onAction={fetchOnlineArrivals}
             />
           ) : (
@@ -739,14 +1164,14 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               <table className="w-full text-xs text-left">
                 <thead className="bg-[var(--color-raised)] text-[var(--color-muted)] font-semibold uppercase">
                   <tr>
-                    <th className="p-3">Booking Ref</th>
-                    <th className="p-3">Patient Name</th>
-                    <th className="p-3">Age / Gender</th>
-                    <th className="p-3">Masked Phone</th>
-                    <th className="p-3">Department</th>
-                    <th className="p-3">Source Channel</th>
-                    <th className="p-3">Arrival Time</th>
-                    <th className="p-3 text-right">Actions</th>
+                    <th className="p-3">{tr("reception.col.booking_ref", "Booking Ref")}</th>
+                    <th className="p-3">{tr("reception.col.patient_name", "Patient Name")}</th>
+                    <th className="p-3">{tr("reception.col.age_gender", "Age / Gender")}</th>
+                    <th className="p-3">{tr("reception.col.masked_phone", "Masked Phone")}</th>
+                    <th className="p-3">{tr("reception.col.department", "Department")}</th>
+                    <th className="p-3">{tr("reception.col.source_channel", "Source Channel")}</th>
+                    <th className="p-3">{tr("reception.col.arrival_time", "Arrival Time")}</th>
+                    <th className="p-3 text-right">{tr("common.actions", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-border)]">
@@ -796,7 +1221,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                           className="px-3 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] text-xs font-bold hover:brightness-95 transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Verify &amp; Check In</span>
+                          <span>{tr("reception.verify_check_in", "Verify & Check In")}</span>
                         </button>
                       </td>
                     </tr>
@@ -887,10 +1312,73 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               </div>
             </div>
 
-            {duplicateWarning && (
-              <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                <span>{duplicateWarning}</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="block font-semibold text-[var(--color-text)]">OPD Department *</label>
+                <select
+                  value={newDepartmentCode}
+                  onChange={(e) => setNewDepartmentCode(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                >
+                  {departmentsList.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      {d.name_en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[var(--color-text)]">Assign Consulting Physician</label>
+                <select
+                  value={newDoctorId}
+                  onChange={(e) => setNewDoctorId(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                >
+                  <option value="">Shared OPD Pool (Any Doctor)</option>
+                  {doctorsList.map((doc) => (
+                    <option key={doc.user_id} value={doc.user_id}>
+                      {doc.name} {doc.cadre ? `(${doc.cadre})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {(duplicateWarning || walkInDupMatches.length > 0) && (
+              <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+                <div className="flex items-center gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>{duplicateWarning || "Possible existing patient found by phone/demographics:"}</span>
+                </div>
+                {walkInDupMatches.map((m) => (
+                  <div
+                    key={m.matched_uhid}
+                    className="p-2 rounded-lg bg-[var(--color-card)] border border-amber-500/30 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <span className="font-bold text-[var(--color-text)]">{m.matched_name}</span>
+                      <span className="font-mono text-[11px] text-[var(--color-muted)] ml-2">{m.matched_uhid}</span>
+                      <span className="text-[11px] text-[var(--color-muted)] ml-2">
+                        ({m.matched_age ?? "—"} yrs · {m.matched_gender} · {m.score}% match)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckInUhid(m.matched_uhid);
+                        setCheckInDeptCode(newDepartmentCode);
+                        setAssignedDoctorId(newDoctorId);
+                        setCheckInDupAlert(null);
+                        setCheckInDupReason("");
+                        setIsCheckInOpen(true);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[var(--color-action)] text-[var(--color-action-text)] font-bold cursor-pointer hover:brightness-95"
+                    >
+                      Check In Existing
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -930,15 +1418,24 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         </div>
       )}
 
+      {/* Follow-Up Tracker Tab */}
+      {activeTab === "followups" && (
+        <ReceptionFollowUpPanel
+          apiBase={_apiBase}
+          deviceHeaders={_deviceHeaders}
+          onCheckedIn={(msg) => setToastMessage(msg)}
+        />
+      )}
+
       {/* Tab 3: Find Patient Records */}
       {activeTab === "find_patient" && (
         <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
           <div className="space-y-1">
             <h3 className="font-bold text-sm text-[var(--color-text)]">
-              Search Patient Hospital Directory
+              {tr("reception.directory_title", "Search Patient Hospital Directory")}
             </h3>
             <p className="text-xs text-[var(--color-muted)]">
-              Spelling-tolerant search across patient names, telephone numbers, and UHID codes.
+              {tr("reception.directory_sub", "Spelling-tolerant search across patient names, telephone numbers, and UHID codes.")}
             </p>
           </div>
 
@@ -946,7 +1443,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
             <input
               type="text"
               autoFocus
-              placeholder="Type name, phone or UHID..."
+              placeholder={tr("reception.directory_ph", "Type name, phone or UHID...")}
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-action)]"
@@ -955,9 +1452,20 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
           </div>
 
           <div className="space-y-2 pt-2">
-            {filteredQueue.map((p) => (
+            {directoryLoading && directoryResults.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[var(--color-muted)]">
+                Searching hospital patient directory...
+              </div>
+            ) : directoryResults.length === 0 ? (
+              <EmptyView
+                title="No registered patients found"
+                description="Patients registered through Patient Portal or Reception Desk will appear here permanently."
+                actionLabel={tr("reception.new_patient", "New Patient")}
+                onAction={() => setActiveTab("new_patient")}
+              />
+            ) : directoryResults.map((p: any) => (
               <div
-                key={p.id}
+                key={p.uhid || p.id}
                 className="p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
               >
                 <div>
@@ -968,9 +1476,13 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   <div className="text-[11px] text-[var(--color-muted)] space-x-2 mt-0.5">
                     <span>UHID: {p.uhid}</span>
                     <span>·</span>
-                    <span>Phone: {p.phone}</span>
-                    <span>·</span>
-                    <span>{p.age} yrs, {p.gender}</span>
+                    <span>{p.age ?? "—"} {tr("common.yrs", "yrs")}, {p.gender}</span>
+                    {p.village && (
+                      <>
+                        <span>·</span>
+                        <span>{p.village}</span>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -983,7 +1495,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold hover:brightness-95 transition-all cursor-pointer"
                   >
-                    Check In for Consultation
+                    {tr("reception.checkin_for_consultation", "Check In for Consultation")}
                   </button>
                 </div>
               </div>
@@ -1012,29 +1524,102 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   type="text"
                   required
                   autoFocus
-                  placeholder="e.g. AS-2026-0042 or 9876543210"
+                  placeholder="e.g. AS-00000017 or 9876543210"
                   value={checkInUhid}
-                  onChange={(e) => setCheckInUhid(e.target.value)}
+                  onChange={(e) => {
+                    setCheckInUhid(e.target.value);
+                    if (checkInDupAlert) setCheckInDupAlert(null);
+                  }}
                   className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[var(--color-text)]">Consulting Ayurvedic Physician</label>
+                <label className="block font-semibold text-[var(--color-text)]">OPD Department</label>
                 <select
-                  value={assignedDoctor}
-                  onChange={(e) => setAssignedDoctor(e.target.value)}
+                  value={checkInDeptCode}
+                  onChange={(e) => setCheckInDeptCode(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
                 >
-                  <option value="Dr. Anita Desai">Dr. Anita Desai (Senior Doctor)</option>
-                  <option value="Dr. Sandeep Joshi">Dr. Sandeep Joshi (PG Scholar)</option>
+                  {departmentsList.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      {d.name_en}
+                    </option>
+                  ))}
                 </select>
               </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[var(--color-text)]">Consulting Ayurvedic Physician</label>
+                <select
+                  value={assignedDoctorId}
+                  onChange={(e) => setAssignedDoctorId(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                >
+                  <option value="">Shared OPD Pool (Any Doctor)</option>
+                  {doctorsList.map((doc) => (
+                    <option key={doc.user_id} value={doc.user_id}>
+                      {doc.name} {doc.cadre ? `(${doc.cadre})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {checkInDupAlert && (
+                <div className="p-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-900 dark:text-amber-200 space-y-2.5">
+                  <div className="flex items-center gap-2 font-bold">
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>Active Visit Already Exists Today</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed">{checkInDupAlert.message}</p>
+                  <div className="text-[11px] font-mono bg-[var(--color-card)] p-2 rounded-lg border border-amber-500/30">
+                    Token: <strong>{checkInDupAlert.existing_token_display || checkInDupAlert.existing_visit_id}</strong> · Doctor: <strong>{checkInDupAlert.existing_doctor_name || "Shared Pool"}</strong>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-bold">
+                      Override Reason (only if a separate encounter is genuinely required)
+                    </label>
+                    <input
+                      type="text"
+                      value={checkInDupReason}
+                      onChange={(e) => setCheckInDupReason(e.target.value)}
+                      placeholder="e.g., Separate cross-department consultation"
+                      className="w-full p-2 rounded-xl border border-amber-500/40 bg-[var(--color-raised)] text-[var(--color-text)]"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterText(checkInDupAlert.existing_token_display || checkInUhid);
+                        setActiveTab("queue");
+                        setIsCheckInOpen(false);
+                        setCheckInDupAlert(null);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer hover:brightness-95"
+                    >
+                      Open in Queue
+                    </button>
+                    <button
+                      type="button"
+                      disabled={checkInDupReason.trim().length < 3}
+                      onClick={() => executeExistingCheckIn(true)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold cursor-pointer hover:brightness-95 disabled:opacity-40"
+                    >
+                      Create Separate Encounter
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsCheckInOpen(false)}
+                  onClick={() => {
+                    setIsCheckInOpen(false);
+                    setCheckInDupAlert(null);
+                    setCheckInDupReason("");
+                  }}
                   className="px-4 py-2 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] font-semibold"
                 >
                   Cancel
@@ -1051,70 +1636,68 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         </div>
       )}
 
-      {/* 80mm Check-In Slip Modal with Watermark */}
-      {printedSlipPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-white text-slate-900 p-6 space-y-4 shadow-2xl relative overflow-hidden font-mono text-xs border-2 border-slate-300">
-            {/* SAMPLE Watermark */}
-            {printedSlipPatient.isSample && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none opacity-15">
-                <span className="text-7xl font-black rotate-[-25deg] text-slate-900 border-4 border-slate-900 px-6 py-2 rounded-xl">
-                  SAMPLE
-                </span>
-              </div>
-            )}
-
-            {/* Slip Header */}
-            <div className="text-center pb-3 border-b border-dashed border-slate-300 space-y-1">
-              <h4 className="font-bold text-sm font-sans text-slate-900">
-                KLE Ayurvedic Hospital & Research Centre
-              </h4>
-              <p className="text-[10px] text-slate-500">Outpatient Consultation Token Slip</p>
-              <p className="text-[10px] text-slate-500">{new Date().toLocaleDateString()}</p>
+      {/* Modal: Reassign Assigned Doctor */}
+      {reassignTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-2xl space-y-4">
+            <div>
+              <h3 className="font-bold text-base text-[var(--color-text)]">
+                Reassign Consulting Doctor
+              </h3>
+              <p className="text-xs text-[var(--color-muted)]">
+                Patient: <strong className="text-[var(--color-text)]">{reassignTarget.name}</strong> ({reassignTarget.token} · {reassignTarget.uhid})
+              </p>
             </div>
-
-            {/* Token Badge */}
-            <div className="text-center py-2 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-[10px] text-slate-500 uppercase tracking-widest block font-sans">
-                Queue Token
-              </span>
-              <span className="text-3xl font-black text-slate-900 font-mono">
-                {printedSlipPatient.token}
-              </span>
-            </div>
-
-            {/* Patient Meta */}
-            <div className="space-y-1.5 pt-1 text-[11px]">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Patient:</span>
-                <span className="font-bold">{printedSlipPatient.name}</span>
+            <form onSubmit={handleReassignSubmit} className="space-y-4 text-xs">
+              <div className="space-y-1">
+                <label className="block font-semibold text-[var(--color-text)]">New Assigned Physician</label>
+                <select
+                  value={reassignDoctorId}
+                  onChange={(e) => setReassignDoctorId(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                >
+                  <option value="">Shared OPD Pool (Any Doctor)</option>
+                  {doctorsList.map((doc) => (
+                    <option key={doc.user_id} value={doc.user_id}>
+                      {doc.name} {doc.cadre ? `(${doc.cadre})` : ""}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">UHID:</span>
-                <span>{printedSlipPatient.uhid}</span>
+              <div className="space-y-1">
+                <label className="block font-semibold text-[var(--color-text)]">Reassignment Reason *</label>
+                <input
+                  type="text"
+                  required
+                  value={reassignReason}
+                  onChange={(e) => setReassignReason(e.target.value)}
+                  placeholder="e.g., Doctor unavailable / Patient requested specialist"
+                  className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                />
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Consulting:</span>
-                <span className="font-bold">{printedSlipPatient.doctorName}</span>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReassignTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={reassignReason.trim().length < 3}
+                  className="px-4 py-2 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold hover:brightness-95 cursor-pointer disabled:opacity-40"
+                >
+                  Save Reassignment
+                </button>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Status:</span>
-                <span>{printedSlipPatient.status}</span>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-dashed border-slate-300 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPrintedSlipPatient(null)}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold font-sans cursor-pointer hover:bg-slate-800"
-              >
-                Close Slip
-              </button>
-            </div>
+            </form>
           </div>
         </div>
       )}
+
+      {/* Official Backend PDF Print Preview Modal */}
+      <PrintPreviewModal doc={printedDoc} onClose={() => setPrintedDoc(null)} />
 
       {/* Verify & Atomic Check-In Modal (PRD Section 8.3 & Section 5.3) */}
       {isVerifyingArrival && selectedArrival && (
@@ -1229,6 +1812,62 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   </div>
                 </div>
 
+                <div className="space-y-1 text-xs">
+                  <label className="block font-semibold text-[var(--color-text)]">Assign Consulting Physician</label>
+                  <select
+                    value={arrivalDoctorId}
+                    onChange={(e) => setArrivalDoctorId(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                  >
+                    <option value="">Auto / Shared OPD Pool</option>
+                    {doctorsList.map((doc) => (
+                      <option key={doc.user_id} value={doc.user_id}>
+                        {doc.name} {doc.cadre ? `(${doc.cadre})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {arrivalDupAlert && (
+                  <div className="p-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-900 dark:text-amber-200 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 font-bold">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                      <span>Active Same-Day Visit Found ({arrivalDupAlert.existing_token_display || arrivalDupAlert.existing_visit_id})</span>
+                    </div>
+                    <p className="text-[11px]">{arrivalDupAlert.message}</p>
+                    <input
+                      type="text"
+                      value={arrivalDupReason}
+                      onChange={(e) => setArrivalDupReason(e.target.value)}
+                      placeholder="Mandatory reason to issue separate encounter..."
+                      className="w-full p-2 rounded-xl border border-amber-500/40 bg-[var(--color-raised)] text-[var(--color-text)]"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilterText(arrivalDupAlert.existing_token_display || "");
+                          setActiveTab("queue");
+                          setIsVerifyingArrival(false);
+                          setSelectedArrival(null);
+                          setArrivalDupAlert(null);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer"
+                      >
+                        Open Existing in Queue
+                      </button>
+                      <button
+                        type="button"
+                        disabled={arrivalDupReason.trim().length < 3 || checkInSubmitting}
+                        onClick={() => handleApproveCheckIn(true)}
+                        className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold cursor-pointer disabled:opacity-40"
+                      >
+                        Approve Separate Encounter
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Phase 1 Duplicate Screening Advice / Blocking Bars */}
                 {duplicateScreeningLoading ? (
                   <div className="p-3 rounded-xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs text-[var(--color-muted)] flex items-center gap-2">
@@ -1337,6 +1976,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                     onClick={() => {
                       setIsVerifyingArrival(false);
                       setSelectedArrival(null);
+                      setArrivalDupAlert(null);
                     }}
                     className="px-4 py-2.5 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)] font-semibold cursor-pointer"
                   >
@@ -1344,7 +1984,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={handleApproveCheckIn}
+                    onClick={() => handleApproveCheckIn(false)}
                     disabled={
                       !identityConfirmedVerbally ||
                       checkInSubmitting ||

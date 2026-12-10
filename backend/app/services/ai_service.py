@@ -72,8 +72,18 @@ def list_models(session: Session) -> list[ModelRegistry]:
 
 
 def get_model_by_name(session: Session, name: str) -> ModelRegistry | None:
-    """Retrieve model by unique name."""
-    stmt = select(ModelRegistry).where(ModelRegistry.name == name)
+    """Retrieve model by name, preferring production NIMHANS artifact over legacy/demo versions."""
+    from sqlalchemy import case
+
+    stmt = (
+        select(ModelRegistry)
+        .where(ModelRegistry.name == name)
+        .order_by(
+            case((ModelRegistry.is_demo.is_(False), 0), else_=1),
+            case((ModelRegistry.version.ilike("%nimhans%"), 0), else_=1),
+            ModelRegistry.created_at.desc(),
+        )
+    )
     return session.scalars(stmt).first()
 
 

@@ -168,9 +168,112 @@ def ingest_ccras_directory(
     return results
 
 
+def ingest_faq_directory(
+    db: Session,
+    faq_dir: Path,
+    approved_by: str | None = None,
+    user_id: str = "admin",
+    device_id: str = "DEV-ADMIN-01",
+    allow_hash_fallback: bool = False,
+) -> list[dict]:
+    """Ingest patient-facing Markdown/TXT FAQ documents with corpus_type='PATIENT_FAQ'."""
+    assert_governance_valid(db, "document:register")
+    if not allow_hash_fallback:
+        verify_ollama_embeddings_ready()
+
+    if not faq_dir.exists():
+        raise FileNotFoundError(f"Missing Patient FAQ directory: {faq_dir}")
+
+    files = sorted(p for p in faq_dir.iterdir() if p.is_file() and p.suffix.lower() in {".md", ".txt"})
+    use_ollama = not allow_hash_fallback
+    status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
+    results = []
+    for faq_path in files:
+        text = faq_path.read_text(encoding="utf-8").strip()
+        if not text:
+            continue
+        first_line = next((ln.lstrip("# ").strip() for ln in text.splitlines() if ln.strip()), faq_path.stem)
+        title = f"Patient Guide: {first_line}"[:180]
+        if status_target == "ACTIVE":
+            existing_ai = db.scalars(
+                select(AiDocument).where(
+                    AiDocument.title == title,
+                    AiDocument.corpus_type == "PATIENT_FAQ",
+                    AiDocument.status == "ACTIVE",
+                    AiDocument.voided_at.is_(None),
+                )
+            ).first()
+            if existing_ai is not None:
+                existing_chunks = len(
+                    db.scalars(
+                        select(AiChunk.id).where(
+                            AiChunk.document_id == existing_ai.id,
+                            AiChunk.voided_at.is_(None),
+                        )
+                    ).all()
+                )
+                results.append(
+                    {
+                        "filename": faq_path.name,
+                        "document_register_id": "existing",
+                        "ai_document_id": str(existing_ai.id),
+                        "status": "SKIPPED_ALREADY_ACTIVE",
+                        "chunks": existing_chunks,
+                        "sha256": hashlib.sha256(faq_path.read_bytes()).hexdigest(),
+                    }
+                )
+                continue
+
+        req = DocumentRegisterCreate(
+            title=title,
+            doc_type="PATIENT_FAQ",
+            language="en",
+            version="1.0",
+            source=f"KLE AyurSutra Patient Logistics Guide ({faq_path.name})",
+            approved_by=approved_by if status_target == "ACTIVE" else None,
+            copyright_note="KLE Ayurvedic Hospital Patient Orientation & Logistics Guide",
+            transliteration_enabled=True,
+            status=status_target,
+            content=text,
+            is_demo=False,
+        )
+        doc_reg, preview = register_document(db, req, user_id=user_id, device_id=device_id)
+        ai_doc_id = None
+        if status_target == "ACTIVE":
+            ai_doc = ingest_document(
+                db=db,
+                title=title,
+                doc_type="PATIENT_FAQ",
+                content=text,
+                language="en",
+                version="1.0",
+                approved_by=approved_by or user_id,
+                section_title=first_line[:120],
+                is_demo=False,
+                user_id=user_id,
+                device_id=device_id,
+                use_ollama=use_ollama,
+                corpus_type="PATIENT_FAQ",
+            )
+            ai_doc_id = str(ai_doc.id)
+        results.append(
+            {
+                "filename": faq_path.name,
+                "document_register_id": str(doc_reg.id),
+                "ai_document_id": ai_doc_id,
+                "status": status_target,
+                "chunks": preview.total_chunks,
+                "sha256": hashlib.sha256(faq_path.read_bytes()).hexdigest(),
+            }
+        )
+    return results
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs into AyurSutra Model 2 (1024-dim)")
+    parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs or Patient FAQ docs into AyurSutra Model 2 (1024-dim)")
     parser.add_argument("--pdf-dir", default=Path("datasets/model2_rag_docs"), type=Path)
+    parser.add_argument("--faq-dir", default=Path("datasets/patient_faq_docs"), type=Path)
+    parser.add_argument("--corpus-type", choices=["CLINICAL", "PATIENT_FAQ"], default="CLINICAL")
     parser.add_argument("--approved-by", default=None, help="Approver staff ID; if omitted, stages as DRAFT")
     parser.add_argument(
         "--allow-hash-fallback",
@@ -181,12 +284,20 @@ def main() -> int:
 
     with SyncSessionLocal() as db:
         try:
-            res = ingest_ccras_directory(
-                db,
-                args.pdf_dir,
-                approved_by=args.approved_by,
-                allow_hash_fallback=args.allow_hash_fallback,
-            )
+            if args.corpus_type == "PATIENT_FAQ":
+                res = ingest_faq_directory(
+                    db,
+                    args.faq_dir,
+                    approved_by=args.approved_by,
+                    allow_hash_fallback=args.allow_hash_fallback,
+                )
+            else:
+                res = ingest_ccras_directory(
+                    db,
+                    args.pdf_dir,
+                    approved_by=args.approved_by,
+                    allow_hash_fallback=args.allow_hash_fallback,
+                )
             for r in res:
                 print(f"{r['filename']}: status={r['status']} chunks={r['chunks']} doc_reg={r['document_register_id']}")
             return 0

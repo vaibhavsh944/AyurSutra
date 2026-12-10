@@ -279,14 +279,14 @@ def record_action_endpoint(
 @router.get(
     "/prakriti/questions",
     response_model=list[PrakritiQuestion],
-    summary="Get Prakriti 15-question questionnaire",
+    summary="Get Prakriti 21-question NIMHANS BPI questionnaire",
 )
 def get_prakriti_questions_endpoint(
     language: str = "en",
     auth: tuple[AppUser, Device, LoginSession] = Depends(get_current_auth),
     db: Session = Depends(get_sync_db),
 ) -> list[PrakritiQuestion]:
-    """Return all 15 Prakriti questionnaire questions translated into target language."""
+    """Return all 21 NIMHANS BPI Prakriti questionnaire questions translated into target language."""
     return get_prakriti_questions(language=language)
 
 

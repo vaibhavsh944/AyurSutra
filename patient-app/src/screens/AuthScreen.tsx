@@ -39,7 +39,25 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       ? t("audio.enter_phone", "Please enter your ten digit mobile phone number.")
       : t("audio.enter_otp", "Enter the six digit verification code sent to your phone.");
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  const isCampusLan =
+    isKioskMode ||
+    (typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.startsWith("192.168.") ||
+        window.location.hostname.startsWith("10.")));
+
+  const requestLanOtp = async () => {
+    const res = await patientApi.requestOtp(phone);
+    setUsingFirebaseOtp(false);
+    setStep("otp");
+    if (res.otp_demo) {
+      setDemoOtpHint(res.otp_demo);
+      setOtp(res.otp_demo); // Pre-fill in development/LAN mode
+    }
+  };
+
+  const handleRequestOtp = async (e: React.FormEvent, forceFirebase = false) => {
     e.preventDefault();
     setError(null);
     if (!validatePhone(phone)) {
@@ -49,11 +67,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     setLoading(true);
     try {
-      let firebaseSent = false;
-      if (isFirebasePhoneAuthConfigured()) {
+      // On Campus LAN / localhost, use offline-first hospital OTP directly so Google reCAPTCHA never blocks walk-in/LAN users
+      if (!forceFirebase && (isCampusLan || !isFirebasePhoneAuthConfigured())) {
+        await requestLanOtp();
+      } else if (isFirebasePhoneAuthConfigured()) {
         try {
           await sendFirebasePhoneOtp(phone, "recaptcha-container");
-          firebaseSent = true;
           setUsingFirebaseOtp(true);
           setDemoOtpHint(null);
           setOtp("");
@@ -64,20 +83,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             String(code).includes("auth/billing-not-enabled") ||
             String(code).includes("auth/network-request-failed")
           ) {
-            firebaseSent = false;
+            await requestLanOtp();
           } else {
             throw fbErr;
           }
         }
-      }
-      if (!firebaseSent) {
-        const res = await patientApi.requestOtp(phone);
-        setUsingFirebaseOtp(false);
-        setStep("otp");
-        if (res.otp_demo) {
-          setDemoOtpHint(res.otp_demo);
-          setOtp(res.otp_demo); // Pre-fill in development/LAN mode for testing convenience
-        }
+      } else {
+        await requestLanOtp();
       }
     } catch (err: any) {
       setError(err.message || "Failed to send OTP. Please check connection.");
@@ -186,6 +198,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             >
               {loading ? t("common.sending", "Sending Code...") : t("auth.send_otp", "Send Verification Code")}
             </button>
+
+            {isCampusLan && isFirebasePhoneAuthConfigured() && (
+              <button
+                type="button"
+                disabled={loading || phone.length < 10}
+                onClick={(e) => handleRequestOtp(e as any, true)}
+                className="w-full py-2 px-3 text-xs font-medium text-ayur-muted hover:text-ayur-primary transition-colors disabled:opacity-40"
+              >
+                {t("auth.use_sms_otp", "Or verify via external SMS (Firebase)")}
+              </button>
+            )}
 
             {isKioskMode && (
               <div className="pt-3 border-t border-ayur-border">

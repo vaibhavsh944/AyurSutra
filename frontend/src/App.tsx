@@ -9,7 +9,9 @@ import { OpdQueueTvScreen } from "./screens/OpdQueueTvScreen";
 import { liveChannel, ConnectionStatus } from "./offline/liveChannel";
 import { offlineQueue } from "./offline/queue";
 import { getLanguagePreference, setLanguagePreference } from "./i18n/translations";
+import { LanguageProvider, useLanguage } from "./i18n/LanguageContext";
 import { Key, AlertTriangle, Users, X } from "lucide-react";
+import { QUICK_LOGIN_ROLES, QuickLoginRole, SAMPLE_USERS_BY_ROLE as SAMPLE_USERS } from "./config/quickRoles";
 
 export interface UserProfile {
   user_id: string;
@@ -37,41 +39,9 @@ export interface SessionProfile {
   started: string;
 }
 
-const SAMPLE_USERS: Record<string, { user_id: string; name: string; role_id: string; job_title: string }> = {
-  ADMIN: {
-    user_id: "admin",
-    name: "Suresh Hegde",
-    role_id: "ADMIN",
-    job_title: "System Administrator",
-  },
-  RECEPTION: {
-    user_id: "reception_01",
-    name: "Pooja Kulkarni",
-    role_id: "RECEPTION",
-    job_title: "Reception Desk Lead",
-  },
-  DOCTOR: {
-    user_id: "doctor_01",
-    name: "Dr. Anita Desai",
-    role_id: "DOCTOR",
-    job_title: "Senior Doctor · BAMS, MD",
-  },
-  SUPERVISOR: {
-    user_id: "supervisor_01",
-    name: "Dr. Sandeep Joshi",
-    role_id: "SUPERVISOR",
-    job_title: "Panchakarma Supervisor",
-  },
-  THERAPIST: {
-    user_id: "therapist_01",
-    name: "Ramesh Naik",
-    role_id: "THERAPIST",
-    job_title: "Senior Panchakarma Therapist",
-  },
-};
-
 function MainContent() {
   const { showToast } = useToast();
+  const { tr } = useLanguage();
 
   const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
 
@@ -89,17 +59,31 @@ function MainContent() {
 
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [lang, setLang] = useState<string>(getLanguagePreference());
+  const { lang, setLang } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
 
   // Live status & Offline queue
   const [liveStatus, setLiveStatus] = useState<ConnectionStatus>("connected");
   const [notSyncedCount, setNotSyncedCount] = useState<number>(0);
 
-  // Presenter Mode
+  // Presenter / Demo Mode (defaults on when server quick_login_allowed=true unless explicitly turned off)
   const [isPresenterMode, setIsPresenterMode] = useState<boolean>(() => {
-    return localStorage.getItem("ayursutra_presenter_mode") === "true";
+    return localStorage.getItem("ayursutra_presenter_mode") !== "false";
   });
+  const [serverQuickLoginAllowed, setServerQuickLoginAllowed] = useState<boolean>(false);
+
+  useEffect(() => {
+    fetch(`${apiBase}/health/mode`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.quick_login_allowed === "boolean") {
+          setServerQuickLoginAllowed(d.quick_login_allowed);
+        }
+      })
+      .catch(() => setServerQuickLoginAllowed(false));
+  }, [apiBase]);
+
+  const effectivePresenterQuickSwitch = isPresenterMode && serverQuickLoginAllowed;
 
   const deviceId = "DEV-DESK-01";
   const deviceToken = "dev_desk_secret_token_123";
@@ -125,17 +109,20 @@ function MainContent() {
   const [showInactivityWarning, setShowInactivityWarning] = useState(false);
   const lastActivityTimeRef = useRef<number>(Date.now());
 
-  // Listen to Presenter Mode changes in storage
+  // Listen to Presenter Mode changes in storage & same-tab toggle event
   useEffect(() => {
     const handleStorage = () => {
-      setIsPresenterMode(localStorage.getItem("ayursutra_presenter_mode") === "true");
+      setIsPresenterMode(localStorage.getItem("ayursutra_presenter_mode") !== "false");
     };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener("ayursutra-presenter-change", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("ayursutra-presenter-change", handleStorage);
+    };
   }, []);
 
   const handleLanguageChange = (newLang: string) => {
-    setLanguagePreference(newLang);
     setLang(newLang);
   };
 
@@ -382,25 +369,20 @@ function MainContent() {
     }
   };
 
-  // Presenter Mode Role Switcher
-  const handleSwitchRole = (newRole: string) => {
-    if (!isPresenterMode) return;
-    const target = SAMPLE_USERS[newRole];
-    if (target && currentUser) {
-      setCurrentUser({
-        ...currentUser,
-        user_id: target.user_id,
-        name: target.name,
-        role_id: target.role_id,
-        job_title: target.job_title,
-      });
-      showToast(`Switched view to ${target.name} (${target.job_title})`, "info");
-    }
+  // Quick Switch requires real backend authentication in Presenter/Demo environments
+  const handleQuickSwitchAccount = async (role: QuickLoginRole) => {
+    if (!effectivePresenterQuickSwitch) return;
+    setShowSwitchUserModal(false);
+    setSwitchError(null);
+    await handleSignIn(role.user_id, role.pin);
   };
 
   const handlePatientSearch = (query: string) => {
-    setSearchQuery(query);
-    showToast(`Searching for patient "${query}"…`, "info");
+    const trimmed = query.trim();
+    setSearchQuery(trimmed);
+    if (trimmed) {
+      showToast(`Searching for patient "${trimmed}"…`, "info");
+    }
   };
 
   return (
@@ -413,6 +395,7 @@ function MainContent() {
           selectedLang={lang}
           onLanguageChange={handleLanguageChange}
           hospitalName="AyurSutra"
+          showQuickRoles={effectivePresenterQuickSwitch}
         />
       ) : (
         <>
@@ -422,28 +405,55 @@ function MainContent() {
             onLanguageChange={handleLanguageChange}
             onLogout={handleLogout}
             onPatientSearch={handlePatientSearch}
-            isPresenterMode={isPresenterMode}
-            onSwitchRole={handleSwitchRole}
+            isPresenterMode={effectivePresenterQuickSwitch}
+            onQuickSwitchAccount={effectivePresenterQuickSwitch ? handleQuickSwitchAccount : undefined}
             liveStatus={liveStatus}
             notSyncedCount={notSyncedCount}
             hospitalName="AyurSutra"
           />
 
-          {/* Quick Switch User Button on Tablets */}
-          <div className="max-w-7xl w-full mx-auto px-4 pt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowSwitchUserModal(true)}
-              className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-muted)] hover:text-[var(--color-text)] flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Fast Switch User</span>
-            </button>
-          </div>
+          {/* Quick User Switch Bar + Fast Switch Modal trigger: visible when server allows quick_login_allowed */}
+          {effectivePresenterQuickSwitch && (
+            <div className="max-w-7xl w-full mx-auto px-4 pt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)] mr-1">
+                  {tr("auth.quick_switch", "Quick User Switch:")}
+                </span>
+                {QUICK_LOGIN_ROLES.map((role) => {
+                  const isActive = currentUser.user_id === role.user_id;
+                  return (
+                    <button
+                      key={role.role_id}
+                      type="button"
+                      disabled={authLoading || isActive}
+                      onClick={() => void handleQuickSwitchAccount(role)}
+                      title={`${role.name} (${role.user_id})`}
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                        isActive
+                          ? "bg-[var(--color-action)] text-[var(--color-action-text)] border-[var(--color-action)] cursor-default"
+                          : "border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-muted)] hover:text-[var(--color-text)] hover:border-[var(--color-action)]/60"
+                      }`}
+                    >
+                      {tr(`role.${role.role_id}`, role.label)}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSwitchUserModal(true)}
+                className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-muted)] hover:text-[var(--color-text)] flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{tr("auth.fast_switch_user", "Fast Switch / PIN")}</span>
+              </button>
+            </div>
+          )}
 
           <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-4">
             <RoleHomeScreenRouter
               currentRole={currentUser.role_id}
+              userId={currentUser.user_id}
               userName={currentUser.name}
               searchQuery={searchQuery}
               apiBase={apiBase}
@@ -553,14 +563,14 @@ function MainContent() {
             </div>
           )}
 
-          {/* Fast Switch User Modal on Tablets (PRD Section 7.5: Large PIN pad, < 5s) */}
-          {showSwitchUserModal && (
+          {/* Fast Switch User Modal (Presenter Mode only) */}
+          {effectivePresenterQuickSwitch && showSwitchUserModal && (
             <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
               <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border)]">
                   <div>
-                    <h3 className="font-bold text-sm text-[var(--color-text)]">Fast User Switch</h3>
-                    <p className="text-[11px] text-[var(--color-muted)]">Room terminal quick switch under 5 seconds</p>
+                    <h3 className="font-bold text-sm text-[var(--color-text)]">{tr("auth.fast_user_switch_title", "Fast User Switch")}</h3>
+                    <p className="text-[11px] text-[var(--color-muted)]">{tr("auth.fast_user_switch_sub", "Room terminal quick switch under 5 seconds")}</p>
                   </div>
                   <button onClick={() => setShowSwitchUserModal(false)} className="p-1 rounded-lg text-[var(--color-muted)]">
                     <X className="w-4 h-4" />
@@ -573,9 +583,33 @@ function MainContent() {
                   </div>
                 )}
 
-                <form onSubmit={handleSwitchUserSubmit} className="space-y-3 text-xs">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+                    {tr("auth.one_click_switch", "One-Click Role Switch")}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {QUICK_LOGIN_ROLES.map((role) => (
+                      <button
+                        key={role.role_id}
+                        type="button"
+                        disabled={switchLoading || authLoading}
+                        onClick={() => void handleQuickSwitchAccount(role)}
+                        className={`text-left px-2.5 py-2 rounded-xl border text-xs transition-all cursor-pointer last:col-span-2 ${
+                          currentUser.role_id === role.role_id
+                            ? "border-[var(--color-action)] bg-[var(--color-action)]/10 font-bold text-[var(--color-text)]"
+                            : "border-[var(--color-border)] bg-[var(--color-raised)] hover:border-[var(--color-action)]/60 text-[var(--color-text)]"
+                        }`}
+                      >
+                        <div className="font-bold">{tr(`role.${role.role_id}`, role.label)}</div>
+                        <div className="text-[10px] text-[var(--color-muted)] truncate">{role.name}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <form onSubmit={handleSwitchUserSubmit} className="space-y-3 text-xs pt-2 border-t border-[var(--color-border)]">
                   <div>
-                    <label className="block font-semibold mb-1">Staff ID</label>
+                    <label className="block font-semibold mb-1">{tr("auth.staff_id", "Staff ID")}</label>
                     <input
                       type="text"
                       required
@@ -587,7 +621,7 @@ function MainContent() {
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1">PIN or Password</label>
+                    <label className="block font-semibold mb-1">{tr("auth.pin_or_password", "PIN or Password")}</label>
                     <input
                       type="password"
                       required
@@ -622,14 +656,14 @@ function MainContent() {
                       onClick={() => setShowSwitchUserModal(false)}
                       className="px-4 py-2 rounded-xl border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]"
                     >
-                      Cancel
+                      {tr("common.cancel", "Cancel")}
                     </button>
                     <button
                       type="submit"
                       disabled={switchLoading}
                       className="px-4 py-2 bg-[var(--color-action)] text-[var(--color-action-text)] rounded-xl font-bold hover:brightness-95 shadow-xs cursor-pointer disabled:opacity-50"
                     >
-                      {switchLoading ? "Switching..." : "Switch User"}
+                      {switchLoading ? tr("auth.switching", "Switching...") : tr("auth.switch_user", "Switch User")}
                     </button>
                   </div>
                 </form>
@@ -642,12 +676,27 @@ function MainContent() {
   );
 }
 
+function LanguageAwareApp() {
+  const [lang, setLang] = useState<string>(getLanguagePreference());
+
+  const handleLanguageChange = (newLang: string) => {
+    setLanguagePreference(newLang);
+    setLang(newLang);
+  };
+
+  return (
+    <LanguageProvider lang={lang} onLanguageChange={handleLanguageChange}>
+      <MainContent />
+    </LanguageProvider>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
         <SizeClassProvider>
-          <MainContent />
+          <LanguageAwareApp />
         </SizeClassProvider>
       </ToastProvider>
     </ThemeProvider>

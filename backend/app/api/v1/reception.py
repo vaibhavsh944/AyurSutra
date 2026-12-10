@@ -55,6 +55,7 @@ from backend.app.services.id_service import generate_uhid
 from backend.app.services.live_channel import live_manager
 from backend.app.services.name_service import build_phonetic_key, transliterate_indic_to_latin
 from backend.app.services.visit_service import (
+    DuplicateActiveVisitError,
     create_visit,
     get_token_colour,
     get_token_symbol,
@@ -75,8 +76,10 @@ class OnlineArrivalItem(BaseModel):
     gender: str
     age: int | None
     phone_masked: str
+    source_channel: str
     department_code: str
     department_name: str
+    requested_date: str | None
     preferred_date: str | None
     symptom_category: str
     status: str
@@ -128,11 +131,15 @@ class AtomicCheckInRequest(BaseModel):
         None, description="Existing UHID if patient is returning or linked from duplicate match"
     )
     duplicate_override_reason: str | None = Field(
-        None, description="Mandatory reason if duplicate score was >= 80 but creating separate UHID"
+        None, description="Mandatory reason if duplicate score was >= 80 or same-day encounter override"
+    )
+    allow_duplicate_encounter: bool = Field(
+        False, description="Allow creating a second same-day OPD visit with audit reason"
     )
     service_code: str = Field("OPD_GENERAL", description="Service requested")
     department_code: str = Field("KAYACHIKITSA", description="OPD Department")
     doctor_id: str | None = Field(None, description="Specific doctor user_id or None for pool")
+    assigned_doctor_id: str | None = Field(None, description="Specific doctor user_id or None for pool")
     payment_category_code: str = Field("SELF_PAY", description="Payment category code (e.g., SELF_PAY)")
     counter_code: str = Field("C1", description="Reception counter code (e.g., C1)")
 
@@ -266,8 +273,10 @@ def get_online_arrivals(
                 gender=gender,
                 age=age,
                 phone_masked=mask_phone(phone),
+                source_channel=r.source_channel or "LAN_KIOSK",
                 department_code=dept_code,
                 department_name=dept_name,
+                requested_date=r.requested_date.isoformat() if r.requested_date else None,
                 preferred_date=r.requested_date.isoformat() if r.requested_date else None,
                 symptom_category=symp,
                 status=r.status,
@@ -293,7 +302,7 @@ def screen_duplicate_endpoint(
 ):
     """Run Phase 1 duplicate scoring engine on intake candidate (PRD Section 8.3 & Section 5.3)."""
     # Fetch candidate patients from db
-    patients = db.execute(select(Patient).limit(200)).scalars().all()
+    patients = db.execute(select(Patient).where(Patient.voided_at.is_(None)).limit(500)).scalars().all()
 
     highest_score = 0
     matches: list[DuplicateMatchItem] = []
@@ -316,6 +325,13 @@ def screen_duplicate_endpoint(
             village_name=req.village_name,
             father_husband_name=req.father_husband_name,
         )
+        # Boost exact phone match when provided directly from walk-in screen
+        if req.phone and cand_phone:
+            clean_req = "".join(ch for ch in req.phone if ch.isdigit())[-10:]
+            clean_cand = "".join(ch for ch in cand_phone if ch.isdigit())[-10:]
+            if clean_req and clean_req == clean_cand:
+                signals["phone_exact"] = max(signals.get("phone_exact", 0), 50)
+                score = max(score, 85 if score >= 35 else 75)
 
         if score > highest_score:
             highest_score = score
@@ -497,22 +513,79 @@ def atomic_check_in_endpoint(
 
     # Step 4: Call Phase 1 create_visit for atomic Visit ID and daily counter token
     user_perms = get_permissions_for_role(db, user.role_id)
-    visit = create_visit(
-        db=db,
-        patient_uhid=patient_uhid,
-        service_code=req.service_code,
-        visit_type="OPD",
-        payment_category_code=req.payment_category_code,
-        counter_code=req.counter_code,
-        user_id=user.user_id,
-        device_id=device.id,
-        user_permissions=user_perms,
-        who_answered="PATIENT",
-        patient_kind="NEW" if not req.link_existing_uhid else "RETURNING",
+    selected_doc_id = req.assigned_doctor_id or req.doctor_id
+    dept_service_map = {
+        "PANCHAKARMA": "OPD_PANCHAKARMA",
+        "SHALYA_TANTRA": "OPD_SHALYA",
+        "KAYACHIKITSA": "OPD_KAYA_CHIKITSA",
+    }
+    effective_service = (
+        dept_service_map.get(req.department_code, req.service_code)
+        if req.service_code == "OPD_GENERAL" and req.department_code in dept_service_map
+        else req.service_code
     )
+    try:
+        visit = create_visit(
+            db=db,
+            patient_uhid=patient_uhid,
+            service_code=effective_service,
+            visit_type="OPD",
+            payment_category_code=req.payment_category_code,
+            counter_code=req.counter_code,
+            user_id=user.user_id,
+            device_id=device.id,
+            user_permissions=user_perms,
+            who_answered="PATIENT",
+            patient_kind="NEW" if not req.link_existing_uhid else "RETURNING",
+            department_code=req.department_code,
+            assigned_doctor_id=selected_doc_id,
+            check_duplicate_active=True,
+            allow_duplicate_encounter=req.allow_duplicate_encounter,
+            duplicate_override_reason=req.duplicate_override_reason,
+        )
+    except DuplicateActiveVisitError as dv:
+        ex = dv.existing_visit
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "ACTIVE_VISIT_EXISTS",
+                "message": str(dv),
+                "existing_visit_id": ex.visit_id,
+                "existing_token_display": f"{ex.token_series if ex.token_series != 'MAIN' else 'T'}-{ex.token_number:02d}",
+                "existing_status": ex.status,
+                "existing_department": ex.department_code or ex.service_code,
+                "existing_doctor_name": dv.doctor_name or "Pool / Duty Physician",
+            },
+        ) from dv
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    # Step 5: Mark pre-registration as checked in
+    # Step 5: Mark pre-registration as checked in and link minted/existing UHID back to patient app
     prereg.status = "VERIFIED_CHECKED_IN"
+    prereg.linked_uhid = patient_uhid
+    prereg.verified_by = user.id
+    prereg.verified_at = datetime.now(UTC)
+
+    if prereg.family_member_id:
+        member_row = db.execute(
+            select(PatientFamilyMember).where(PatientFamilyMember.id == prereg.family_member_id)
+        ).scalar_one_or_none()
+        if member_row:
+            member_row.linked_uhid = patient_uhid
+            member_row.prereg_id = prereg.id
+    elif prereg.family_group_id:
+        family_members = db.execute(
+            select(PatientFamilyMember).where(
+                PatientFamilyMember.family_group_id == prereg.family_group_id,
+                PatientFamilyMember.voided_at.is_(None),
+            )
+        ).scalars().all()
+        for fm in family_members:
+            if fm.full_name.strip().lower() == name.strip().lower():
+                fm.linked_uhid = patient_uhid
+                fm.prereg_id = prereg.id
+                prereg.family_member_id = fm.id
+                break
 
     # Step 6: Audit log event
     sync_log_event(
@@ -540,9 +613,10 @@ def atomic_check_in_endpoint(
     token_symbol = get_token_symbol(visit.token_number)
     dept_name = DEPARTMENT_NAMES.get(req.department_code, req.department_code)
     room_number = ROOM_ASSIGNMENTS.get(req.department_code, "OPD Room 101")
-    doctor_name = "Dr. Shweta Patil, BAMS, MD (Ayu)"
-    if req.doctor_id:
-        doctor_name = f"Doctor ({req.doctor_id})"
+    doctor_name = "OPD Duty Physician"
+    if visit.assigned_doctor_id:
+        assigned_doc = db.execute(select(AppUser).where(AppUser.user_id == visit.assigned_doctor_id)).scalar_one_or_none()
+        doctor_name = assigned_doc.name if assigned_doc else visit.assigned_doctor_id
 
     token_display = f"T-{visit.token_number:03d}"
     checked_in_at = datetime.now(timezone.utc).isoformat()
@@ -580,6 +654,89 @@ def atomic_check_in_endpoint(
     )
 
 
+# --- Booking Reference Lookup Endpoint ---
+
+class BookingLookupResponse(BaseModel):
+    found: bool
+    prereg_id: str | None = None
+    booking_ref: str | None = None
+    patient_name: str | None = None
+    gender: str | None = None
+    age: int | None = None
+    phone_masked: str | None = None
+    source_channel: str | None = None
+    department_code: str | None = None
+    department_name: str | None = None
+    preferred_date: str | None = None
+    status: str | None = None
+    is_checked_in: bool = False
+
+
+@router.get("/lookup-booking/{booking_ref}", response_model=BookingLookupResponse)
+def lookup_booking_by_ref(
+    booking_ref: str,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(
+        require_permission("prereg:view", "queue:view", "patient:search")
+    ),
+):
+    """Look up any preregistration by booking reference — used by QR scanner at reception.
+
+    Returns patient details regardless of status (SUBMITTED, ARRIVED_LOBBY, VERIFIED_CHECKED_IN, etc.)
+    so the receptionist can see who is presenting even if they already checked in.
+    """
+    ref = booking_ref.strip().upper()
+    record = db.execute(
+        select(PatientPreregistration).where(PatientPreregistration.booking_ref == ref)
+    ).scalar_one_or_none()
+
+    if not record:
+        return BookingLookupResponse(found=False)
+
+    patient_name = "Walk-in Patient"
+    gender = "Unknown"
+    age = None
+    phone = record.mobile_phone
+
+    if record.family_member_id:
+        member = db.execute(
+            select(PatientFamilyMember).where(PatientFamilyMember.id == record.family_member_id)
+        ).scalar_one_or_none()
+        if member:
+            patient_name = member.full_name
+            gender = member.gender or "Unknown"
+            age = member.age_years
+    elif record.payload_jsonb:
+        patient_name = (
+            record.payload_jsonb.get("full_name")
+            or record.payload_jsonb.get("name")
+            or "Patient"
+        )
+        gender = record.payload_jsonb.get("gender") or "Unknown"
+        age = record.payload_jsonb.get("age_years") or record.payload_jsonb.get("age")
+
+    dept_code = record.payload_jsonb.get("department_code", "KAYACHIKITSA") if record.payload_jsonb else "KAYACHIKITSA"
+    dept_name = DEPARTMENT_NAMES.get(dept_code, dept_code)
+
+    is_checked_in = record.status in ("VERIFIED_CHECKED_IN", "CHECKED_IN", "IN_CONSULTATION", "COMPLETED")
+
+    return BookingLookupResponse(
+        found=True,
+        prereg_id=str(record.id),
+        booking_ref=record.booking_ref,
+        patient_name=patient_name,
+        gender=gender,
+        age=age,
+        phone_masked=mask_phone(phone) if phone else "***",
+        source_channel=record.source_channel or "LAN_KIOSK",
+        department_code=dept_code,
+        department_name=dept_name,
+        preferred_date=record.requested_date.isoformat() if record.requested_date else None,
+        status=record.status,
+        is_checked_in=is_checked_in,
+    )
+
+
 # --- Waiting Room TV Display Endpoint ---
 
 @display_router.get("/opd-queue/{department_code}", response_model=OpdQueueTvResponse)
@@ -596,7 +753,7 @@ def get_opd_queue_tv_display(
     dept_code = department_code.upper()
     dept_name = DEPARTMENT_NAMES.get(dept_code, f"Department of {dept_code.title()}")
     room_number = ROOM_ASSIGNMENTS.get(dept_code, "OPD Room 101")
-    doctor_name = "Dr. Shweta Patil, BAMS, MD (Ayu)"
+    doctor_name = "OPD Duty Physician"
 
     # Query active visits for today
     today = date.today()
@@ -608,6 +765,7 @@ def get_opd_queue_tv_display(
             .where(
                 Visit.check_in_time >= start_of_today,
                 Visit.check_in_time <= end_of_today,
+                Visit.voided_at.is_(None),
                 Visit.status.in_(["CHECKED_IN", "WAITING", "IN_CONSULTATION", "CALLED"]),
             )
             .order_by(Visit.token_number.asc())
@@ -616,6 +774,12 @@ def get_opd_queue_tv_display(
         .scalars()
         .all()
     )
+
+    doc_ids = {v.consulting_doctor_id or v.assigned_doctor_id for v in visits if (v.consulting_doctor_id or v.assigned_doctor_id)}
+    doc_names: dict[str, str] = {}
+    if doc_ids:
+        for u in db.scalars(select(AppUser).where(AppUser.user_id.in_(doc_ids))).all():
+            doc_names[u.user_id] = u.name
 
     now = datetime.now(timezone.utc)
     now_serving: TvTokenItem | None = None
@@ -640,13 +804,16 @@ def get_opd_queue_tv_display(
         else:
             timer_status = "NORMAL"
 
+        v_doc_id = v.consulting_doctor_id or v.assigned_doctor_id
+        v_doc_name = doc_names.get(v_doc_id, doctor_name) if v_doc_id else doctor_name
+
         item = TvTokenItem(
             token_number=v.token_number,
             token_display=t_disp,
             token_colour=token_col,
             token_symbol=token_sym,
             room_number=room_number,
-            doctor_name=doctor_name,
+            doctor_name=v_doc_name,
             wait_minutes=wait_mins,
             timer_status=timer_status,
         )

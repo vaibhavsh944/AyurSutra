@@ -268,3 +268,84 @@ class DpdpRightsRequest(Base, StandardModelMixin):
         Text,
         nullable=True,
     )
+
+
+class PatientPrakritiIntake(Base, StandardModelMixin):
+    """Patient-submitted pre-consultation NIMHANS Prakriti questionnaire responses."""
+
+    __tablename__ = "patient_prakriti_intake"
+    __table_args__ = (
+        CheckConstraint(
+            "who_answered IN ('PATIENT', 'ATTENDANT')",
+            name="chk_prakriti_intake_who_answered",
+        ),
+    )
+
+    prereg_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("patient_preregistration.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    created_by: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="system",
+        server_default="system",
+        index=True,
+    )
+    updated_by: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="system",
+        server_default="system",
+    )
+    visit_id: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+    )
+    uhid: Mapped[str | None] = mapped_column(
+        String(32),
+        nullable=True,
+    )
+    form_version: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="NIMHANS_BPI_V1",
+        server_default="NIMHANS_BPI_V1",
+    )
+    answers: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+    )
+    who_answered: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+    )
+    acute_illness: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    language: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default="en",
+        server_default="en",
+    )
+    is_consumed: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    consumed_by: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )

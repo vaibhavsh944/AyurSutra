@@ -81,6 +81,9 @@ class Visit(Base, StandardModelMixin):
     consulting_doctor_id: Mapped[str | None] = mapped_column(
         String(64), ForeignKey("app_user.user_id"), nullable=True, index=True
     )
+    department_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    duplicate_override_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    reassignment_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
 
     timing: Mapped["RegistrationTiming | None"] = relationship(
         "RegistrationTiming", back_populates="visit", uselist=False

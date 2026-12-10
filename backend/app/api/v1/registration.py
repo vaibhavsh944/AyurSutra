@@ -32,6 +32,7 @@ from backend.app.schemas.registration import (
     ConsentRecordRequest,
     ConsentWithdrawRequest,
     ContactAddRequest,
+    DoctorReassignRequest,
     PatientCreate,
     PatientDemographicUpdate,
     PatientDetailResponse,
@@ -65,9 +66,11 @@ from backend.app.services.permission import (
 )
 from backend.app.services.print_service import execute_print
 from backend.app.services.visit_service import (
+    DuplicateActiveVisitError,
     create_visit,
     get_live_queue,
     mark_left_without_seen,
+    reassign_visit_doctor,
 )
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -591,10 +594,18 @@ def record_patient_consent_endpoint(
 ) -> dict[str, Any]:
     """Record patient or attendant consent grant or refusal (PRD Section 4.5)."""
     user, _, device = auth
+    patient_row = db.scalars(
+        select(Patient).where(Patient.uhid == uhid.strip().upper(), Patient.voided_at.is_(None))
+    ).first()
+    if not patient_row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Patient '{uhid}' not found. Please verify the UHID or register the patient first.",
+        )
 
     rec = record_consent(
         db=db,
-        uhid=uhid,
+        uhid=patient_row.uhid,
         consent_type=body.consent_type,
         form_version_id=body.form_version_id,
         language=body.language,
@@ -697,19 +708,45 @@ def check_in_visit_endpoint(
             flow_started_at=body.flow_started_at,
             check_in_pressed_at=body.check_in_pressed_at,
             patient_kind=body.patient_kind,
+            department_code=body.department_code,
+            assigned_doctor_id=body.assigned_doctor_id,
+            check_duplicate_active=True,
+            allow_duplicate_encounter=body.allow_duplicate_encounter,
+            duplicate_override_reason=body.duplicate_override_reason,
         )
+    except DuplicateActiveVisitError as dv:
+        ex = dv.existing_visit
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "ACTIVE_VISIT_EXISTS",
+                "message": str(dv),
+                "existing_visit_id": ex.visit_id,
+                "existing_token_number": ex.token_number,
+                "existing_token_display": f"{ex.token_series if ex.token_series != 'MAIN' else 'T'}-{ex.token_number:02d}",
+                "existing_status": ex.status,
+                "existing_department": ex.department_code or ex.service_code,
+                "existing_doctor_id": ex.assigned_doctor_id,
+                "existing_doctor_name": dv.doctor_name or "Pool / Duty Physician",
+            },
+        ) from dv
     except PermissionError as pe:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(pe)) from pe
     except ValueError as ve:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve)) from ve
 
-    # Fetch patient details for slip
+    # Fetch patient & assigned doctor details for slip
     patient = db.scalars(select(Patient).where(Patient.uhid == body.patient_uhid)).first()
     assert patient is not None
 
+    assigned_doc_name = None
+    if visit.assigned_doctor_id:
+        doc_obj = db.scalars(select(AppUser).where(AppUser.user_id == visit.assigned_doctor_id)).first()
+        assigned_doc_name = doc_obj.name if doc_obj else visit.assigned_doctor_id
+
     service_obj = db.scalars(select(Service).where(Service.code == body.service_code)).first()
     service_name = service_obj.name_en if service_obj else body.service_code
-    next_place = service_obj.next_place_en if service_obj else "Consultation Room"
+    next_place = assigned_doc_name or (service_obj.next_place_en if service_obj else "Consultation Room")
 
     # Render Thermal Slip 80mm
     slip_data = {
@@ -747,11 +784,48 @@ def check_in_visit_endpoint(
         token_colour=visit.token_colour,
         token_symbol=visit.token_symbol,
         service_code=visit.service_code,
+        department_code=visit.department_code,
+        assigned_doctor_id=visit.assigned_doctor_id,
+        assigned_doctor_name=assigned_doc_name,
         status=visit.status,
         check_in_time=visit.check_in_time.isoformat(),
         slip_pdf_base64=print_res.pdf_base64,
         slip_raw_text=print_res.raw_text,
     )
+
+
+@router.post("/visits/{visit_id}/reassign-doctor", summary="Reassign doctor/department on active visit with reason")
+def reassign_doctor_endpoint(
+    visit_id: str,
+    body: DoctorReassignRequest,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, LoginSession, Device] = Depends(require_permission("visit:reassign_doctor")),
+) -> dict[str, Any]:
+    user, _, device = auth
+    try:
+        visit = reassign_visit_doctor(
+            db=db,
+            visit_id=visit_id,
+            assigned_doctor_id=body.assigned_doctor_id,
+            department_code=body.department_code,
+            reason=body.reason,
+            user_id=user.user_id,
+            device_id=device.id,
+        )
+        db.commit()
+        doc_name = None
+        if visit.assigned_doctor_id:
+            doc = db.scalars(select(AppUser).where(AppUser.user_id == visit.assigned_doctor_id)).first()
+            doc_name = doc.name if doc else visit.assigned_doctor_id
+        return {
+            "status": "success",
+            "visit_id": visit.visit_id,
+            "assigned_doctor_id": visit.assigned_doctor_id,
+            "assigned_doctor_name": doc_name or "OPD Duty Physician",
+            "department_code": visit.department_code,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
 
 @router.post("/visits/{visit_id}/left", summary="Mark patient left without seen")
@@ -855,9 +929,15 @@ def reprint_visit_slip_endpoint(
 def get_live_queue_endpoint(
     service_code: str | None = Query(None, description="Optional service filter"),
     counter_code: str | None = Query(None, description="Optional counter filter"),
+    include_all_today: bool = Query(False, description="Include in-consultation and completed visits"),
     db: Session = Depends(get_sync_db),
     auth: tuple[AppUser, LoginSession, Device] = Depends(require_permission("queue:view")),
 ) -> list[QueueItemResponse]:
     """Retrieve today's active visits on live queue sorted by priority then token."""
-    queue = get_live_queue(db, service_code=service_code, counter_code=counter_code)
+    queue = get_live_queue(
+        db,
+        service_code=service_code,
+        counter_code=counter_code,
+        include_all_today=include_all_today,
+    )
     return [QueueItemResponse(**item) for item in queue]

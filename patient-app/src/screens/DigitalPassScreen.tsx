@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle, ShieldCheck, Printer, ArrowRight, RotateCcw, Activity, Building2 } from "lucide-react";
+import { CheckCircle, ShieldCheck, Printer, RotateCcw, Activity, ClipboardCheck } from "lucide-react";
 import { SHARED_TRANSLATIONS } from "@ayursutra/shared-i18n";
 import { AudioPlayButton } from "../components/AudioPlayButton";
 import { ZeroPiiQrCode } from "../components/ZeroPiiQrCode";
@@ -11,6 +11,7 @@ interface DigitalPassScreenProps {
   passData: PreregistrationResponse;
   onGoHome: () => void;
   onViewQueue: () => void;
+  onStartWellnessIntake?: () => void;
   isKioskMode?: boolean;
 }
 
@@ -20,6 +21,7 @@ export const DigitalPassScreen: React.FC<DigitalPassScreenProps> = ({
   passData,
   onGoHome,
   onViewQueue,
+  onStartWellnessIntake,
   isKioskMode = false,
 }) => {
   const t = (key: string, defaultText: string) =>
@@ -91,6 +93,17 @@ export const DigitalPassScreen: React.FC<DigitalPassScreenProps> = ({
 
         {/* Action Buttons */}
         <div className="space-y-2 pt-2 print:hidden">
+          {onStartWellnessIntake && (
+            <button
+              type="button"
+              onClick={onStartWellnessIntake}
+              className="w-full py-3 px-4 bg-emerald-700 text-white rounded-xl font-bold text-xs sm:text-sm hover:bg-emerald-800 active:scale-[0.99] shadow-sm transition-all flex items-center justify-center gap-2"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              <span>{t("pass.wellness_intake", "Complete Pre-Visit Wellness Questionnaire (21 Qs)")}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onViewQueue}

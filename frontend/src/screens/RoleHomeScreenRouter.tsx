@@ -5,6 +5,8 @@ import { DoctorHomeScreen } from "./DoctorHomeScreen";
 import { SupervisorHomeScreen } from "./SupervisorHomeScreen";
 import { TherapistHomeScreen } from "./TherapistHomeScreen";
 import { ReceptionHomeScreen } from "./ReceptionHomeScreen";
+import { DieticianHomeScreen } from "./DieticianHomeScreen";
+import { NurseHomeScreen } from "./NurseHomeScreen";
 
 export const FIVE_ROLES = [
   "ADMIN",
@@ -12,6 +14,8 @@ export const FIVE_ROLES = [
   "DOCTOR",
   "SUPERVISOR",
   "THERAPIST",
+  "DIETICIAN",
+  "NURSE",
 ] as const;
 
 export const ALL_ROLES = FIVE_ROLES;
@@ -20,6 +24,7 @@ export type SupportedRole = (typeof FIVE_ROLES)[number];
 
 interface RoleHomeScreenRouterProps {
   currentRole: string;
+  userId?: string;
   userName?: string;
   searchQuery?: string;
   apiBase?: string;
@@ -28,23 +33,28 @@ interface RoleHomeScreenRouterProps {
 
 export const RoleHomeScreenRouter: React.FC<RoleHomeScreenRouterProps> = ({
   currentRole,
+  userId = "",
   userName = "Staff Member",
   searchQuery,
-  apiBase,
-  deviceHeaders,
+  apiBase = "/api/v1",
+  deviceHeaders = {},
 }) => {
   // Render authorized role screen
   switch (currentRole) {
     case "ADMIN":
-      return <AdminHomeScreen />;
+      return <AdminHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     case "DOCTOR":
-      return <DoctorHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} />;
+      return <DoctorHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} userId={userId} userName={userName} />;
     case "SUPERVISOR":
-      return <SupervisorHomeScreen />;
+      return <SupervisorHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     case "THERAPIST":
-      return <TherapistHomeScreen userName={userName} />;
+      return <TherapistHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     case "RECEPTION":
       return <ReceptionHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} />;
+    case "DIETICIAN":
+      return <DieticianHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
+    case "NURSE":
+      return <NurseHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     default:
       return (
         <div className="p-8 max-w-md mx-auto rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] shadow-lg space-y-4 text-center mt-12">

@@ -52,6 +52,9 @@ class CourseProposalResponse(BaseModel):
     sessions: list[ProposedSessionItem]
     feasible: bool
     blocking_reason: str | None = None
+    partial_scheduled: bool = False
+    scheduled_count: int = 0
+    unscheduled_sittings: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class EditSessionRequest(BaseModel):
@@ -80,6 +83,16 @@ class NeedsSchedulingItem(BaseModel):
     procedure_name: str
     total_sittings: int
     created_at: datetime.datetime
+    doctor_name: str | None = None
+    priority: str = "ROUTINE"
+    frequency: str = "DAILY"
+    preferred_start_date: datetime.date | None = None
+    preferred_window: str = "MORNING"
+    supervisor_notes: str | None = None
+    clarification_notes: str | None = None
+    status: str = "PROPOSED"
+    scheduled_sittings: int = 0
+    patient_availability: dict[str, Any] | None = None
 
 
 class FeasibleSlotItem(BaseModel):

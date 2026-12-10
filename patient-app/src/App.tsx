@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Bot } from "lucide-react";
 import { Header } from "./components/Header";
 import { AuthScreen } from "./screens/AuthScreen";
 import { FamilyHubScreen } from "./screens/FamilyHubScreen";
@@ -8,7 +9,11 @@ import { PreBookingScreen } from "./screens/PreBookingScreen";
 import { DigitalPassScreen } from "./screens/DigitalPassScreen";
 import { LiveTokenScreen } from "./screens/LiveTokenScreen";
 import { DpdpRightsScreen } from "./screens/DpdpRightsScreen";
-import { patientApi, FamilyMember, PreregistrationResponse } from "./services/api";
+import { TherapyScheduleScreen } from "./screens/TherapyScheduleScreen";
+import { CareSummaryScreen } from "./screens/CareSummaryScreen";
+import { PrakritiIntakeWizard } from "./features/prakriti/PrakritiIntakeWizard";
+import { PatientFaqDrawer } from "./features/assistant/PatientFaqDrawer";
+import { patientApi, DashboardBooking, FamilyMember, PreregistrationResponse } from "./services/api";
 import { audioService } from "./services/audio";
 
 export type ScreenState =
@@ -19,7 +24,13 @@ export type ScreenState =
   | "prebooking"
   | "digital_pass"
   | "live_token"
-  | "dpdp_rights";
+  | "dpdp_rights"
+  | "prakriti_intake"
+  | "panchakarma_schedule"
+  | "care_summary";
+
+const LAST_PASS_KEY = "ayursutra_patient_last_pass";
+const LAST_SCREEN_KEY = "ayursutra_patient_screen";
 
 export function App() {
   const [currentLang, setCurrentLang] = useState<string>(() => {
@@ -34,9 +45,27 @@ export function App() {
 
   const [screen, setScreen] = useState<ScreenState>("auth");
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
+  const [recentBookings, setRecentBookings] = useState<DashboardBooking[]>([]);
   const [selectedMember, setSelectedMember] = useState<Partial<FamilyMember> | null>(null);
   const [consentSnapshot, setConsentSnapshot] = useState<any>(null);
-  const [currentPass, setCurrentPass] = useState<PreregistrationResponse | null>(null);
+  const [currentPass, setCurrentPass] = useState<PreregistrationResponse | null>(() => {
+    try {
+      const saved = localStorage.getItem(LAST_PASS_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [intakePreregId, setIntakePreregId] = useState<string | null>(null);
+  const [faqOpen, setFaqOpen] = useState(false);
+
+  // Persist current screen (for safe reload restoration)
+  const navigateTo = (next: ScreenState) => {
+    setScreen(next);
+    if (next !== "auth") {
+      localStorage.setItem(LAST_SCREEN_KEY, next);
+    }
+  };
 
   // Sync language with localStorage
   const handleLanguageChange = (lang: string) => {
@@ -50,33 +79,111 @@ export function App() {
     audioService.setAudioMode(enabled);
   };
 
-  // Check initial session
+  const syncPortalState = () => {
+    if (!patientApi.isAuthenticated()) return;
+    patientApi
+      .getFamilyMembers()
+      .then((members) => setFamilyMembers(members))
+      .catch(() => {});
+    patientApi
+      .getDashboard()
+      .then((dash) => setRecentBookings(dash.recent_bookings || []))
+      .catch(() => {});
+  };
+
+  // Check initial session & restore booking/pass state cleanly on reload
   useEffect(() => {
     if (patientApi.isAuthenticated()) {
-      patientApi
-        .getFamilyMembers()
-        .then((members) => {
+      Promise.all([patientApi.getFamilyMembers(), patientApi.getDashboard().catch(() => null)])
+        .then(([members, dash]) => {
           setFamilyMembers(members);
-          setScreen("family_hub");
+          const bookings = dash?.recent_bookings || [];
+          setRecentBookings(bookings);
+          const savedScreen = localStorage.getItem(LAST_SCREEN_KEY) as ScreenState | null;
+          if (savedScreen === "digital_pass" && currentPass) {
+            setScreen("digital_pass");
+          } else if (savedScreen === "live_token") {
+            setScreen("live_token");
+          } else if (savedScreen === "dpdp_rights") {
+            setScreen("dpdp_rights");
+          } else if (savedScreen === "panchakarma_schedule") {
+            setScreen("panchakarma_schedule");
+          } else if (savedScreen === "care_summary") {
+            setScreen("care_summary");
+          } else {
+            setScreen("family_hub");
+          }
         })
-        .catch(() => {
-          patientApi.clearSession();
-          setScreen("auth");
+        .catch((err: any) => {
+          if (err?.status === 401) {
+            patientApi.clearSession();
+            setScreen("auth");
+          } else {
+            setScreen("family_hub");
+          }
         });
     }
   }, []);
 
+  // Keep family members and active bookings synced when returning to Family Hub
+  useEffect(() => {
+    if (screen === "family_hub") {
+      syncPortalState();
+    }
+  }, [screen]);
+
   const handleAuthSuccess = (_familyAccountId: string, members: FamilyMember[]) => {
     setFamilyMembers(members);
-    setScreen("family_hub");
+    navigateTo("family_hub");
+    syncPortalState();
   };
 
   const handleSignOut = () => {
     patientApi.clearSession();
+    localStorage.removeItem(LAST_PASS_KEY);
+    localStorage.removeItem(LAST_SCREEN_KEY);
     setSelectedMember(null);
     setConsentSnapshot(null);
     setCurrentPass(null);
+    setRecentBookings([]);
     setScreen("auth");
+  };
+
+  const handleOpenExistingBooking = async (booking: DashboardBooking, member: FamilyMember) => {
+    setSelectedMember(member);
+    const statusUpper = (booking.status || "").toUpperCase();
+    if (["VERIFIED_CHECKED_IN", "CHECKED_IN", "IN_CONSULTATION"].includes(statusUpper)) {
+      navigateTo("live_token");
+      return;
+    }
+    try {
+      const pass = await patientApi.getPreregistration(booking.prereg_id);
+      setCurrentPass(pass);
+      localStorage.setItem(LAST_PASS_KEY, JSON.stringify(pass));
+      navigateTo("digital_pass");
+    } catch {
+      if (booking.qr_payload) {
+        let parsedQr = booking.qr_payload;
+        if (typeof parsedQr === "string") {
+          try {
+            parsedQr = JSON.parse(parsedQr);
+          } catch {
+            parsedQr = { prereg_id: booking.prereg_id, booking_ref: booking.booking_ref, checksum: "" };
+          }
+        }
+        const pass: PreregistrationResponse = {
+          prereg_id: booking.prereg_id,
+          booking_ref: booking.booking_ref,
+          status: booking.status,
+          qr_payload: parsedQr,
+          requested_date: booking.requested_date,
+          department_name: booking.department_code || "OPD Consultation",
+        };
+        setCurrentPass(pass);
+        localStorage.setItem(LAST_PASS_KEY, JSON.stringify(pass));
+        navigateTo("digital_pass");
+      }
+    }
   };
 
   return (
@@ -106,16 +213,26 @@ export function App() {
             currentLang={currentLang}
             audioMode={audioMode}
             members={familyMembers}
+            recentBookings={recentBookings}
             onSelectMember={(member) => {
               setSelectedMember(member);
-              setScreen("consent");
+              navigateTo("consent");
+            }}
+            onOpenExistingBooking={handleOpenExistingBooking}
+            onStartWellnessIntake={(member, preregId) => {
+              setSelectedMember(member);
+              setIntakePreregId(preregId || null);
+              navigateTo("prakriti_intake");
             }}
             onAddNewMember={() => {
               setSelectedMember(null);
-              setScreen("registration");
+              navigateTo("registration");
             }}
-            onOpenRights={() => setScreen("dpdp_rights")}
-            onOpenQueue={() => setScreen("live_token")}
+            onOpenRights={() => navigateTo("dpdp_rights")}
+            onOpenQueue={() => navigateTo("live_token")}
+            onOpenPanchakarma={() => navigateTo("panchakarma_schedule")}
+            onOpenCareSummary={() => navigateTo("care_summary")}
+            onOpenFaq={() => setFaqOpen(true)}
           />
         )}
 
@@ -123,10 +240,10 @@ export function App() {
           <RegistrationScreen
             currentLang={currentLang}
             audioMode={audioMode}
-            onBack={() => setScreen("family_hub")}
+            onBack={() => navigateTo("family_hub")}
             onProceedToConsent={(memberData) => {
               setSelectedMember(memberData);
-              setScreen("consent");
+              navigateTo("consent");
             }}
           />
         )}
@@ -138,14 +255,14 @@ export function App() {
             memberData={selectedMember}
             onBack={() => {
               if (selectedMember.id) {
-                setScreen("family_hub");
+                navigateTo("family_hub");
               } else {
-                setScreen("registration");
+                navigateTo("registration");
               }
             }}
             onConsentSigned={(consent) => {
               setConsentSnapshot(consent);
-              setScreen("prebooking");
+              navigateTo("prebooking");
             }}
           />
         )}
@@ -156,10 +273,12 @@ export function App() {
             audioMode={audioMode}
             member={selectedMember}
             consentSnapshot={consentSnapshot}
-            onBack={() => setScreen("consent")}
+            onBack={() => navigateTo("consent")}
             onPassGenerated={(pass) => {
               setCurrentPass(pass);
-              setScreen("digital_pass");
+              localStorage.setItem(LAST_PASS_KEY, JSON.stringify(pass));
+              syncPortalState();
+              navigateTo("digital_pass");
             }}
             isKioskMode={isKioskMode}
           />
@@ -174,11 +293,28 @@ export function App() {
               if (isKioskMode) {
                 handleSignOut();
               } else {
-                setScreen("family_hub");
+                navigateTo("family_hub");
               }
             }}
-            onViewQueue={() => setScreen("live_token")}
+            onViewQueue={() => navigateTo("live_token")}
+            onStartWellnessIntake={() => {
+              setIntakePreregId(currentPass.prereg_id);
+              navigateTo("prakriti_intake");
+            }}
             isKioskMode={isKioskMode}
+          />
+        )}
+
+        {screen === "prakriti_intake" && (
+          <PrakritiIntakeWizard
+            currentLang={currentLang}
+            preregId={intakePreregId || currentPass?.prereg_id || null}
+            patientName={selectedMember?.name}
+            onBack={() => navigateTo(currentPass ? "digital_pass" : "family_hub")}
+            onCompleted={() => {
+              syncPortalState();
+              navigateTo("family_hub");
+            }}
           />
         )}
 
@@ -186,7 +322,7 @@ export function App() {
           <LiveTokenScreen
             currentLang={currentLang}
             audioMode={audioMode}
-            onBack={() => setScreen("family_hub")}
+            onBack={() => navigateTo("family_hub")}
           />
         )}
 
@@ -194,10 +330,34 @@ export function App() {
           <DpdpRightsScreen
             currentLang={currentLang}
             audioMode={audioMode}
-            onBack={() => setScreen("family_hub")}
+            onBack={() => navigateTo("family_hub")}
           />
         )}
+
+        {screen === "panchakarma_schedule" && (
+          <TherapyScheduleScreen
+            currentLang={currentLang}
+            onBack={() => navigateTo("family_hub")}
+          />
+        )}
+
+        {screen === "care_summary" && (
+          <CareSummaryScreen onBack={() => navigateTo("family_hub")} />
+        )}
       </main>
+
+      {screen !== "auth" && (
+        <button
+          type="button"
+          onClick={() => setFaqOpen(true)}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-ayur-primary text-white text-xs font-bold shadow-lg hover:bg-ayur-dark active:scale-95 transition-all print:hidden"
+        >
+          <Bot className="w-4 h-4" />
+          <span>Hospital Guide AI</span>
+        </button>
+      )}
+
+      <PatientFaqDrawer isOpen={faqOpen} onClose={() => setFaqOpen(false)} currentLang={currentLang} />
 
       {/* Hospital Footer */}
       <footer className="mt-auto py-4 px-4 border-t border-ayur-border/50 bg-white/50 text-center text-[11px] text-ayur-muted print:hidden">

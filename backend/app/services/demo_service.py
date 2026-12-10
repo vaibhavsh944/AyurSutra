@@ -901,8 +901,18 @@ def seed_phase2_demo_data(session: Session, user_id: str = "system") -> dict[str
 
     # Therapist profiles for the 4 therapists
     therapist_profiles_data = [
-        {"code": "THER-01", "gender": "MALE", "quals": ["ABHYANGA", "SHIRODHARA", "BASTI", "VAMANA", "VIRECHANA"], "user_id": None},
-        {"code": "THER-02", "gender": "FEMALE", "quals": ["ABHYANGA", "SHIRODHARA", "BASTI", "VAMANA", "VIRECHANA"], "user_id": "therapist_1"},
+        {
+            "code": "THER-01",
+            "gender": "MALE",
+            "quals": ["ABHYANGA", "SHIRODHARA", "BASTI", "VAMANA", "VIRECHANA", "KATI_BASTI", "JANU_BASTI", "GREEVA_BASTI", "PATRA_PINDA_SWEDA", "SWEDANA", "UDVARTANA", "NASYA", "NETRA_TARPANA"],
+            "user_id": None,
+        },
+        {
+            "code": "THER-02",
+            "gender": "FEMALE",
+            "quals": ["ABHYANGA", "SHIRODHARA", "BASTI", "VAMANA", "VIRECHANA", "KATI_BASTI", "JANU_BASTI", "GREEVA_BASTI", "PATRA_PINDA_SWEDA", "SWEDANA", "UDVARTANA", "NASYA", "NETRA_TARPANA"],
+            "user_id": "therapist_1",
+        },
         {"code": "THER-03", "gender": "MALE", "quals": ["ABHYANGA", "BASTI"], "user_id": None},
         {"code": "THER-04", "gender": "FEMALE", "quals": ["ABHYANGA", "SHIRODHARA", "BASTI"], "user_id": None},
     ]

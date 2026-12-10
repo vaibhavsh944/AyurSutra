@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   PhoneCall,
   CheckCircle2,
@@ -6,23 +6,24 @@ import {
   Search,
   RefreshCw,
   PhoneOff,
+  AlertTriangle,
 } from "lucide-react";
 import { useToast } from "../ui/components/Toast";
 
 export interface PatientInformTaskItem {
-  task_id: string;
-  session_id: string;
+  id: string;
   patient_uhid: string;
   patient_name: string;
   phone_number: string;
-  old_start_time: string;
-  new_start_time: string;
-  delay_minutes: number;
-  reason: string;
-  elapsed_minutes: number;
-  is_red_alert: boolean;
-  status: "PENDING" | "CALLED" | "NOT_REACHABLE" | "CONFIRMED";
-  notes?: string;
+  reason_type: string;
+  old_time_desc: string;
+  new_time_desc: string;
+  explanation: string;
+  primary_language: string;
+  status: string;
+  due_by: string;
+  is_overdue_red: boolean;
+  outcome_notes?: string | null;
 }
 
 interface PatientsToInformScreenProps {
@@ -34,129 +35,91 @@ interface PatientsToInformScreenProps {
 export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
   apiBase = "http://localhost:4100/api/v1",
   deviceHeaders = {},
-  userRole = "RECEPTION",
+  userRole = "SUPERVISOR",
 }) => {
   const { showToast } = useToast();
 
   const [tasks, setTasks] = useState<PatientInformTaskItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [outcomeNotes, setOutcomeNotes] = useState<string>("");
+  const [notesByTask, setNotesByTask] = useState<Record<string, string>>({});
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     setLoading(true);
+    setErrorBanner(null);
     try {
       const res = await fetch(`${apiBase}/scheduling/inform-tasks`, {
         headers: {
           "Content-Type": "application/json",
           ...deviceHeaders,
         },
+        credentials: "include",
       });
       if (res.ok) {
         const data = await res.json();
-        setTasks(data);
+        setTasks(Array.isArray(data) ? data : []);
       } else {
-        createMockTasks();
+        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        setErrorBanner(err.detail || "Unable to load patient inform queue.");
       }
     } catch {
-      createMockTasks();
+      setErrorBanner("Network error reaching patient inform queue.");
     } finally {
       setLoading(false);
     }
-  };
-
-  const createMockTasks = () => {
-    const isReception = userRole === "RECEPTION";
-    setTasks([
-      {
-        task_id: "TSK-001",
-        session_id: "SES-261124-0002",
-        patient_uhid: "AS-261123-0042",
-        patient_name: "Anita Deshmukh",
-        phone_number: isReception ? "+919845012345" : "+91 98**** 2345",
-        old_start_time: "09:30",
-        new_start_time: "10:30",
-        delay_minutes: 60,
-        reason: "Therapist Ramesh Naik absent (Fever); rescheduled to Deepa Hegde",
-        elapsed_minutes: 75,
-        is_red_alert: true,
-        status: "PENDING",
-      },
-      {
-        task_id: "TSK-002",
-        session_id: "SES-261124-0003",
-        patient_uhid: "AS-261123-0019",
-        patient_name: "Sunita Rao",
-        phone_number: isReception ? "+919845112233" : "+91 98**** 2233",
-        old_start_time: "10:30",
-        new_start_time: "11:00",
-        delay_minutes: 30,
-        reason: "Room maintenance and VIP insertion cascade",
-        elapsed_minutes: 25,
-        is_red_alert: false,
-        status: "PENDING",
-      },
-      {
-        task_id: "TSK-003",
-        session_id: "SES-261124-0008",
-        patient_uhid: "AS-261123-0099",
-        patient_name: "Gopal Krishna",
-        phone_number: isReception ? "+919845778899" : "+91 98**** 8899",
-        old_start_time: "14:00",
-        new_start_time: "15:15",
-        delay_minutes: 75,
-        reason: "Overrun in previous Shirodhara session (+25m cleaning extension)",
-        elapsed_minutes: 90,
-        is_red_alert: true,
-        status: "PENDING",
-      },
-    ]);
-  };
+  }, [apiBase, deviceHeaders]);
 
   useEffect(() => {
     fetchTasks();
-  }, [userRole]);
+  }, [fetchTasks, userRole]);
 
   const handleRecordOutcome = async (
     taskId: string,
-    outcome: "CALLED" | "NOT_REACHABLE" | "CONFIRMED"
+    outcomeStatus: "CALLED" | "NOT_REACHABLE" | "INFORMED"
   ) => {
+    const notes = (notesByTask[taskId] || "").trim() || `Recorded ${outcomeStatus} by ${userRole}`;
     try {
       const res = await fetch(`${apiBase}/scheduling/inform-tasks/${taskId}/record`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
         body: JSON.stringify({
-          outcome: outcome,
-          notes: outcomeNotes || `Recorded ${outcome} by ${userRole}`,
+          status: outcomeStatus,
+          outcome_notes: notes,
         }),
       });
-      if (res.ok) {
-        showToast(`Task ${taskId} marked as ${outcome}`, "success");
-      } else {
-        showToast(`Task ${taskId} marked as ${outcome} (Local Mode)`, "success");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        showToast(err.detail || "Failed to record call outcome.", "error");
+        return;
       }
+      showToast(`Inform task updated to ${outcomeStatus}`, "success");
+      setNotesByTask((prev) => {
+        const next = { ...prev };
+        delete next[taskId];
+        return next;
+      });
+      await fetchTasks();
     } catch {
-      showToast(`Outcome recorded: ${outcome}`, "success");
-    } finally {
-      setTasks((prev) => prev.filter((t) => t.task_id !== taskId));
-      setOutcomeNotes("");
+      showToast("Network error saving call outcome.", "error");
     }
   };
 
   const filteredTasks = tasks.filter((t) => {
     const q = searchQuery.toLowerCase();
     return (
-      t.patient_name.toLowerCase().includes(q) ||
-      t.patient_uhid.toLowerCase().includes(q) ||
-      t.phone_number.includes(q)
+      (t.patient_name || "").toLowerCase().includes(q) ||
+      (t.patient_uhid || "").toLowerCase().includes(q) ||
+      (t.phone_number || "").includes(q) ||
+      (t.explanation || "").toLowerCase().includes(q)
     );
   });
 
-  const redAlertCount = tasks.filter((t) => t.is_red_alert).length;
+  const redAlertCount = tasks.filter((t) => t.is_overdue_red).length;
 
   return (
     <div className="space-y-6 animate-in fade-in">
-      {/* Top Header */}
       <div className="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-xl flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -164,7 +127,7 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
             <h1 className="text-xl font-bold tracking-tight">Patients to Inform Queue</h1>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            PRD Section 7.2: Unmasked phone numbers for Reception role strictly. Prioritized by earliest affected session time.
+            Schedule-shift communication tracker (unmasked numbers restricted to Reception; masked for Supervisor).
           </p>
         </div>
 
@@ -184,27 +147,32 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
         </div>
       </div>
 
-      {/* Critical Red Alert Banner */}
+      {errorBanner && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-400 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{errorBanner}</span>
+        </div>
+      )}
+
       {redAlertCount > 0 && (
-        <div className="bg-rose-950/80 border-2 border-rose-600 p-4 rounded-2xl flex items-center justify-between gap-4 text-rose-200 text-xs shadow-lg animate-pulse">
+        <div className="bg-rose-950/80 border-2 border-rose-600 p-4 rounded-2xl flex items-center justify-between gap-4 text-rose-200 text-xs shadow-lg">
           <div className="flex items-center gap-3">
             <Flame className="w-6 h-6 text-rose-400 shrink-0" />
             <div>
               <strong className="text-rose-100 text-sm">
-                CRITICAL DELAY ALERT ({redAlertCount} Patient(s)):
+                OVERDUE CALL ALERT ({redAlertCount} Patient(s)):
               </strong>
               <p className="text-[11px] text-rose-300 mt-0.5">
-                The highlighted patient(s) have been delayed by schedule shifts and have not been called for over 60 minutes. Call immediately to prevent patient inconvenience.
+                Affected patient(s) have passed their call due threshold and still need confirmation.
               </p>
             </div>
           </div>
           <span className="px-3 py-1 bg-rose-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider shrink-0">
-            Urgent Action Required
+            Urgent Call
           </span>
         </div>
       )}
 
-      {/* Filter and Search Bar */}
       <div className="flex items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div className="flex items-center gap-2 flex-1 max-w-md bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
           <Search className="w-4 h-4 text-slate-400" />
@@ -218,40 +186,42 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
         </div>
 
         <div className="text-xs text-slate-500 font-medium">
-          Total Pending Calls: <strong>{tasks.length}</strong>
+          Pending Inform Tasks: <strong>{tasks.length}</strong>
         </div>
       </div>
 
-      {/* Tasks Table / Card List */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
         {filteredTasks.length === 0 ? (
           <div className="text-center py-12 text-xs text-slate-400 space-y-2">
             <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500" />
-            <p>All affected patients have been successfully informed.</p>
+            <p>All affected patients have been informed or acknowledged.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {filteredTasks.map((task) => (
               <div
-                key={task.task_id}
-                className={`p-5 flex flex-wrap items-center justify-between gap-4 transition-all ${
-                  task.is_red_alert
+                key={task.id}
+                className={`p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-all ${
+                  task.is_overdue_red
                     ? "bg-rose-50/70 dark:bg-rose-950/20 border-l-4 border-rose-600"
                     : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                 }`}
               >
-                <div className="space-y-1.5 max-w-xl">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-slate-900 dark:text-white text-sm">
                       {task.patient_name}
                     </span>
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
                       {task.patient_uhid}
                     </span>
-                    {task.is_red_alert && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">
+                      {task.reason_type} · {task.status}
+                    </span>
+                    {task.is_overdue_red && (
                       <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-rose-600 text-white flex items-center gap-1">
                         <Flame className="w-3 h-3" />
-                        <span>Uncalled {task.elapsed_minutes}m (&gt;60m)</span>
+                        <span>Overdue</span>
                       </span>
                     )}
                   </div>
@@ -263,25 +233,29 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
                     </span>
                     <span>•</span>
                     <span>
-                      Time Shifted:{" "}
-                      <strong className="text-slate-400 line-through mr-1">
-                        {task.old_start_time}
-                      </strong>
-                      <strong className="text-emerald-600 dark:text-emerald-400 font-bold">
-                        {task.new_start_time} (+{task.delay_minutes}m)
-                      </strong>
+                      Schedule Update:{" "}
+                      <strong className="text-slate-400 line-through mr-1">{task.old_time_desc}</strong>
+                      <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{task.new_time_desc}</strong>
                     </span>
                   </div>
 
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    <strong>Reason:</strong> {task.reason}
+                    <strong>Details:</strong> {task.explanation}
                   </p>
+
+                  <input
+                    type="text"
+                    placeholder="Call notes (who answered / confirmed time)..."
+                    value={notesByTask[task.id] || ""}
+                    onChange={(e) => setNotesByTask((prev) => ({ ...prev, [task.id]: e.target.value }))}
+                    className="w-full max-w-md px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => handleRecordOutcome(task.task_id, "CONFIRMED")}
+                    onClick={() => handleRecordOutcome(task.id, "INFORMED")}
                     className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
@@ -290,7 +264,7 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => handleRecordOutcome(task.task_id, "NOT_REACHABLE")}
+                    onClick={() => handleRecordOutcome(task.id, "NOT_REACHABLE")}
                     className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <PhoneOff className="w-4 h-4" />
@@ -299,7 +273,7 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => handleRecordOutcome(task.task_id, "CALLED")}
+                    onClick={() => handleRecordOutcome(task.id, "CALLED")}
                     className="px-3.5 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
                   >
                     Called / Voicemail

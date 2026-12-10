@@ -494,8 +494,20 @@ def get_to_assess(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("shuddhi:assess")),
     db: Session = Depends(get_sync_db),
 ) -> list[dict[str, Any]]:
-    """Retrieve completed Vamana/Virechana sessions requiring Shuddhi assessment."""
+    """Retrieve completed Vamana/Virechana/Basti sessions requiring Shuddhi assessment."""
     return get_to_assess_sessions(session=db)
+
+
+@router.get("/clinical/shuddhi/assessments")
+def list_shuddhi_assessments(
+    patient_uhid: str | None = None,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("shuddhi:view", "shuddhi:assess")),
+    db: Session = Depends(get_sync_db),
+) -> list[dict[str, Any]]:
+    """List recorded Shuddhi assessments (viewable by Doctor and Dietician)."""
+    from backend.app.services.procedure_records import get_shuddhi_assessments
+
+    return get_shuddhi_assessments(session=db, patient_uhid=patient_uhid)
 
 
 @router.post("/clinical/shuddhi/assess", response_model=ShuddhiAssessmentResponse)
@@ -601,7 +613,7 @@ def print_opd_chart(
 @router.get("/adverse/sessions/{session_id}/precheck", response_model=AdversePrecheckStatusResponse)
 def get_precheck_status(
     session_id: uuid.UUID,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("procedure:view")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("adverse:view")),
     db: Session = Depends(get_sync_db),
 ) -> AdversePrecheckStatusResponse:
     """Pre-procedure clearance check on floor tablet. Blocks next session if moderate/severe event uncleared."""
@@ -833,7 +845,7 @@ def compare_rules(
 @router.post("/rules/override")
 def override_rule(
     payload: RuleOverrideCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:sign")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("consult:sign")),
     db: Session = Depends(get_sync_db),
 ) -> dict[str, Any]:
     """Override contraindication rule. Absolute contraindications require a second faculty approver."""
@@ -896,277 +908,3 @@ def print_basti_form(
         "pdf_base64": res.pdf_base64,
     }
 
-
-# ==============================================================================
-# 7. Adverse Event Review, Clearance, and Register (WP4.7, WP4.8)
-# ==============================================================================
-
-@router.get("/adverse/sessions/{session_id}/precheck", response_model=AdversePrecheckStatusResponse)
-def get_precheck_status(
-    session_id: uuid.UUID,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("procedure:view")),
-    db: Session = Depends(get_sync_db),
-) -> AdversePrecheckStatusResponse:
-    """Pre-procedure clearance check on floor tablet. Blocks next session if moderate/severe event uncleared."""
-    return check_session_adverse_clearance(db, session_id)
-
-
-@router.post("/adverse/events/{event_id}/review")
-def review_adverse_event(
-    event_id: uuid.UUID,
-    payload: AdverseReviewCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("adverse:review")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Doctor clinical review of floor adverse event."""
-    doctor, device, _ = auth
-    rev = record_adverse_review(db, event_id, payload, doctor, device.id)
-    return {"id": str(rev.id), "event_id": str(rev.adverse_event_id), "outcome": rev.outcome}
-
-
-@router.post("/adverse/events/{event_id}/second-review")
-def second_review_adverse_event(
-    event_id: uuid.UUID,
-    payload: AdverseSecondReviewCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("adverse:review")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Faculty second review for moderate and severe adverse events."""
-    doctor, device, _ = auth
-    sec_rev = record_adverse_second_review(db, event_id, payload, doctor, device.id)
-    return {"id": str(sec_rev.id), "event_id": str(sec_rev.adverse_event_id), "status": sec_rev.agreement_status}
-
-
-@router.post("/adverse/events/{event_id}/clearance")
-def clear_adverse_event(
-    event_id: uuid.UUID,
-    payload: AdverseClearanceCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("adverse:clear_continue")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Doctor clearance decision (CONTINUE, MODIFY_PLAN, STOP_COURSE) releasing pre-check hard-stop."""
-    doctor, device, _ = auth
-    clearance = record_adverse_clearance(db, event_id, payload, doctor, device.id)
-    return {"id": str(clearance.id), "event_id": str(clearance.adverse_event_id), "decision": clearance.decision}
-
-
-@router.get("/adverse/register")
-def get_adverse_register(
-    month: str | None = None,
-    procedure_code: str | None = None,
-    severity: str | None = None,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("adverse:view")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Adverse event register. ADMIN sees counts only (Zero PII); DOCTOR sees clinical details."""
-    user, _, _ = auth
-    return get_adverse_event_register(db, user, month, procedure_code, severity)
-
-
-# ==============================================================================
-# 8. Outcome Scales Engine & Baseline Scoring (WP4.9)
-# ==============================================================================
-
-@router.post("/scales/import")
-def import_scale(
-    payload: ScaleImportRequest,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("scale:import")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Import an outcome scale with example test cases. Refused if any test case fails."""
-    user, device, _ = auth
-    scale = import_scale_definition(db, payload, user, device.id)
-    return {"code": scale.code, "version": scale.version_number, "status": scale.status}
-
-
-@router.post("/scales/{code}/versions/{version}/approve")
-def approve_scale(
-    code: str,
-    version: int,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:approve")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Approve an outcome scale version for active clinical diagnosis tracking."""
-    doctor, device, _ = auth
-    scale = approve_scale_definition(db, code, version, doctor, device.id)
-    return {"code": scale.code, "version": scale.version_number, "status": scale.status, "approved_by": scale.approved_by}
-
-
-@router.get("/scales/mapped")
-def get_mapped_scale(
-    diagnoses: str,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Get active outcome scale mapped to selected diagnosis codes."""
-    codes = [d.strip() for d in diagnoses.split(",") if d.strip()]
-    mapping = get_mapped_scale_for_diagnoses(db, codes)
-    if not mapping:
-        return {"scale": None}
-    return {
-        "scale": {
-            "code": mapping.scale_code,
-            "version": mapping.scale_version,
-            "diagnosis_group": mapping.diagnosis_group_code,
-        }
-    }
-
-
-@router.post("/scales/scores", response_model=OutcomeScoreResponse)
-def record_score(
-    payload: OutcomeScoreCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("score:record")),
-    db: Session = Depends(get_sync_db),
-) -> OutcomeScoreResponse:
-    """Record patient outcome score (BASELINE, MID, or FINAL). Mandatory before Finish if tracked condition signed."""
-    doctor, device, _ = auth
-    score = record_outcome_score(db, payload, doctor, device.id)
-    return OutcomeScoreResponse(
-        id=score.id,
-        patient_uhid=score.patient_uhid,
-        scale_code=score.scale_code,
-        scale_version=score.scale_version,
-        time_point=score.time_point,
-        raw_score=float(score.raw_score) if score.raw_score is not None else None,
-        band=score.band,
-        respondent=score.respondent,
-        is_skipped=score.is_skipped,
-        skip_reason=score.skip_reason,
-        doctor_id=score.doctor_id,
-        recorded_at=score.recorded_at,
-    )
-
-
-# ==============================================================================
-# 9. Review Consultation & Progress Summary (WP4.10, WP4.11)
-# ==============================================================================
-
-@router.post("/consultations/course-review")
-def record_course_review(
-    payload: ReviewConsultCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("review:consult")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Doctor conducts and signs course review consultation tracking complaint changes."""
-    doctor, device, _ = auth
-    review = create_course_review_consultation(db, payload, doctor, device.id)
-    return {
-        "id": str(review.id),
-        "status": review.status,
-        "signed_at": review.signed_at.isoformat() if review.signed_at else None,
-    }
-
-
-@router.get("/patients/{patient_uhid}/progress-summary")
-def get_progress_summary(
-    patient_uhid: str,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("progress:view")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Single-screen comprehensive progress summary. Access is strictly audited as a clinical record view."""
-    doctor, device, _ = auth
-    return get_doctor_progress_summary(db, patient_uhid, doctor, device.id)
-
-
-# ==============================================================================
-# 10. Rules Engine, Test Bench, and Override Reports (WP4.12, WP4.13)
-# ==============================================================================
-
-@router.post("/rules/import")
-def import_rule(
-    payload: RuleImportRequest,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:import")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Import a versioned rule set with minimum 3 test cases."""
-    user, device, _ = auth
-    rv = import_rule_version(db, payload, user, device.id)
-    return {"id": str(rv.id), "rule_code": payload.code or payload.rule_set_code, "version": rv.version_number, "status": rv.status}
-
-
-@router.post("/rules/versions/{version_id}/approve")
-def approve_rule(
-    version_id: uuid.UUID,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:approve")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Approve tested rule version."""
-    doctor, device, _ = auth
-    rv = approve_rule_version(db, version_id, doctor, device.id)
-    return {"id": str(rv.id), "status": rv.status, "approved_by": rv.approved_by}
-
-
-@router.post("/rules/versions/{version_id}/retire")
-def retire_rule(
-    version_id: uuid.UUID,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:approve")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Retire an older rule version."""
-    user, device, _ = auth
-    rv = retire_rule_version(db, version_id, user, device.id)
-    return {"id": str(rv.id), "status": rv.status}
-
-
-@router.post("/rules/{rule_code}/versions/{version}/test-bench", response_model=RuleTestBenchResponse)
-def run_test_bench(
-    rule_code: str,
-    version: int,
-    payload: RuleTestBenchRequest,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:test")),
-    db: Session = Depends(get_sync_db),
-) -> RuleTestBenchResponse:
-    """Test bench allowing doctor to simulate inputs without touching patient records."""
-    sample = payload.sample_input or payload.input_data or {}
-    return execute_rule_test_bench(db, rule_code, version, sample)
-
-
-@router.get("/rules/{rule_code}/compare")
-def compare_rules(
-    rule_code: str,
-    version_a: int = 1,
-    version_b: int = 2,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("rule:test")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Compare two rule versions side by side."""
-    return compare_rule_versions(db, rule_code, version_a, version_b)
-
-
-@router.post("/rules/override")
-def override_rule(
-    payload: RuleOverrideCreate,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:sign")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Override contraindication rule. Absolute contraindications require a second faculty approver."""
-    doctor, device, _ = auth
-    sec_approver = None
-    if payload.second_approver_id:
-        sec_approver = db.get(AppUser, payload.second_approver_id)
-
-    log = record_rule_override(
-        session=db,
-        rule_code=payload.rule_code,
-        rule_version=payload.rule_version,
-        patient_uhid=payload.patient_uhid,
-        contraindication_type=payload.contraindication_type,
-        justification=payload.justification,
-        approver_1=doctor,
-        approver_2=sec_approver,
-        device_id=device.id,
-        consultation_id=payload.consultation_id,
-        session_id=payload.session_id,
-    )
-    return {"id": str(log.id), "rule_code": log.rule_code, "type": log.contraindication_type}
-
-
-@router.get("/rules/overrides/report")
-def get_override_report(
-    rule_code: str | None = None,
-    month: str | None = None,
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view")),
-    db: Session = Depends(get_sync_db),
-) -> dict[str, Any]:
-    """Monthly override review report for clinical audit."""
-    return get_rule_override_summary_report(db, rule_code, month)

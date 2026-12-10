@@ -479,3 +479,73 @@ def import_locations(
         user_id=user.user_id,
         device_id=device.id,
     )
+
+
+@router.get("/doctors", summary="List active hospital consulting physicians")
+def list_active_doctors(
+    department_code: str | None = Query(None, description="Optional department filter"),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, LoginSession, Device] = Depends(
+        require_permission("reference:view", "queue:view", "patient:search")
+    ),
+) -> list[dict[str, Any]]:
+    """Retrieve active hospital doctors for reception assignment and queue routing."""
+    from sqlalchemy import func, select
+
+    q = select(AppUser).where(
+        AppUser.role_id == "DOCTOR",
+        AppUser.active.is_(True),
+        AppUser.voided_at.is_(None),
+        AppUser.name.is_not(None),
+        func.length(func.trim(AppUser.name)) >= 2,
+        ~AppUser.user_id.like("dr_%"),
+        ~AppUser.user_id.like("intern_%"),
+        ~AppUser.user_id.like("test_%"),
+        ~AppUser.user_id.like("perm_%"),
+        ~AppUser.user_id.like("doc_pg_%"),
+        ~AppUser.user_id.like("faculty_%"),
+        ~AppUser.user_id.like("usr_%"),
+    )
+    docs = db.scalars(q.order_by(AppUser.name.asc(), AppUser.user_id.asc())).all()
+    if department_code:
+        dept_docs = [d for d in docs if not d.department_id or d.department_id == department_code]
+        if dept_docs:
+            docs = dept_docs
+    return [
+        {
+            "user_id": d.user_id,
+            "name": d.name,
+            "cadre": d.cadre or ("Faculty" if d.user_id in ("doctor_01", "doc_faculty") else "Physician"),
+            "qualifications": d.qualifications or "BAMS",
+            "department_id": d.department_id or "KAYACHIKITSA",
+            "consultation_room_id": d.consultation_room_id,
+        }
+        for d in docs
+    ]
+
+
+@router.get("/departments", summary="List active hospital departments")
+def list_active_departments(
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, LoginSession, Device] = Depends(
+        require_permission("reference:view", "queue:view", "patient:search")
+    ),
+) -> list[dict[str, Any]]:
+    from backend.app.models.department import Department
+    from sqlalchemy import select
+
+    depts = db.scalars(
+        select(Department)
+        .where(Department.active.is_(True), Department.voided_at.is_(None))
+        .order_by(Department.code)
+    ).all()
+    return [
+        {
+            "code": d.code,
+            "name_en": (d.names_i18n or {}).get("en") or d.code,
+            "name_kn": (d.names_i18n or {}).get("kn"),
+            "name_hi": (d.names_i18n or {}).get("hi"),
+            "name_mr": (d.names_i18n or {}).get("mr"),
+        }
+        for d in depts
+    ]

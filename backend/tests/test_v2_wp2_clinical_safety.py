@@ -380,7 +380,7 @@ def test_g4_tri_state_allergy_and_pregnancy_blocking(db: Session):
     consult = save_consultation(db, doctor, "DEV-01", visit.visit_id, draft_payload)
 
     # 1. Attempt to sign consultation WITHOUT recording allergy status -> MUST FAIL
-    with pytest.raises(ValueError, match="Allergy status must be explicitly recorded"):
+    with pytest.raises(ValueError, match="Allergy status must be explicitly"):
         sign_consultation(db, doctor, "DEV-01", consult.consultation_id)
 
     # 2. Record allergy status as NO_KNOWN_ALLERGIES

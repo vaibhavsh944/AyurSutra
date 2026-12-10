@@ -10,8 +10,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { SUPPORTED_LANGUAGES } from "../../i18n/translations";
+import { useLanguage } from "../../i18n/LanguageContext";
 import { useTheme } from "../ThemeContext";
 import { ConnectionStatus } from "../../offline/liveChannel";
+import { QUICK_LOGIN_ROLES, QuickLoginRole } from "../../config/quickRoles";
 
 interface TopBarProps {
   currentUser: {
@@ -27,6 +29,7 @@ interface TopBarProps {
   onPatientSearch?: (query: string) => void;
   isPresenterMode?: boolean;
   onSwitchRole?: (role: string) => void;
+  onQuickSwitchAccount?: (role: QuickLoginRole) => void;
   liveStatus?: ConnectionStatus;
   notSyncedCount?: number;
   hospitalName?: string;
@@ -40,11 +43,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   onPatientSearch,
   isPresenterMode = false,
   onSwitchRole,
+  onQuickSwitchAccount,
   liveStatus = "connected",
   notSyncedCount = 0,
   hospitalName = "AyurSutra",
 }) => {
   const { theme, toggleTheme } = useTheme();
+  const { tr } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
@@ -61,21 +66,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, []);
 
   const getRoleDisplayName = (roleId?: string, title?: string) => {
-    if (title) return title;
-    switch (roleId) {
-      case "ADMIN":
-        return "Administrator";
-      case "DOCTOR":
-        return "Doctor";
-      case "SUPERVISOR":
-        return "Panchakarma Supervisor";
-      case "THERAPIST":
-        return "Therapist";
-      case "RECEPTION":
-        return "Reception Desk";
-      default:
-        return "Staff Member";
+    if (roleId && ["ADMIN", "DOCTOR", "SUPERVISOR", "THERAPIST", "RECEPTION"].includes(roleId)) {
+      return tr(`role.${roleId}`, title || roleId);
     }
+    if (title) return title;
+    return "Staff Member";
   };
 
   const canSearch =
@@ -113,11 +108,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               <input
                 type="text"
-                placeholder="Find patient by name, phone or number..."
+                placeholder={tr("topbar.search_placeholder", "Find patient by name, phone or number...")}
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  if (onPatientSearch) onPatientSearch(e.target.value);
                 }}
                 className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs text-[var(--color-text)] placeholder-[var(--color-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--color-action)]"
               />
@@ -192,35 +186,36 @@ export const TopBar: React.FC<TopBarProps> = ({
                       </p>
                     </div>
 
-                    {/* Presenter Mode: Switch Role (PRD Section 7) */}
-                    {isPresenterMode && onSwitchRole && (
+                    {/* Quick Role Switch — strictly visible only in Presenter Mode */}
+                    {isPresenterMode && onQuickSwitchAccount && (
                       <div className="py-1 border-b border-[var(--color-border)]">
                         <div className="px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)] flex items-center gap-1">
                           <Users className="w-3 h-3" />
-                          <span>Switch role (Presenter)</span>
+                          <span>{tr("auth.switch_role", "Switch Role")}</span>
                         </div>
-                        {[
-                          { role: "DOCTOR", label: "Doctor" },
-                          { role: "RECEPTION", label: "Reception Desk" },
-                          { role: "SUPERVISOR", label: "Panchakarma Supervisor" },
-                          { role: "THERAPIST", label: "Therapist" },
-                          { role: "ADMIN", label: "Administrator" },
-                        ].map((r) => (
+                        {QUICK_LOGIN_ROLES.map((r) => (
                           <button
-                            key={r.role}
+                            key={r.role_id}
                             type="button"
                             onClick={() => {
-                              onSwitchRole(r.role);
                               setIsMenuOpen(false);
+                              if (onQuickSwitchAccount) {
+                                onQuickSwitchAccount(r);
+                              } else if (onSwitchRole) {
+                                onSwitchRole(r.role_id);
+                              }
                             }}
-                            className={`w-full text-left px-4 py-1.5 hover:bg-[var(--color-raised)] transition-colors flex items-center justify-between ${
-                              currentUser.role_id === r.role
+                            className={`w-full text-left px-4 py-1.5 hover:bg-[var(--color-raised)] transition-colors flex items-center justify-between cursor-pointer ${
+                              currentUser.role_id === r.role_id
                                 ? "font-bold text-[var(--color-action)]"
                                 : "text-[var(--color-text)]"
                             }`}
                           >
-                            <span>{r.label}</span>
-                            {currentUser.role_id === r.role && <span>✓</span>}
+                            <div>
+                              <div>{tr(`role.${r.role_id}`, r.label)}</div>
+                              <div className="text-[10px] text-[var(--color-muted)]">{r.name}</div>
+                            </div>
+                            {currentUser.role_id === r.role_id && <span>✓</span>}
                           </button>
                         ))}
                       </div>
@@ -236,7 +231,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         className="w-full text-left px-4 py-2 text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 font-semibold transition-colors flex items-center gap-2 cursor-pointer"
                       >
                         <LogOut className="w-3.5 h-3.5" />
-                        <span>Sign out</span>
+                        <span>{tr("auth.logout", "Sign out")}</span>
                       </button>
                     </div>
                   </div>
@@ -252,7 +247,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       {liveStatus !== "connected" && (
         <div className="w-full bg-[var(--color-warning)] text-[var(--color-page)] py-1 px-4 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm animate-in slide-in-from-top">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-          <span>Reconnecting to hospital server…</span>
+          <span>{tr("topbar.reconnecting", "Reconnecting to hospital server…")}</span>
         </div>
       )}
       {liveStatus === "connected" && notSyncedCount > 0 && (

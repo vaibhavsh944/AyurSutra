@@ -10,6 +10,7 @@ PRD Section 5:
 from __future__ import annotations
 
 import datetime
+import json
 import uuid
 from typing import Any
 
@@ -108,7 +109,7 @@ def add_vega_entry(
             "quantity_ml": payload.quantity_ml,
         },
     )
-
+    session.commit()
     return entry
 
 
@@ -150,7 +151,7 @@ def void_vega_entry(
         new_value={"session_id": str(entry.session_id), "vega_number": entry.vega_number, "reason": reason},
     )
 
-    session.flush()
+    session.commit()
     return entry
 
 
@@ -234,7 +235,7 @@ def add_basti_entry(
             "retention_minutes": retention_mins,
         },
     )
-
+    session.commit()
     return entry
 
 
@@ -276,7 +277,7 @@ def void_basti_entry(
         new_value={"session_id": str(entry.session_id), "reason": reason},
     )
 
-    session.flush()
+    session.commit()
     return entry
 
 
@@ -384,7 +385,7 @@ def record_post_procedure_vitals(
         device_id=device_id,
         new_value={"session_id": str(payload.session_id), "is_out_of_range": is_out},
     )
-
+    session.commit()
     return vitals
 
 
@@ -393,7 +394,8 @@ def record_post_procedure_vitals(
 # ==============================================================================
 
 def get_to_assess_sessions(session: Session) -> list[dict[str, Any]]:
-    """Retrieve completed Vamana/Virechana sessions requiring Shuddhi assessment."""
+    """Retrieve completed Vamana/Virechana/Basti sessions requiring Shuddhi assessment."""
+    from backend.app.models.patient import Patient
     from backend.app.models.scheduling import Course
 
     stmt = (
@@ -401,7 +403,7 @@ def get_to_assess_sessions(session: Session) -> list[dict[str, Any]]:
         .join(Course, SchedSession.course_id == Course.id)
         .where(
             SchedSession.status == "COMPLETED",
-            Course.procedure_code.in_(["VAMANA", "VIRECHANA"]),
+            Course.procedure_code.in_(["VAMANA", "VIRECHANA", "BASTI", "NIRUHA_BASTI"]),
             SchedSession.voided_at.is_(None),
         )
         .order_by(SchedSession.session_date.asc())
@@ -419,7 +421,6 @@ def get_to_assess_sessions(session: Session) -> list[dict[str, Any]]:
         ).first()
 
         if not assessment:
-            # Count vega entries
             vega_count = session.scalars(
                 select(func.count(VegaEntry.id)).where(
                     VegaEntry.session_id == s.id,
@@ -432,11 +433,14 @@ def get_to_assess_sessions(session: Session) -> list[dict[str, Any]]:
                     VegaEntry.is_voided.is_(False),
                 )
             ).one()
+            pat = session.scalars(select(Patient).where(Patient.uhid == s.course.patient_uhid)).first()
 
             results.append({
                 "session_id": str(s.id),
                 "patient_uhid": s.course.patient_uhid,
+                "patient_name": pat.full_name if pat else s.course.patient_uhid,
                 "procedure_code": s.course.procedure_code,
+                "sitting_number": s.sitting_number,
                 "scheduled_date": s.session_date.isoformat(),
                 "vega_count": vega_count,
                 "total_quantity_ml": total_qty,
@@ -567,7 +571,7 @@ def record_shuddhi_assessment(
             "doctor_id": doctor.user_id,
         },
     )
-
+    session.commit()
     return assessment
 
 
@@ -610,5 +614,58 @@ def add_shuddhi_addendum(
         new_value={"new_grade": assessment.grade, "addendum": payload.addendum_notes},
     )
 
-    session.flush()
+    session.commit()
     return assessment
+
+
+
+def get_shuddhi_assessments(session: Session, patient_uhid: str | None = None) -> list[dict[str, Any]]:
+    """List recorded Shuddhi assessments enriched with patient and doctor names."""
+    from backend.app.models.patient import Patient
+
+    stmt = (
+        select(ShuddhiAssessment)
+        .where(ShuddhiAssessment.voided_at.is_(None))
+        .order_by(ShuddhiAssessment.assessed_at.desc())
+    )
+    if patient_uhid:
+        stmt = stmt.where(ShuddhiAssessment.patient_uhid == patient_uhid)
+
+    rows = session.scalars(stmt).all()
+    pat_map = (
+        {
+            p.uhid: p.full_name
+            for p in session.scalars(select(Patient).where(Patient.uhid.in_({r.patient_uhid for r in rows}))).all()
+        }
+        if rows
+        else {}
+    )
+    doc_map = (
+        {
+            u.user_id: u.name
+            for u in session.scalars(select(AppUser).where(AppUser.user_id.in_({r.doctor_id for r in rows}))).all()
+        }
+        if rows
+        else {}
+    )
+
+    return [
+        {
+            "id": str(r.id),
+            "session_id": str(r.session_id),
+            "patient_uhid": r.patient_uhid,
+            "patient_name": pat_map.get(r.patient_uhid, r.patient_uhid),
+            "procedure_code": r.procedure_code,
+            "grade": r.grade,
+            "criteria_version": r.criteria_version,
+            "doctor_id": r.doctor_id,
+            "doctor_name": doc_map.get(r.doctor_id, r.doctor_id),
+            "assessed_at": r.assessed_at.isoformat() if r.assessed_at else None,
+            "notes": r.notes,
+            "advisory_result": r.advisory_result,
+            "addendum_notes": r.addendum_notes,
+            "addendum_by": r.addendum_by,
+            "addendum_at": r.addendum_at.isoformat() if r.addendum_at else None,
+        }
+        for r in rows
+    ]

@@ -8,13 +8,17 @@ from backend.app.api.v1.ai import router as ai_v1_router
 from backend.app.api.v1.ai_governance import router as ai_governance_v1_router
 from backend.app.api.v1.auth import router as auth_v1_router
 from backend.app.api.v1.backentry import router as backentry_v1_router
+from backend.app.api.v1.clinical import consultations_router as consultations_v1_router
 from backend.app.api.v1.clinical import router as clinical_v1_router
 from backend.app.api.v1.clinical_depth import router as clinical_depth_v1_router
 from backend.app.api.v1.depth_scheduling import router as depth_scheduling_v1_router
+from backend.app.api.v1.diet import router as diet_v1_router
 from backend.app.api.v1.floor import router as floor_v1_router
+from backend.app.api.v1.followup import router as followup_v1_router
 from backend.app.api.v1.health import get_health
 from backend.app.api.v1.health import router as health_v1_router
 from backend.app.api.v1.identifiers import router as id_v1_router
+from backend.app.api.v1.ipd import router as ipd_v1_router
 from backend.app.api.v1.ops import backup_router as backup_v1_router
 from backend.app.api.v1.ops import router as ops_v1_router
 from backend.app.api.v1.patient_admin import router as patient_admin_v1_router
@@ -163,6 +167,7 @@ app.include_router(health_v1_router, prefix="/api/v1")
 app.include_router(auth_v1_router, prefix="/api/v1")
 app.include_router(admin_v1_router, prefix="/api/v1")
 app.include_router(clinical_v1_router, prefix="/api/v1")
+app.include_router(consultations_v1_router, prefix="/api/v1")
 app.include_router(clinical_depth_v1_router, prefix="/api/v1")
 app.include_router(scheduling_v1_router, prefix="/api/v1")
 app.include_router(depth_scheduling_v1_router, prefix="/api/v1")
@@ -183,6 +188,9 @@ app.include_router(ai_v1_router, prefix="/api/v1")
 app.include_router(ai_governance_v1_router, prefix="/api/v1")
 app.include_router(ops_v1_router, prefix="/api/v1")
 app.include_router(backup_v1_router, prefix="/api/v1")
+app.include_router(diet_v1_router, prefix="/api/v1")
+app.include_router(ipd_v1_router, prefix="/api/v1")
+app.include_router(followup_v1_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":

@@ -189,6 +189,24 @@ def record_adverse_second_review(
             detail={"code": "PRIMARY_REVIEW_REQUIRED", "message": "Primary doctor review required before second review."},
         )
 
+    # Enforce distinct Senior Faculty second reviewer (cannot be same clinician or PG/Intern)
+    if first_review.doctor_id == doctor.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "DISTINCT_FACULTY_REQUIRED",
+                "message": "Second review must be performed by a different Senior Faculty physician.",
+            },
+        )
+    if (doctor.doctor_attributes or {}).get("is_pg_or_intern"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "SENIOR_FACULTY_REQUIRED",
+                "message": "PG Scholars / Interns cannot sign second faculty adverse clearance.",
+            },
+        )
+
     sec_review = AdverseSecondReview(
         adverse_event_id=event_id,
         faculty_doctor_id=doctor.user_id,
@@ -254,6 +272,15 @@ def record_adverse_clearance(
     )
     session.add(clearance)
     evt.is_closed = True
+    # Release HOLD on session when cleared to continue
+    if evt.session and evt.session.status == "HOLD":
+        if payload.decision == "CONTINUE":
+            evt.session.status = "ARRIVED" if evt.session.actual_start_time else "SCHEDULED"
+            evt.session.hold_reason = None
+        elif payload.decision == "STOP_COURSE":
+            evt.session.status = "CANCELLED"
+            evt.session.hold_reason = f"Stopped by Doctor Clearance: {payload.reason}"
+        evt.session.updated_by = doctor.user_id
     session.flush()
 
     sync_log_event(
