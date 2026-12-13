@@ -169,7 +169,7 @@ export const ReportsScreen: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-mono uppercase tracking-wider text-teal-400 font-semibold">
-              Operational Reporting &amp; Audit Logs (WP1.11 · PRD Section 3 &amp; 11)
+              Operational Reporting &amp; Audit Logs
             </span>
             <h2 className={`font-bold mt-1 ${isLargeText ? "text-2xl" : "text-xl"}`}>
               Reception Reports &amp; Governance Audits
@@ -550,7 +550,7 @@ export const ReportsScreen: React.FC = () => {
           <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/60 rounded-xl p-4 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
             <Search className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
             <div>
-              <span className="font-bold">Zero-PII Search Guarantee (PRD Section 5.1 &amp; 5.2):</span>
+              <span className="font-bold">Patient Privacy Search Protection:</span>
               {" "}Search queries, patient names, and phone numbers are strictly prohibited from appearing
               in log files, URLs, or audit streams. This report tracks volume, time distribution, and repeated
               views of individual UHIDs without recording what was searched.

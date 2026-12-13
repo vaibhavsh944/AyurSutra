@@ -239,7 +239,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
             {demoOtpHint && (
               <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-center text-xs text-amber-800 font-medium">
-                Hospital LAN OTP: <span className="font-mono font-bold">{demoOtpHint}</span>
+                Instant Hospital OTP: <span className="font-mono font-bold">{demoOtpHint}</span>
               </div>
             )}
 
@@ -291,7 +291,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <div id="recaptcha-container" />
       <div className="mt-6 flex items-center justify-center gap-2 text-xs text-ayur-muted text-center">
         <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-        <span>Protected under DPDP Act 2023 · Zero Aadhaar · Zero Caste · Zero Religion</span>
+        <span>Patient Data Protected · Zero Aadhaar · Zero Caste · Zero Religion</span>
       </div>
     </div>
   );

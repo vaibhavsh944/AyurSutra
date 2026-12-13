@@ -787,10 +787,10 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     mr: 'सक्रिय सल्लामसलत',
   },
   'doctor.section0_title': {
-    en: '0. Pre-Visit Prakriti Intake & Patient Type (NIMHANS BPI)',
-    kn: '0. ಭೇಟಿ-ಪೂರ್ವ ಪ್ರಕೃತಿ ಮಾಹಿತಿ ಮತ್ತು ರೋಗಿಯ ಪ್ರಕಾರ (NIMHANS BPI)',
-    hi: '0. परामर्श-पूर्व प्रकृति विवरण और मरीज़ का प्रकार (NIMHANS BPI)',
-    mr: '0. भेटीपूर्वीची प्रकृती माहिती आणि रुग्णाचा प्रकार (NIMHANS BPI)',
+    en: '0. Pre-Visit Prakriti & Constitution Check',
+    kn: '0. ಭೇಟಿ-ಪೂರ್ವ ಪ್ರಕೃತಿ ಮಾಹಿತಿ ಮತ್ತು ರೋಗಿಯ ಪ್ರಕಾರ',
+    hi: '0. परामर्श-पूर्व प्रकृति विवरण और मरीज़ का प्रकार',
+    mr: '0. भेटीपूर्वीची प्रकृती माहिती आणि रुग्णाचा प्रकार',
   },
   'doctor.classify_prakriti': {
     en: 'Classify Prakriti / Patient Type',

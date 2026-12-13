@@ -339,6 +339,7 @@ def find_earliest_feasible_slot(
     start_date: datetime.date,
     chaperone_name: str | None = None,
     max_days_horizon: int = 30,
+    preferred_window: str | None = None,
 ) -> tuple[datetime.date, datetime.time, datetime.time, uuid.UUID, uuid.UUID, uuid.UUID | None] | None:
     """Scan candidate dates and 15-minute grid slots for the earliest slot passing all 6 constraints."""
     proc = db.scalars(select(Procedure).where(Procedure.code == procedure_code)).first()
@@ -391,6 +392,12 @@ def find_earliest_feasible_slot(
             window_start = pat_avail.preferred_start_time
         if pat_avail.preferred_end_time < window_end:
             window_end = pat_avail.preferred_end_time
+    elif preferred_window:
+        pref_u = preferred_window.upper().strip()
+        if pref_u == "MORNING":
+            window_end = min(window_end, datetime.time(12, 0))
+        elif pref_u == "AFTERNOON":
+            window_start = max(window_start, datetime.time(12, 0))
 
     cur_date = start_date
     days_checked = 0
@@ -513,6 +520,7 @@ def create_or_get_course_proposal(
                 procedure_code=procedure_code,
                 start_date=start_date,
                 max_days_horizon=30,
+                preferred_window=getattr(course, "preferred_window", None),
             )
             if not slot:
                 unscheduled_sittings.append({

@@ -841,3 +841,81 @@ def get_opd_queue_tv_display(
         voice_prompts=voice_prompts,
         last_updated=now.isoformat(),
     )
+
+
+@router.get("/panchakarma-arrivals")
+def list_panchakarma_arrivals(
+    target_date: date | None = Query(None),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("visit:create")),
+) -> list[dict[str, Any]]:
+    """List scheduled Panchakarma therapy sittings for reception arrival check-in."""
+    from backend.app.models.procedure import Procedure
+    from backend.app.models.scheduling import Course, Resource, Session as SchedSession
+
+    day = target_date or datetime.now().astimezone().date()
+    sessions = db.scalars(
+        select(SchedSession)
+        .where(
+            SchedSession.session_date == day,
+            SchedSession.status != "CANCELLED",
+            SchedSession.voided_at.is_(None),
+        )
+        .order_by(SchedSession.start_time.asc())
+    ).all()
+    if not sessions:
+        return []
+
+    cids = list({s.course_id for s in sessions})
+    courses = {c.id: c for c in db.scalars(select(Course).where(Course.id.in_(cids))).all()}
+    uhids = list({c.patient_uhid for c in courses.values()})
+    pats = {p.uhid: p for p in db.scalars(select(Patient).where(Patient.uhid.in_(uhids))).all()} if uhids else {}
+    procs = {pr.code: pr.name_en for pr in db.scalars(select(Procedure)).all()}
+    res_map = {r.id: r.name for r in db.scalars(select(Resource)).all()}
+
+    items: list[dict[str, Any]] = []
+    for s in sessions:
+        c = courses.get(s.course_id)
+        if not c:
+            continue
+        pat = pats.get(c.patient_uhid)
+        items.append({
+            "session_id": str(s.id),
+            "session_code": s.session_id,
+            "course_id": c.course_id,
+            "patient_uhid": c.patient_uhid,
+            "patient_name": pat.name_original if pat else c.patient_uhid,
+            "procedure_code": c.procedure_code,
+            "procedure_name": procs.get(c.procedure_code, c.procedure_code),
+            "sitting_number": s.sitting_number,
+            "total_sittings": c.total_sittings,
+            "session_date": s.session_date.isoformat(),
+            "start_time": s.start_time.strftime("%H:%M"),
+            "end_time": s.end_time.strftime("%H:%M"),
+            "room_name": res_map.get(s.room_id, "Therapy Room"),
+            "therapist_name": res_map.get(s.therapist_id, "Therapist"),
+            "status": s.status,
+            "patient_acknowledged": bool(getattr(s, "patient_acknowledged", False)),
+        })
+    return items
+
+
+@router.post("/panchakarma-arrivals/{session_id}/arrive")
+def mark_panchakarma_arrived_by_reception(
+    session_id: UUID,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("visit:create")),
+) -> dict[str, Any]:
+    """Reception marks a scheduled Panchakarma sitting as ARRIVED and directs patient to their therapy room."""
+    from backend.app.services.floor_service import record_session_tap
+
+    user, device, _ = auth
+    ses = record_session_tap(
+        db=db,
+        session_id=session_id,
+        event_type="ARRIVED",
+        user_id=user.user_id,
+        device_id=device.id,
+        notes="Checked in at Reception Desk for Panchakarma sitting",
+    )
+    return {"session_id": str(ses.id), "status": ses.status}

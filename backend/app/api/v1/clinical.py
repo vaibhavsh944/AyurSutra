@@ -501,7 +501,13 @@ def get_procedures_endpoint(
     db: Session = Depends(get_sync_db),
 ) -> list[ProcedureItem]:
     """Retrieve procedure master catalogue."""
-    rows = db.scalars(select(Procedure).where(Procedure.voided_at.is_(None), Procedure.is_active.is_(True))).all()
+    rows = db.scalars(
+        select(Procedure).where(
+            Procedure.voided_at.is_(None),
+            Procedure.is_active.is_(True),
+            ~Procedure.code.like("TEST_%"),
+        )
+    ).all()
     return [
         ProcedureItem(
             code=r.code,
@@ -1313,7 +1319,7 @@ def evaluate_consultation_prakriti(
             language=payload.language,
             ai_suggestion=None,
             doctor_first_value=doctor_first,
-            status="PENDING_DOCTOR_VERIFICATION",
+            status="AI_SUGGESTED_UNVERIFIED",
             label_source="DOCTOR_INDEPENDENT",
             is_demo=False,
             created_by=user.user_id,
@@ -1374,7 +1380,7 @@ def evaluate_consultation_prakriti(
             language=payload.language,
             ai_suggestion=None,
             doctor_first_value=doctor_first,
-            status="PENDING_DOCTOR_VERIFICATION",
+            status="AI_SUGGESTED_UNVERIFIED",
             label_source="DOCTOR_INDEPENDENT",
             is_demo=False,
             created_by=user.user_id,

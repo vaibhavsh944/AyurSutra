@@ -170,7 +170,7 @@ export const AdminMergeScreen: React.FC = () => {
       <div className="bg-slate-900 text-white rounded-2xl p-6 border border-slate-800 shadow-md flex items-center justify-between">
         <div>
           <span className="text-xs font-mono uppercase tracking-wider text-emerald-400 font-semibold">
-            PRD Section 5.5 · Patient Merge &amp; Reversible Unmerge
+            Patient Merge &amp; Duplicate Records
           </span>
           <h2 className="text-xl font-bold mt-1">Patient Merges &amp; Duplicate Governance</h2>
           <p className="text-xs text-slate-300 mt-1 max-w-2xl">
@@ -383,7 +383,7 @@ export const AdminMergeScreen: React.FC = () => {
       {activeSection === "temp" && (
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Emergency Temporary Records Older Than 24 Hours (PRD Section 4.7)
+            Emergency Temporary Records Older Than 24 Hours
           </div>
           {tempPatients.length === 0 ? (
             <div className="p-6 text-center text-slate-400 text-xs">
@@ -445,7 +445,7 @@ export const AdminMergeScreen: React.FC = () => {
       {activeSection === "duplicates" && (
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Duplicate Decisions Recorded by Reception (PRD Section 5.3)
+            Duplicate Decisions Recorded by Reception
           </div>
           {duplicates.length === 0 ? (
             <div className="p-6 text-center text-slate-400 text-xs">

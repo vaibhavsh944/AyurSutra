@@ -63,7 +63,7 @@ interface DietPlanItem {
 export const DieticianHomeScreen: React.FC<DieticianHomeScreenProps> = ({
   userId = "dietician_01",
   userName = "Dr. Kavita Rao (Dietician)",
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const [activeTab, setActiveTab] = useState<"candidates" | "plans">("candidates");

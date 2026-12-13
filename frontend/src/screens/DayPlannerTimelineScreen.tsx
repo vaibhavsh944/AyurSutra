@@ -15,6 +15,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { useToast } from "../ui/components/Toast";
+import { formatHospitalStatus } from "../utils/statusLabels";
 
 interface TimelineBlock {
   session_id: string;
@@ -99,7 +100,7 @@ interface DayPlannerTimelineScreenProps {
 }
 
 export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
   onNavigateToInform,
   defaultDate,
@@ -268,7 +269,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Unable to publish roster.", "error");
         return;
       }
@@ -302,7 +303,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Unable to generate VIP insertion preview.", "error");
         return;
       }
@@ -340,7 +341,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Failed to confirm VIP insertion.", "error");
         return;
       }
@@ -369,7 +370,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         credentials: "include",
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Revert failed.", "error");
         return;
       }
@@ -400,7 +401,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Unable to record resource absence.", "error");
         return;
       }
@@ -432,7 +433,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Failed to approve delay proposal.", "error");
         return;
       }
@@ -478,7 +479,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
       }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
       showToast(err.detail || "Unable to move/reassign session.", "error");
       return;
     }
@@ -503,7 +504,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         }
       );
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Unable to mark session missed.", "error");
         return;
       }
@@ -733,8 +734,8 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
                                 <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                                   {block.start_time} - {block.end_time}
                                 </span>
-                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
-                                  {block.status}
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
+                                  {formatHospitalStatus(block.status)}
                                 </span>
                               </div>
                             </div>
@@ -1002,7 +1003,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
               <p><strong>Procedure:</strong> {selectedBlock.procedure_name}</p>
               <p><strong>Therapist:</strong> {selectedBlock.therapist_name}</p>
               <p><strong>Window:</strong> {selectedBlock.start_time} – {selectedBlock.end_time}</p>
-              <p><strong>Status:</strong> {selectedBlock.status}</p>
+              <p><strong>Status:</strong> {formatHospitalStatus(selectedBlock.status)}</p>
               {selectedBlock.hold_reason && <p className="text-rose-400"><strong>Hold Reason:</strong> {selectedBlock.hold_reason}</p>}
 
               <div className="pt-2">

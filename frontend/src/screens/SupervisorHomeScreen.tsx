@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { DayPlannerTimelineScreen } from "./DayPlannerTimelineScreen";
 import { WallBoardScreen } from "./WallBoardScreen";
+import { formatHospitalStatus } from "../utils/statusLabels";
 import { PatientsToInformScreen } from "./PatientsToInformScreen";
 import { EmptyView } from "../ui/components/EmptyView";
 import { PrintPreviewModal, PrintedDocumentState } from "../ui/components/PrintPreviewModal";
@@ -96,7 +97,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
 export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const { tr } = useLanguage();
@@ -239,7 +240,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         credentials: "include",
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         notify(err.detail || "Unable to generate schedule proposal.", "error");
         return;
       }
@@ -296,7 +297,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         notify(err.detail || "Unable to reassign sitting slot.", "error");
         return;
       }
@@ -324,7 +325,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         notify(err.detail || "Unable to reserve course schedule.", "error");
         return;
       }
@@ -357,7 +358,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         credentials: "include",
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         notify(err.detail || "Schedule card not yet available (accept course first).", "error");
         return;
       }
@@ -525,7 +526,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
       }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
       notify(err.detail || "Reschedule review failed (check constraints).", "error");
       return;
     }
@@ -672,8 +673,8 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                           <span className="px-2 py-0.5 rounded-full bg-[var(--color-action)]/15 text-[var(--color-action)] font-bold">
                             {course.procedure_name} ({course.total_sittings} sittings)
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold uppercase text-[10px]">
-                            {course.status}
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold text-[10px]">
+                            {formatHospitalStatus(course.status)}
                           </span>
                         </div>
                         <div className="text-[11px] text-[var(--color-muted)] flex flex-wrap gap-3">
@@ -1152,8 +1153,8 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                           {req.procedure_name} Sitting #{req.sitting_number}
                         </span>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-amber-500/15 text-amber-400">
-                        {req.status}
+                      <span className="px-2.5 py-0.5 rounded-full font-bold text-[10px] bg-amber-500/15 text-amber-400">
+                        {formatHospitalStatus(req.status)}
                       </span>
                     </div>
                     <div className="text-[11px] text-[var(--color-muted)]">

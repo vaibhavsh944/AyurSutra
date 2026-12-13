@@ -18,6 +18,32 @@ interface TherapyScheduleScreenProps {
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
+const STATUS_LABELS: Record<string, string> = {
+  PROPOSED: "Awaiting Schedule",
+  PARTIAL: "Partially Scheduled",
+  CLARIFICATION_REQUESTED: "Doctor Review Needed",
+  SCHEDULED: "Scheduled",
+  CONFIRMED: "Confirmed",
+  ARRIVED: "Checked In",
+  PRECHECK_PENDING: "Safety Check",
+  READY: "Ready",
+  IN_PROGRESS: "In Progress",
+  IN_PROCEDURE: "In Progress",
+  COMPLETED: "Completed",
+  MISSED: "Missed",
+  CANCELLED: "Cancelled",
+  HOLD: "On Hold",
+  PENDING: "Pending Review",
+  APPROVED: "Approved",
+  REJECTED: "Declined",
+};
+
+const formatPatientStatus = (status?: string | null): string => {
+  if (!status) return "Unknown";
+  const key = status.trim().toUpperCase();
+  return STATUS_LABELS[key] || status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
 export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ onBack }) => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -62,6 +88,13 @@ export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ on
 
   useEffect(() => {
     loadSchedule();
+    const timer = window.setInterval(() => {
+      patientApi
+        .getPanchakarmaSchedule()
+        .then((resp) => setData(resp))
+        .catch(() => {});
+    }, 15000);
+    return () => window.clearInterval(timer);
   }, [loadSchedule]);
 
   const handleAcknowledge = async (sessionId: string) => {
@@ -281,8 +314,8 @@ export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ on
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-bold text-ayur-dark">{course.procedure_name}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-ayur-raised font-mono font-bold text-[10px]">
-                      {course.status}
+                    <span className="px-2 py-0.5 rounded-full bg-ayur-raised font-bold text-[10px]">
+                      {formatPatientStatus(course.status)}
                     </span>
                   </div>
                   <div className="text-[11px] text-ayur-muted mt-0.5">
@@ -330,8 +363,8 @@ export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ on
                             {ses.start_time}–{ses.end_time}
                           </span>
                         </div>
-                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-ayur-border">
-                          {ses.status}
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-ayur-border">
+                          {formatPatientStatus(ses.status)}
                         </span>
                       </div>
                       <div className="text-[11px] text-ayur-muted">
@@ -434,8 +467,8 @@ export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ on
                 <div className="text-[11px] text-ayur-muted">Reason: {r.reason}</div>
                 {r.review_notes && <div className="text-[11px] text-ayur-primary">Supervisor Note: {r.review_notes}</div>}
               </div>
-              <span className="font-mono font-bold text-[10px] px-2 py-1 rounded-full bg-white border border-ayur-border">
-                {r.status}
+              <span className="font-bold text-[10px] px-2 py-1 rounded-full bg-white border border-ayur-border">
+                {formatPatientStatus(r.status)}
               </span>
             </div>
           ))}

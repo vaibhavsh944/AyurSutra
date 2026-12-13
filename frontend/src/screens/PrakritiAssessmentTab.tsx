@@ -51,7 +51,7 @@ interface PrakritiAssessmentTabProps {
 
 export const PrakritiAssessmentTab: React.FC<PrakritiAssessmentTabProps> = ({
   patientUhid,
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
   onVerified,
 }) => {
@@ -349,7 +349,7 @@ export const PrakritiAssessmentTab: React.FC<PrakritiAssessmentTabProps> = ({
           <div className="flex items-center justify-between">
             <h4 className="font-bold text-xs text-indigo-950 dark:text-indigo-200 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              Doctor-First Clinical Mode Active (PRD Section 6.1)
+              Doctor-First Clinical Mode Active
             </h4>
             <span className="text-[10px] bg-indigo-200 dark:bg-indigo-900 text-indigo-900 dark:text-indigo-200 px-2 py-0.5 rounded font-bold">
               AI Suggestion Masked

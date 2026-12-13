@@ -2,13 +2,15 @@ import React from "react";
 import { User, Users, Plus, Calendar, ShieldCheck, ChevronRight, Activity, Bot, QrCode, ClipboardCheck, CheckCircle2, Sparkles } from "lucide-react";
 import { SHARED_TRANSLATIONS } from "@ayursutra/shared-i18n";
 import { AudioPlayButton } from "../components/AudioPlayButton";
-import { DashboardBooking, FamilyMember } from "../services/api";
+import { DashboardBooking, DashboardData, FamilyMember } from "../services/api";
 
 interface FamilyHubScreenProps {
   currentLang: string;
   audioMode: boolean;
   members: FamilyMember[];
   recentBookings?: DashboardBooking[];
+  panchakarmaSummary?: DashboardData["panchakarma_summary"];
+  updates?: NonNullable<DashboardData["updates"]>;
   onSelectMember: (member: FamilyMember) => void;
   onOpenExistingBooking?: (booking: DashboardBooking, member: FamilyMember) => void;
   onStartWellnessIntake?: (member: FamilyMember, preregId?: string) => void;
@@ -25,6 +27,8 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
   audioMode,
   members,
   recentBookings = [],
+  panchakarmaSummary,
+  updates = [],
   onSelectMember,
   onOpenExistingBooking,
   onStartWellnessIntake,
@@ -59,6 +63,42 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
         </div>
         <AudioPlayButton textToSpeak={audioPrompt} lang={currentLang} compact />
       </div>
+
+      {/* Live Panchakarma & Care Updates Feed */}
+      {updates.length > 0 && (
+        <div className="bg-emerald-50/80 rounded-2xl p-4 border border-emerald-200 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Hospital Care Updates ({updates.length})</span>
+            </span>
+          </div>
+          <div className="space-y-2">
+            {updates.slice(0, 4).map((upd) => (
+              <button
+                key={upd.id}
+                type="button"
+                onClick={() => {
+                  if (upd.action_target === "panchakarma_schedule" && onOpenPanchakarma) {
+                    onOpenPanchakarma();
+                  } else if (upd.action_target === "care_summary" && onOpenCareSummary) {
+                    onOpenCareSummary();
+                  } else if (upd.action_target === "live_token") {
+                    onOpenQueue();
+                  }
+                }}
+                className="w-full text-left p-3 rounded-xl bg-white border border-emerald-200/80 hover:border-emerald-400 transition-all flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-xs font-bold text-ayur-dark truncate">{upd.title}</div>
+                  <div className="text-[11px] text-ayur-muted leading-snug">{upd.detail}</div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Header & Quick Action */}
       <div className="flex items-center justify-between">
@@ -234,8 +274,21 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-ayur-dark">Therapy Schedule</div>
-              <div className="text-[11px] text-ayur-muted">Panchakarma sittings &amp; availability</div>
+              <div className="text-xs font-bold text-ayur-dark flex items-center gap-1.5">
+                <span>Therapy Schedule</span>
+                {panchakarmaSummary && panchakarmaSummary.active_courses > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">
+                    {panchakarmaSummary.active_courses}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-ayur-muted">
+                {panchakarmaSummary?.next_session
+                  ? `Next: ${panchakarmaSummary.next_session.session_date} ${panchakarmaSummary.next_session.start_time} · ${panchakarmaSummary.next_session.room_name}`
+                  : panchakarmaSummary && panchakarmaSummary.awaiting_availability > 0
+                    ? "Action needed: set preferred timings"
+                    : "Panchakarma sittings & availability"}
+              </div>
             </div>
           </button>
         )}
@@ -266,7 +319,7 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
           </div>
           <div>
             <div className="text-xs font-bold text-ayur-dark">{t("family.privacy_rights", "Privacy & Rights")}</div>
-            <div className="text-[11px] text-ayur-muted">{t("family.privacy_rights_sub", "DPDP 2023 requests")}</div>
+            <div className="text-[11px] text-ayur-muted">{t("family.privacy_rights_sub", "Privacy & Record Requests")}</div>
           </div>
         </button>
 

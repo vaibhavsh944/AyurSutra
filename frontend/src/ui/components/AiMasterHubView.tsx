@@ -24,7 +24,7 @@ interface AiMasterHubViewProps {
 type HubTab = "catalog" | "model1" | "model2" | "execution";
 
 export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {
     "X-Device-Id": "DEV-DESK-01",
     "X-Device-Token": "dev_desk_secret_token_123",

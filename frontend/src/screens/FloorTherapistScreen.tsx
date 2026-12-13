@@ -24,7 +24,7 @@ interface FloorTherapistScreenProps {
 }
 
 export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
   activeSession = null,
   onSessionUpdated,
@@ -133,7 +133,7 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Precheck failed.", "error");
         return;
       }
@@ -168,7 +168,7 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || `Action ${eventType} blocked by floor state rules.`, "error");
         return false;
       }
@@ -202,7 +202,7 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Unable to submit adverse event.", "error");
         return;
       }

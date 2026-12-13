@@ -21,7 +21,7 @@ interface WallBoardScreenProps {
 }
 
 export const WallBoardScreen: React.FC<WallBoardScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const [tiles, setTiles] = useState<BoardTile[]>([]);
@@ -48,7 +48,7 @@ export const WallBoardScreen: React.FC<WallBoardScreenProps> = ({
         setTiles(Array.isArray(data) ? data : []);
         setErrorMsg(null);
       } else {
-        setErrorMsg(`Unable to load live floor board (HTTP ${res.status})`);
+        setErrorMsg("Unable to load live floor board right now.");
       }
     } catch {
       setErrorMsg("Unable to connect to floor board service.");

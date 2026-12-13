@@ -20,26 +20,20 @@ type StatusListener = (status: ConnectionStatus) => void;
 type EventListener = (event: LiveEvent) => void;
 
 function getWsAndPollUrls(): { wsUrl: string; pollUrl: string } {
-  let baseHttp = "http://localhost:4100/api/v1";
+  let baseHttp = "/api/v1";
   if (typeof window !== "undefined") {
     const envApi = (import.meta as any)?.env?.VITE_API_BASE_URL;
     if (envApi && typeof envApi === "string") {
       baseHttp = envApi;
     } else {
-      const isLocal =
-        window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-      if (isLocal) {
-        baseHttp = `http://${window.location.hostname}:4100/api/v1`;
-      } else {
-        baseHttp = `${window.location.protocol}//${window.location.host}/api/v1`;
-      }
+      baseHttp = `${window.location.protocol}//${window.location.host}/api/v1`;
     }
   }
 
   try {
     const parsed = new URL(
       baseHttp,
-      typeof window !== "undefined" ? window.location.href : "http://localhost:4100"
+      typeof window !== "undefined" ? window.location.href : "http://127.0.0.1"
     );
     const wsProto = parsed.protocol === "https:" ? "wss:" : "ws:";
     const cleanPath = parsed.pathname.replace(/\/+$/, "");
@@ -49,8 +43,8 @@ function getWsAndPollUrls(): { wsUrl: string; pollUrl: string } {
     };
   } catch {
     return {
-      wsUrl: "ws://localhost:4100/api/v1/live/ws",
-      pollUrl: "http://localhost:4100/api/v1/live/poll",
+      wsUrl: "/api/v1/live/ws",
+      pollUrl: "/api/v1/live/poll",
     };
   }
 }
@@ -193,8 +187,11 @@ export class LiveChannelManager {
 
   private async doPoll(): Promise<void> {
     try {
-      const res = await fetch(`${this.pollUrl}?since_seq=${this.lastEventSeq}`);
+      const res = await fetch(`${this.pollUrl}?since_seq=${this.lastEventSeq}`, {
+        credentials: "include",
+      });
       if (res.ok) {
+        this.setStatus("polling");
         const data = await res.json();
         if (data.events && Array.isArray(data.events)) {
           for (const ev of data.events) {

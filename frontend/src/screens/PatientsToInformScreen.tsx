@@ -33,7 +33,7 @@ interface PatientsToInformScreenProps {
 }
 
 export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
   userRole = "SUPERVISOR",
 }) => {
@@ -60,7 +60,7 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
         const data = await res.json();
         setTasks(Array.isArray(data) ? data : []);
       } else {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         setErrorBanner(err.detail || "Unable to load patient inform queue.");
       }
     } catch {
@@ -90,7 +90,7 @@ export const PatientsToInformScreen: React.FC<PatientsToInformScreenProps> = ({
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+        const err = await res.json().catch(() => ({ detail: `Request could not be completed` }));
         showToast(err.detail || "Failed to record call outcome.", "error");
         return;
       }

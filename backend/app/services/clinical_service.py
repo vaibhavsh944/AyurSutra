@@ -1181,8 +1181,10 @@ def sign_consultation(
             PatientAllergyStatus.voided_at.is_(None),
         )
     ).first()
-    if not allergy_status_rec or not allergy_status_rec.status or allergy_status_rec.status in ("NOT_ASSESSED", "UNKNOWN"):
+    if not allergy_status_rec or not allergy_status_rec.status or allergy_status_rec.status == "NOT_ASSESSED":
         raise ValueError("Allergy status must be explicitly assessed and confirmed before signing consultation (No Known Allergies, Known Allergies, or Unable to Confirm with reason).")
+    if allergy_status_rec.status == "UNKNOWN" and not (allergy_status_rec.notes or "").strip():
+        raise ValueError("When allergy status is 'Unable to Confirm', please enter a brief clinical reason/note before signing.")
 
     # Guard B: Mandatory Pregnancy Status Check for female patients in reproductive age (PRD Section 7.3)
     patient = session.scalars(select(Patient).where(Patient.uhid == consult.patient_uhid)).first()

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   UserCheck,
 } from "lucide-react";
+import { formatHospitalStatus } from "../utils/statusLabels";
 
 export interface TherapistRosterSession {
   session_id: string;
@@ -42,7 +43,7 @@ interface TherapistRosterScreenProps {
 }
 
 export const TherapistRosterScreen: React.FC<TherapistRosterScreenProps> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
   therapistName = "Therapist",
   onStartTherapy,
@@ -75,7 +76,7 @@ export const TherapistRosterScreen: React.FC<TherapistRosterScreenProps> = ({
         const data = await rosterRes.json();
         setSessions(Array.isArray(data) ? data : []);
       } else {
-        const err = await rosterRes.json().catch(() => ({ detail: `HTTP ${rosterRes.status}` }));
+        const err = await rosterRes.json().catch(() => ({ detail: `Unable to load duty roster` }));
         setErrorMsg(err.detail || "Unable to load duty roster.");
         setSessions([]);
       }
@@ -207,8 +208,8 @@ export const TherapistRosterScreen: React.FC<TherapistRosterScreenProps> = ({
                   <span className="font-bold text-sm text-[var(--color-text)]">
                     {s.procedure_name} (Sitting {s.sitting_number} / {s.total_sittings})
                   </span>
-                  <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold bg-[var(--color-raised)]">
-                    {s.status}
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--color-raised)]">
+                    {formatHospitalStatus(s.status)}
                   </span>
                   {s.is_changed && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-600 text-white">CHANGED</span>

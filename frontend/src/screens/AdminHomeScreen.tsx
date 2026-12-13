@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Plus,
   Server,
-  RotateCcw,
   Check,
   AlertTriangle,
   Upload,
@@ -79,7 +78,7 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
     "users" | "devices" | "settings" | "activity" | "system_status" | "ai_hub"
   >("users");
 
-  const apiBase = propApiBase || (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
+  const apiBase = propApiBase || (import.meta as any).env?.VITE_API_BASE_URL || "/api/v1";
   const deviceHeaders = propDeviceHeaders || {
     "X-Device-Id": "DEV-DESK-01",
     "X-Device-Token": "dev_desk_secret_token_123",
@@ -319,16 +318,6 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
       prev.map((m) => (m.id === modId ? { ...m, enabled: !m.enabled } : m))
     );
     notify("Module configuration updated.");
-  };
-
-  const handleResetSampleData = () => {
-    if (
-      window.confirm(
-        "Are you sure you want to reset sample data?\n\nThis will refresh sample patients, queue entries, and test schedules to default. No clinical settings will be deleted."
-      )
-    ) {
-      notify("Sample demonstration records have been reset successfully.");
-    }
   };
 
   // Submit Add Staff Account
@@ -894,18 +883,18 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
           <div className="p-4 rounded-2xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs text-[var(--color-muted)] flex items-center gap-2">
             <Server className="w-4 h-4 text-[var(--color-action)] shrink-0" />
             <span>
-              <strong>System Status & Engineering Diagnostics:</strong> Per PRD Section 3, technical service ports, health checks, backup verifications, and module switches are restricted to this screen.
+              <strong>Hospital System Health:</strong> Live service checks, module readiness, and AI governance controls are managed here.
             </span>
           </div>
 
-          {/* Module Switches (PRD Section 9) */}
+          {/* Module Switches */}
           <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
             <div>
               <h3 className="font-bold text-sm text-[var(--color-text)]">
-                Module Activation & Operational Readiness (PRD Section 9)
+                Hospital Modules &amp; Operational Readiness
               </h3>
               <p className="text-xs text-[var(--color-muted)]">
-                Core modules are verified. Optional V2 hospital upgrade modules are switched ON following their database migrations.
+                Core OPD, Panchakarma, Diet, Nursing, IPD, and Follow-Up modules are active and connected.
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -918,7 +907,7 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
                     <span className="font-bold text-[var(--color-text)] block">{mod.name}</span>
                     <span className={`text-[10px] font-bold flex items-center gap-1 mt-0.5 ${mod.ready ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
                       {mod.ready ? <Check className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                      {mod.ready ? "Acceptance Checks Green" : "Optional / Migration Pending"}
+                      {mod.ready ? "Ready for Hospital Use" : "Optional Setup Pending"}
                     </span>
                   </div>
                   <button
@@ -940,46 +929,28 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
           {/* Infrastructure Health */}
           <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
             <h3 className="font-bold text-sm text-[var(--color-text)]">
-              Backend Services & Database Health
+              Hospital Server &amp; Database Status
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="p-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 space-y-1">
-                <span className="text-[11px] text-[var(--color-muted)] font-semibold">FastAPI Backend</span>
+                <span className="text-[11px] text-[var(--color-muted)] font-semibold">Hospital Application Server</span>
                 <div className="font-bold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Healthy (:4100)
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Online
                 </div>
               </div>
               <div className="p-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 space-y-1">
-                <span className="text-[11px] text-[var(--color-muted)] font-semibold">PostgreSQL 16 Database</span>
+                <span className="text-[11px] text-[var(--color-muted)] font-semibold">Patient Records Database</span>
                 <div className="font-bold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Connected (:5439)
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Connected
                 </div>
               </div>
               <div className="p-3.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 space-y-1">
-                <span className="text-[11px] text-[var(--color-muted)] font-semibold">AI Microservice</span>
+                <span className="text-[11px] text-[var(--color-muted)] font-semibold">AI Clinical Assistant</span>
                 <div className="font-bold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Healthy (:8100)
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Online
                 </div>
               </div>
             </div>
-          </div>
-
-          {/* Reset Sample Demonstration Data */}
-          <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-3">
-            <h3 className="font-bold text-sm text-[var(--color-text)]">
-              Reset Sample Demonstration Data
-            </h3>
-            <p className="text-xs text-[var(--color-muted)] leading-relaxed">
-              Resets synthetic patient records, sample queues, and demo therapy blocks to initial presentation state. Real hospital data is unaffected.
-            </p>
-            <button
-              type="button"
-              onClick={handleResetSampleData}
-              className="px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer transition-all flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Showing Data</span>
-            </button>
           </div>
 
           {/* AI Governance Embedded View */}

@@ -64,7 +64,7 @@ export const OpdQueueTvScreen: React.FC<{
   apiBase?: string;
   initialDept?: string;
 }> = ({
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   initialDept = "KAYACHIKITSA",
 }) => {
   const [selectedDept, setSelectedDept] = useState<string>(initialDept);

@@ -43,7 +43,7 @@ function MainContent() {
   const { showToast } = useToast();
   const { tr } = useLanguage();
 
-  const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:4100/api/v1";
+  const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || "/api/v1";
 
   // PRD Section 9: Waiting-Room TV Wall-Screen Route (/display/opd-queue)
   const isTvDisplayRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/display/opd-queue");
@@ -167,16 +167,15 @@ function MainContent() {
       setLiveStatus(st);
     });
 
-    const wsUrl = apiBase.replace(/^http/, "ws") + "/live/ws";
-    const pollUrl = `${apiBase}/live/poll`;
-    liveChannel.connect(wsUrl, pollUrl);
+    if (!currentUser) return;
+    liveChannel.connect();
 
     return () => {
       unsubQueue();
       unsubStatus();
       liveChannel.disconnect();
     };
-  }, [apiBase]);
+  }, [apiBase, currentUser]);
 
   // Reset inactivity on user interaction
   const recordUserActivity = useCallback(() => {

@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": {
-        target: "http://localhost:4100",
+        target: process.env.VITE_PROXY_TARGET || "http://localhost:4100",
         changeOrigin: true,
         ws: true,
       },
@@ -22,7 +22,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": {
-        target: "http://localhost:4100",
+        target: process.env.VITE_PROXY_TARGET || "http://localhost:4100",
         changeOrigin: true,
         ws: true,
       },

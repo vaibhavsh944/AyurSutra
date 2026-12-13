@@ -13,7 +13,7 @@ interface PrakritiIntakeWizardProps {
 const LABELS: Record<string, Record<string, string>> = {
   en: {
     title: "Pre-Visit Ayurvedic Wellness Questionnaire",
-    subtitle: "21 quick observations (NIMHANS BPI) to help your consulting doctor prepare",
+    subtitle: "21 quick observations to help your consulting doctor prepare",
     privacy: "No diagnoses or dosha scores are shown here. Your answers go privately to the consulting physician.",
     whoLabel: "Who is completing this form?",
     patientOpt: "Patient (Myself)",
@@ -30,7 +30,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   hi: {
     title: "परामर्श-पूर्व आयुर्वेदिक स्वास्थ्य प्रश्नावली",
-    subtitle: "आपके वैद्य की सहायता के लिए 21 सरल प्रश्न (NIMHANS BPI)",
+    subtitle: "आपके वैद्य की सहायता के लिए 21 सरल प्रश्न",
     privacy: "यहाँ कोई निदान या दोष परिणाम नहीं दिखाया जाता। आपके उत्तर सीधे चिकित्सक को भेजे जाते हैं।",
     whoLabel: "यह फॉर्म कौन भर रहा है?",
     patientOpt: "स्वयं रोगी",
@@ -47,7 +47,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   kn: {
     title: "ಭೇಟಿ-ಪೂರ್ವ ಆಯುರ್ವೇದ ಆರೋಗ್ಯ ಪ್ರಶ್ನಾವಳಿ",
-    subtitle: "ವೈದ್ಯರಿಗೆ ನೆರವಾಗಲು 21 ಸರಳ ಪ್ರಶ್ನೆಗಳು (NIMHANS BPI)",
+    subtitle: "ವೈದ್ಯರಿಗೆ ನೆರವಾಗಲು 21 ಸರಳ ಪ್ರಶ್ನೆಗಳು",
     privacy: "ಇಲ್ಲಿ ಯಾವುದೇ ರೋಗನಿರ್ಣಯ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಉತ್ತರಗಳನ್ನು ನೇರವಾಗಿ ವೈದ್ಯರಿಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.",
     whoLabel: "ಈ ಫಾರ್ಮ್ ಅನ್ನು ಯಾರು ಭರ್ತಿ ಮಾಡುತ್ತಿದ್ದಾರೆ?",
     patientOpt: "ರೋಗಿ (ನಾನೇ)",
@@ -64,7 +64,7 @@ const LABELS: Record<string, Record<string, string>> = {
   },
   mr: {
     title: "तपासणीपूर्व आयुर्वेदिक आरोग्य प्रश्नावली",
-    subtitle: "वैद्यांच्या मदतीसाठी २१ सोपे प्रश्न (NIMHANS BPI)",
+    subtitle: "वैद्यांच्या मदतीसाठी २१ सोपे प्रश्न",
     privacy: "येथे कोणतेही निदान दाखवले जात नाही. तुमची उत्तरे थेट वैद्यांना पाठवली जातात.",
     whoLabel: "हा फॉर्म कोण भरत आहे?",
     patientOpt: "रुग्ण (मी स्वतः)",
@@ -164,7 +164,7 @@ export const PrakritiIntakeWizard: React.FC<PrakritiIntakeWizardProps> = ({
     return (
       <div className="max-w-xl mx-auto p-6 flex items-center justify-center py-16 gap-2 text-ayur-muted text-sm">
         <Loader2 className="w-5 h-5 animate-spin text-ayur-primary" />
-        <span>Loading 21 NIMHANS questions...</span>
+        <span>Loading 21 wellness questions...</span>
       </div>
     );
   }

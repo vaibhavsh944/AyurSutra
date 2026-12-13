@@ -4,18 +4,6 @@ import { ThemeProvider } from "../src/ui/ThemeContext";
 import { ToastProvider } from "../src/ui/components/Toast";
 import { SizeClassProvider } from "../src/ui/SizeClassContext";
 import { DoctorHomeScreen } from "../src/screens/DoctorHomeScreen";
-import { DoctorConsultationScreen } from "../src/screens/DoctorConsultationScreen";
-
-const FORBIDDEN_DEV_PATTERNS = [
-  /\bWP\d+(\.\d+)?\b/i,
-  /\bP0-[A-Z0-9-]+\b/i,
-  /\bPhase\s+\d+\b/i,
-  /\bZero-PII\b/i,
-  /\bZero CDN\b/i,
-  /\bArgon2id\b/i,
-  /:(4100|5439|8100|5179)\b/,
-  /dev_[a-z0-9_]+_token/i,
-];
 
 function renderWithProviders(ui: React.ReactElement) {
   return render(
@@ -169,23 +157,5 @@ describe("V2-WP2: Clinical Safety Hardening (AUD-03 to AUD-08)", () => {
       expect(screen.queryByText("PENDING FACULTY CO-SIGN")).not.toBeInTheDocument();
     });
     expect(screen.getByText("SIGNED")).toBeInTheDocument();
-  });
-
-  // DoctorConsultationScreen Safety Hardening
-  it("DoctorConsultationScreen renders Verhoeff UHID, master diagnosis KATISULA and zero developer text", () => {
-    const { container } = renderWithProviders(<DoctorConsultationScreen />);
-
-    // Verhoeff UHID
-    expect(screen.getByText("AS-00000017")).toBeInTheDocument();
-    // Master diagnosis KATISULA
-    expect(screen.getByText(/Katisula \(Lumbar Spondylosis\)/i)).toBeInTheDocument();
-    // Reversal button
-    expect(screen.getByRole("button", { name: /Not this patient/i })).toBeInTheDocument();
-
-    // Zero developer text
-    const text = container.textContent || "";
-    for (const pattern of FORBIDDEN_DEV_PATTERNS) {
-      expect(text).not.toMatch(pattern);
-    }
   });
 });

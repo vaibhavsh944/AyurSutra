@@ -66,7 +66,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, []);
 
   const getRoleDisplayName = (roleId?: string, title?: string) => {
-    if (roleId && ["ADMIN", "DOCTOR", "SUPERVISOR", "THERAPIST", "RECEPTION"].includes(roleId)) {
+    if (
+      roleId &&
+      ["ADMIN", "DOCTOR", "SUPERVISOR", "THERAPIST", "RECEPTION", "DIETICIAN", "NURSE"].includes(roleId)
+    ) {
       return tr(`role.${roleId}`, title || roleId);
     }
     if (title) return title;

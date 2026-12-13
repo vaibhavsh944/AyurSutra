@@ -90,7 +90,7 @@ from backend.app.services.scheduler_service import (
     check_session_constraints,
 )
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/scheduling", tags=["scheduling_depth"])
@@ -692,10 +692,11 @@ def publish_roster(
 def get_therapist_roster(
     roster_date: datetime.date | None = None,
     include_all_therapists: bool = False,
+    include_upcoming: bool = False,
     db: Session = Depends(get_sync_db),
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("roster:view_own", "schedule:view")),
 ) -> list[TherapistRosterItem]:
-    """Therapist duty roster & room assignment list (defaults to today; Supervisors may view all)."""
+    """Therapist duty roster & room assignment list (defaults to today; optionally includes next 7 days)."""
     user, _, _ = auth
     target_date = roster_date or datetime.date.today()
 
@@ -703,11 +704,17 @@ def get_therapist_roster(
     ther_prof = db.scalars(select(TherapistProfile).where(TherapistProfile.user_id == user.user_id)).first()
     ther_id = ther_prof.resource_id if ther_prof else None
 
+    if include_upcoming:
+        end_date = target_date + datetime.timedelta(days=7)
+        date_filter = and_(SchedSession.session_date >= target_date, SchedSession.session_date <= end_date)
+    else:
+        date_filter = SchedSession.session_date == target_date
+
     query = select(SchedSession).where(
-        SchedSession.session_date == target_date,
+        date_filter,
         SchedSession.status != "CANCELLED",
         SchedSession.voided_at.is_(None),
-    ).order_by(SchedSession.start_time)
+    ).order_by(SchedSession.session_date.asc(), SchedSession.start_time.asc())
 
     if ther_id and not (include_all_therapists and user.role_id in ("SUPERVISOR", "ADMIN")):
         query = query.where(SchedSession.therapist_id == ther_id)

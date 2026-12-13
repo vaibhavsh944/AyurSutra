@@ -13,12 +13,14 @@ import {
   QrCode,
   X,
   RefreshCw,
+  Calendar,
 } from "lucide-react";
 import { SampleBadge } from "../ui/components/SampleBadge";
 import { EmptyView } from "../ui/components/EmptyView";
 import { PrintPreviewModal, PrintedDocumentState } from "../ui/components/PrintPreviewModal";
 import { ReceptionFollowUpPanel } from "./ReceptionFollowUpPanel";
 import { useLanguage } from "../i18n/LanguageContext";
+import { formatHospitalStatus } from "../utils/statusLabels";
 
 interface ReceptionHomeScreenProps {
   apiBase?: string;
@@ -86,13 +88,30 @@ const DEFAULT_DEVICE_HEADERS: Record<string, string> = {
 };
 
 export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
-  apiBase: _apiBase = "http://localhost:4100/api/v1",
+  apiBase: _apiBase = "/api/v1",
   deviceHeaders: _deviceHeaders = DEFAULT_DEVICE_HEADERS,
   searchQuery = "",
 }) => {
   const { tr, lang } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "new_patient" | "find_patient" | "followups">("queue");
+  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "therapy_arrivals" | "new_patient" | "find_patient" | "followups">("queue");
   const [filterText, setFilterText] = useState(searchQuery);
+  const [therapyArrivals, setTherapyArrivals] = useState<Array<{
+    session_id: string;
+    session_code: string;
+    course_id: string;
+    patient_uhid: string;
+    patient_name: string;
+    procedure_name: string;
+    sitting_number: number;
+    total_sittings: number;
+    start_time: string;
+    end_time: string;
+    room_name: string;
+    therapist_name: string;
+    status: string;
+    patient_acknowledged: boolean;
+  }>>([]);
+  const [therapyArrivalsLoading, setTherapyArrivalsLoading] = useState<boolean>(false);
 
   // Online Arrivals & Screening State (PRD Section 8.3 & V2-WP4)
   const [onlineArrivals, setOnlineArrivals] = useState<OnlineArrivalItem[]>([]);
@@ -147,6 +166,43 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     }
     return [];
   }, [_apiBase, _deviceHeaders]);
+
+  const fetchTherapyArrivals = useCallback(async () => {
+    setTherapyArrivalsLoading(true);
+    try {
+      const res = await fetch(`${_apiBase}/reception/panchakarma-arrivals`, {
+        headers: { ..._deviceHeaders },
+        credentials: "include",
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        setTherapyArrivals(Array.isArray(rows) ? rows : []);
+      }
+    } catch {
+      // Ignore offline errors
+    } finally {
+      setTherapyArrivalsLoading(false);
+    }
+  }, [_apiBase, _deviceHeaders]);
+
+  useEffect(() => {
+    void fetchTherapyArrivals();
+  }, [fetchTherapyArrivals, activeTab]);
+
+  const handleMarkTherapyArrived = async (sessionId: string, patientName: string, roomName: string) => {
+    const res = await fetch(`${_apiBase}/reception/panchakarma-arrivals/${encodeURIComponent(sessionId)}/arrive`, {
+      method: "POST",
+      headers: { ..._deviceHeaders },
+      credentials: "include",
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Unable to mark arrived" }));
+      notify(err.detail || "Unable to mark Panchakarma arrival.");
+      return;
+    }
+    notify(`Marked ${patientName} arrived — please direct patient to ${roomName}.`);
+    await fetchTherapyArrivals();
+  };
 
   // Fetch real live queue from PostgreSQL so checked-in & registered patients persist across reloads/role switches
   const fetchTodayQueue = useCallback(async () => {
@@ -902,6 +958,12 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               icon: Smartphone,
               badge: onlineArrivals.length > 0 ? onlineArrivals.length : undefined,
             },
+            {
+              id: "therapy_arrivals",
+              label: tr("reception.tab.therapy_arrivals", "Therapy Arrivals"),
+              icon: Calendar,
+              badge: therapyArrivals.filter((t) => t.status === "SCHEDULED").length || undefined,
+            },
             { id: "new_patient", label: tr("reception.tab.register", "Register New Patient"), icon: UserPlus },
             { id: "find_patient", label: tr("reception.tab.find_patient", "Find Patient Records"), icon: Search },
             { id: "followups", label: tr("reception.tab.followups", "Follow-Up Tracker"), icon: Clock },
@@ -1418,6 +1480,76 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         </div>
       )}
 
+      {/* Tab: Today's Panchakarma Therapy Arrivals */}
+      {activeTab === "therapy_arrivals" && (
+        <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-sm text-[var(--color-text)]">
+                Today&apos;s Scheduled Panchakarma Sittings ({therapyArrivals.length})
+              </h3>
+              <p className="text-xs text-[var(--color-muted)]">
+                Verify arriving therapy patients and direct them to their assigned Panchakarma room and therapist.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchTherapyArrivals()}
+              className="px-3 py-1.5 rounded-xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs font-bold cursor-pointer"
+            >
+              {therapyArrivalsLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+
+          {therapyArrivals.length === 0 ? (
+            <EmptyView
+              title="No Panchakarma sittings scheduled for today"
+              description="Scheduled therapy sittings will appear here once approved by the Panchakarma Supervisor."
+            />
+          ) : (
+            <div className="space-y-2.5 text-xs">
+              {therapyArrivals.map((item) => (
+                <div
+                  key={item.session_id}
+                  className="p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-[var(--color-action)]/15 text-[var(--color-action)] font-mono font-bold">
+                        {item.start_time}–{item.end_time}
+                      </span>
+                      <span className="font-bold text-sm text-[var(--color-text)]">{item.patient_name}</span>
+                      <span className="font-mono text-[11px] text-[var(--color-muted)]">{item.patient_uhid}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] text-[10px] font-bold">
+                        {formatHospitalStatus(item.status)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--color-muted)]">
+                      {item.procedure_name} (Sitting #{item.sitting_number} of {item.total_sittings}) · Room:{" "}
+                      <strong className="text-[var(--color-text)]">{item.room_name}</strong> · Therapist:{" "}
+                      <strong className="text-[var(--color-text)]">{item.therapist_name}</strong>
+                    </div>
+                  </div>
+                  {item.status === "SCHEDULED" ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleMarkTherapyArrived(item.session_id, item.patient_name, item.room_name)}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0"
+                    >
+                      Mark Arrived → Send to Room
+                    </button>
+                  ) : (
+                    <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-400 font-bold text-[11px] shrink-0">
+                      {item.status === "ARRIVED" ? "In Room Queue" : formatHospitalStatus(item.status)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Follow-Up Tracker Tab */}
       {activeTab === "followups" && (
         <ReceptionFollowUpPanel
@@ -1713,7 +1845,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   Patient Successfully Checked In!
                 </h3>
                 <p className="text-xs text-[var(--color-muted)]">
-                  Verhoeff UHID, Visit ID, and Queue Token generated atomically.
+                  Patient UHID, Visit ID, and Queue Token generated.
                 </p>
 
                 <div className="p-4 rounded-2xl bg-[var(--color-raised)] border border-[var(--color-border)] text-left space-y-2 text-xs">
@@ -1963,7 +2095,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                         Identity confirmed verbally by receptionist *
                       </span>
                       <p className="text-[11px] text-[var(--color-muted)] mt-0.5">
-                        PRD Section 8.3 Guard: Receptionist must read name and village or age aloud to the patient before approving.
+                        Receptionist must read the patient's name and village or age aloud to confirm before approving.
                       </p>
                     </div>
                   </label>

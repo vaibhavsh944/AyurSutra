@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Stethoscope,
   UserCheck,
@@ -25,10 +25,10 @@ import {
   Edit3,
   MessageSquare,
 } from "lucide-react";
-import { SampleBadge } from "../ui/components/SampleBadge";
 import { EmptyView } from "../ui/components/EmptyView";
 import { PrintPreviewModal, PrintedDocumentState } from "../ui/components/PrintPreviewModal";
 import { DoctorShuddhiSurakshaPanel } from "./DoctorShuddhiSurakshaPanel";
+import { formatHospitalStatus } from "../utils/statusLabels";
 import { DoctorIpdDischargePanel } from "./DoctorIpdDischargePanel";
 import { useLanguage } from "../i18n/LanguageContext";
 
@@ -150,7 +150,7 @@ interface PendingFacultyItem {
   prescriptions_count: number;
 }
 
-const MASTER_DIAGNOSES = [
+const DEFAULT_DIAGNOSES_FALLBACK = [
   { code: "KATISULA", name: "Katisula (Low back ache / Lumbar Spondylosis)" },
   { code: "SANDHIVATA", name: "Sandhivata (Osteoarthritis)" },
   { code: "AMAVATA", name: "Amavata (Rheumatoid arthritis)" },
@@ -158,7 +158,7 @@ const MASTER_DIAGNOSES = [
   { code: "TAMAKA_SVASA", name: "Tamaka Svasa (Bronchial asthma)" },
 ];
 
-const MASTER_MEDICINES = [
+const DEFAULT_MEDICINES_FALLBACK = [
   {
     code: "YOGARAJA_GUGGULU",
     name: "YOGARAJA GUGGULU",
@@ -307,6 +307,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   const [allergyAuditHistory, setAllergyAuditHistory] = useState<any[]>([]);
   const [showAllergyHistory, setShowAllergyHistory] = useState(false);
   const [allergySaving, setAllergySaving] = useState(false);
+  const allergySectionRef = useRef<HTMLDivElement | null>(null);
 
   // Pregnancy Status State (females 12-55)
   const [pregnancyStatus, setPregnancyStatus] = useState<
@@ -490,6 +491,9 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     [apiBase, deviceHeaders, checklistByProcedure]
   );
 
+  const [diagnosesMaster, setDiagnosesMaster] = useState(DEFAULT_DIAGNOSES_FALLBACK);
+  const [medicinesMaster, setMedicinesMaster] = useState(DEFAULT_MEDICINES_FALLBACK);
+
   useEffect(() => {
     fetch(`${apiBase}/clinical/reference/procedures`, {
       headers: { ...deviceHeaders },
@@ -499,6 +503,46 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
         if (!res.ok) return;
         const rows = await res.json();
         if (Array.isArray(rows)) setProceduresMaster(rows);
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/clinical/reference/diagnoses`, {
+      headers: { ...deviceHeaders },
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          setDiagnosesMaster(rows.map((d: any) => ({ code: d.code, name: d.name_en || d.code })));
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/clinical/reference/medicines`, {
+      headers: { ...deviceHeaders },
+      credentials: "include",
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          setMedicinesMaster(
+            rows.map((m: any) => ({
+              code: m.code,
+              name: m.name || m.code,
+              form: m.dosage_form || "VATI",
+              defaultUnit: m.dosage_form === "ARISHTA" || m.dosage_form === "TAILA" ? "ML" : "TABLET",
+              defaultDose: m.standard_dose || "2",
+              defaultRoute: m.dosage_form === "TAILA" ? "TOPICAL" : "ORAL",
+              defaultAnupana: m.default_anupana || "Warm water",
+              defaultSevanaKala: m.default_timing || "ADHOBHUKTA",
+              isScheduleE1: Boolean(m.is_schedule_e1),
+              cautionEn: m.schedule_e1_caution_en || undefined,
+              cautionHi: m.schedule_e1_caution_hi || undefined,
+            }))
+          );
+        }
       })
       .catch(() => {});
   }, [apiBase, deviceHeaders]);
@@ -854,7 +898,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
         if (Array.isArray(c.prescriptions) && c.prescriptions.length > 0) {
           setPrescriptions(
             c.prescriptions.map((rx: any, idx: number) => {
-              const master = MASTER_MEDICINES.find((m) => m.code === rx.medicine_code);
+              const master = medicinesMaster.find((m) => m.code === rx.medicine_code);
               return {
                 id: Date.now() + idx,
                 medicine_code: rx.medicine_code,
@@ -1214,7 +1258,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
 
   // Add Medication Line
   const handleAddMedication = (templateCode: string) => {
-    const tmpl = MASTER_MEDICINES.find((m) => m.code === templateCode) || MASTER_MEDICINES[0];
+    const tmpl = medicinesMaster.find((m) => m.code === templateCode) || medicinesMaster[0];
     const newLine: StructuredPrescriptionLine = {
       id: Date.now(),
       medicine_code: tmpl.code,
@@ -1340,17 +1384,27 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     }
 
     // Mandatory Allergy Guard
-    if (!allergyStatus || allergyStatus === "NOT_ASSESSED" || allergyStatus === "UNKNOWN") {
+    if (!allergyStatus || allergyStatus === "NOT_ASSESSED") {
       notify(
-        "Clinical Safety Stop: Patient allergy status must be explicitly assessed (No Known Allergies or Recorded Allergies) before signing.",
+        "Clinical Safety Stop: Patient allergy status must be explicitly assessed (No Known Allergies, Confirmed Allergies, or Unable to Confirm with reason) before signing.",
         "error"
       );
+      allergySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (allergyStatus === "UNKNOWN" && !allergyStatusNotes.trim()) {
+      notify(
+        "Clinical Safety Stop: Please enter a brief reason/note for 'Unable to Confirm' allergy status before signing.",
+        "error"
+      );
+      allergySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (allergyStatus === "RECORDED_LIST") {
       const validAllergens = allergiesList.filter((a) => a.allergen_name.trim().length > 0);
       if (validAllergens.length === 0) {
         notify("Clinical Safety Stop: Add at least one allergen substance/medicine entry before signing.", "error");
+        allergySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
     }
@@ -1440,8 +1494,13 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
       setConsultationSaving(false);
     }
 
-    await Promise.all([fetchQueue(), fetchArchiveAndPending()]);
-    notify(`Consultation successfully signed and sealed for ${activePatient.name}.`);
+    const hadPanchakarma = therapyOrders.some((th) => Boolean(th.procedure_code));
+    await Promise.all([fetchQueue(), fetchArchiveAndPending(), fetchPanchakarmaCourses()]);
+    notify(
+      hadPanchakarma
+        ? `Consultation signed for ${activePatient.name}. Panchakarma order sent to Supervisor Needs Scheduling & Patient Portal.`
+        : `Consultation successfully signed and sealed for ${activePatient.name}.`
+    );
     setActivePatient(null);
     resetConsultationFields();
   };
@@ -1591,11 +1650,11 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     const prefix = uhid.slice(0, -1);
     const checkDigit = uhid.slice(-1);
     return (
-      <span className="font-mono inline-flex items-center" title="Verhoeff validated UHID">
+      <span className="font-mono inline-flex items-center" title="Patient UHID">
         <span>{prefix}</span>
         <span
           className="ml-0.5 px-1 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/30 text-[11px]"
-          title={`Verhoeff check digit: ${checkDigit}`}
+          title={`UHID verification digit: ${checkDigit}`}
         >
           {checkDigit}
         </span>
@@ -1751,7 +1810,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                 </div>
                 <h3 className="text-lg font-bold text-[var(--color-text)] flex items-center gap-2 mt-1">
                   <span>{nextPatient.name}</span>
-                  {nextPatient.isSample && <SampleBadge />}
                 </h3>
                 <p className="text-xs text-[var(--color-muted)]">
                   {nextPatient.age} yrs · {nextPatient.gender} · UHID: {renderVerhoeffUhid(nextPatient.uhid)}
@@ -1786,7 +1844,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                     <span className="font-mono text-xs text-[var(--color-action)] font-bold">
                       {activePatient.token}
                     </span>
-                    {activePatient.isSample && <SampleBadge />}
                   </div>
                   <h3 className="text-xl font-bold text-[var(--color-text)] mt-1">
                     {activePatient.name}
@@ -1878,7 +1935,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[var(--color-action)]" />
                     <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-text)]">
-                      {tr("doctor.section0_title", "0. Pre-Visit Prakriti Intake & Patient Type (NIMHANS BPI)")}
+                      {tr("doctor.section0_title", "0. Pre-Visit Prakriti & Constitution Check")}
                     </h4>
                     {prakritiIntake?.model_status && (
                       <span
@@ -1910,7 +1967,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                     <div className="text-xs text-[var(--color-muted)]">
                       {prakritiIntake?.has_patient_intake ? (
                         <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                          ✓ Patient submitted 21-point NIMHANS BPI wellness questionnaire ({Object.keys(prakritiIntake.answers || {}).length} responses).
+                          ✓ Patient submitted 21-question wellness assessment ({Object.keys(prakritiIntake.answers || {}).length} responses).
                         </span>
                       ) : (
                         <span>
@@ -2387,12 +2444,13 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] flex items-center gap-1.5">
                   <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
-                  <span>2. Clinical Safety Guard (AUD-05 Mandatory Tri-State Filters)</span>
+                  <span>2. Allergy &amp; Pregnancy Safety Check</span>
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Allergy Status Control (Phase 1 2.2: No pre-populated allergens, 4-state + structured list) */}
                   <div
+                    ref={allergySectionRef}
                     className={`p-4 rounded-2xl border space-y-3 ${
                       allergyStatus === "RECORDED_LIST"
                         ? "bg-rose-50 dark:bg-rose-950/30 border-rose-400"
@@ -2826,7 +2884,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                       className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] font-bold text-xs text-[var(--color-text)] focus:outline-none cursor-pointer"
                     >
                       <option value="" className="bg-[var(--color-card)]">-- Select Primary Diagnosis --</option>
-                      {MASTER_DIAGNOSES.map((d) => (
+                      {diagnosesMaster.map((d) => (
                         <option key={d.code} value={d.code} className="bg-[var(--color-card)]">
                           {d.name} ({d.code})
                         </option>
@@ -2840,7 +2898,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                       Secondary Diagnoses (Optional, max 3)
                     </label>
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {MASTER_DIAGNOSES.filter((d) => d.code !== primaryDiagnosis).map((d) => {
+                      {diagnosesMaster.filter((d) => d.code !== primaryDiagnosis).map((d) => {
                         const isSelected = secondaryDiagnoses.includes(d.code);
                         return (
                           <button
@@ -3179,7 +3237,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] flex items-center gap-1.5">
                     <FileSignature className="w-3.5 h-3.5 text-[var(--color-action)]" />
-                    <span>6. Internal Herbal Formulations (Shamana Aushadha — AUD-08 Structured)</span>
+                    <span>6. Prescribed Medicines (Shamana Aushadha)</span>
                   </h4>
 
                   <div className="flex items-center gap-2">
@@ -3195,7 +3253,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                       className="text-xs font-bold text-[var(--color-action)] bg-[var(--color-raised)] border border-[var(--color-border)] rounded-xl px-2 py-1 focus:outline-none cursor-pointer"
                     >
                       <option value="" disabled>+ Add Medication...</option>
-                      {MASTER_MEDICINES.map((m) => (
+                      {medicinesMaster.map((m) => (
                         <option key={m.code} value={m.code} className="bg-[var(--color-card)]">
                           {m.name} {m.isScheduleE1 ? " [SCHEDULE E(1)]" : ""}
                         </option>
@@ -3346,7 +3404,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                           <td className="p-3 font-bold text-[var(--color-text)]">
                             <div className="flex items-center gap-2">
                               <span>{p.name}</span>
-                              {p.isSample && <SampleBadge />}
                             </div>
                           </td>
                           <td className="p-3 text-[var(--color-muted)]">{renderVerhoeffUhid(p.uhid)}</td>
@@ -3469,7 +3526,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-[var(--color-text)]">{sc.patientName}</span>
-                        {sc.isSample && <SampleBadge />}
                         <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-[10px]">
                           SIGNED
                         </span>
@@ -3606,7 +3662,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                         : "bg-sky-500/15 text-sky-400"
                                 }`}
                               >
-                                {c.status}
+                                {formatHospitalStatus(c.status)}
                               </span>
                             </div>
                             <div className="text-[11px] text-[var(--color-muted)] mt-1 flex flex-wrap gap-3">
@@ -3761,8 +3817,8 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                         Adverse Flag ({s.adverse_events.length})
                                       </span>
                                     )}
-                                    <span className="font-mono font-bold uppercase text-[10px] px-2 py-0.5 rounded bg-[var(--color-raised)]">
-                                      {s.status}
+                                    <span className="font-bold text-[10px] px-2 py-0.5 rounded bg-[var(--color-raised)]">
+                                      {formatHospitalStatus(s.status)}
                                     </span>
                                   </div>
                                 </div>

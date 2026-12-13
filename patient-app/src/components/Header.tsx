@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-ayur-muted flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                {isKioskMode ? "Lobby Kiosk" : "Campus LAN"}
+                {isKioskMode ? "Lobby Kiosk" : "Hospital Wi-Fi"}
               </span>
             </div>
           </div>

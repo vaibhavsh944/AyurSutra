@@ -792,13 +792,7 @@ def get_patient_dashboard(
         )
     ).all()
 
-    candidate_uhids: list[str] = []
-    for m in members:
-        if m.linked_uhid and m.linked_uhid not in candidate_uhids:
-            candidate_uhids.append(m.linked_uhid)
-    for p in preregs:
-        if p.linked_uhid and p.linked_uhid not in candidate_uhids:
-            candidate_uhids.append(p.linked_uhid)
+    candidate_uhids: list[str] = _resolve_family_uhids(db, account)
 
     active_token_data = None
     active_uhid = candidate_uhids[0] if candidate_uhids else None
@@ -876,6 +870,189 @@ def get_patient_dashboard(
         checksum = hashlib.sha256(f"{p.id}:{p.booking_ref}:{settings.SECRET_KEY}".encode("utf-8")).hexdigest()[:8].upper()
         return json.dumps({"prereg_id": str(p.id), "booking_ref": p.booking_ref, "checksum": checksum}, separators=(",", ":"))
 
+    # Build live Panchakarma summary & real milestone updates for the patient
+    panchakarma_summary: dict[str, Any] = {
+        "active_courses": 0,
+        "awaiting_availability": 0,
+        "awaiting_confirmation": 0,
+        "next_session": None,
+    }
+    updates: list[dict[str, Any]] = []
+
+    if candidate_uhids:
+        from datetime import date as dt_date
+        from backend.app.models.hospital_ops import DietPlan, FollowUpPlan
+        from backend.app.models.procedure import Procedure
+        from backend.app.models.scheduling import (
+            Course,
+            PatientAvailability,
+            RescheduleRequest,
+            Resource,
+            Session as SchedSession,
+        )
+
+        today_d = dt_date.today()
+        procs = {pr.code: pr.name_en for pr in db.scalars(select(Procedure)).all()}
+        res_map = {r.id: r.name for r in db.scalars(select(Resource)).all()}
+        courses = db.scalars(
+            select(Course)
+            .where(
+                Course.patient_uhid.in_(candidate_uhids),
+                Course.voided_at.is_(None),
+                Course.status != "CANCELLED",
+            )
+            .order_by(Course.created_at.desc())
+        ).all()
+
+        has_avail = db.scalars(
+            select(PatientAvailability.id).where(
+                PatientAvailability.patient_uhid.in_(candidate_uhids),
+                PatientAvailability.voided_at.is_(None),
+            )
+        ).first() is not None
+
+        cids = [c.id for c in courses]
+        all_sessions = (
+            db.scalars(
+                select(SchedSession)
+                .where(
+                    SchedSession.course_id.in_(cids),
+                    SchedSession.status != "CANCELLED",
+                    SchedSession.voided_at.is_(None),
+                )
+                .order_by(SchedSession.session_date.asc(), SchedSession.start_time.asc())
+            ).all()
+            if cids
+            else []
+        )
+        sess_by_course: dict[uuid.UUID, list[SchedSession]] = {}
+        for s in all_sessions:
+            sess_by_course.setdefault(s.course_id, []).append(s)
+
+        active_courses = [c for c in courses if c.status != "COMPLETED"]
+        panchakarma_summary["active_courses"] = len(active_courses)
+
+        for c in active_courses:
+            proc_name = procs.get(c.procedure_code, c.procedure_code)
+            cs = sess_by_course.get(c.id, [])
+            if c.status in ("PROPOSED", "PARTIAL", "CLARIFICATION_REQUESTED") and not cs:
+                if not has_avail:
+                    panchakarma_summary["awaiting_availability"] += 1
+                updates.append({
+                    "id": f"crs-order-{c.course_id}",
+                    "kind": "THERAPY_PRESCRIBED",
+                    "title": f"{proc_name} Prescribed ({c.total_sittings} sittings)",
+                    "detail": (
+                        "Share your preferred days and timings so the Panchakarma Supervisor can reserve your room & therapist."
+                        if not has_avail
+                        else "Your availability is saved. Panchakarma Supervisor is assigning your room and therapist slots."
+                    ),
+                    "timestamp": c.created_at.isoformat(),
+                    "action_target": "panchakarma_schedule",
+                })
+
+        upcoming_sessions = [
+            s for s in all_sessions if s.status not in ("COMPLETED", "MISSED", "CANCELLED") and s.session_date >= today_d
+        ]
+        unack = [s for s in upcoming_sessions if not getattr(s, "patient_acknowledged", False)]
+        panchakarma_summary["awaiting_confirmation"] = len(unack)
+
+        if upcoming_sessions:
+            nxt = upcoming_sessions[0]
+            nxt_course = next((c for c in courses if c.id == nxt.course_id), None)
+            nxt_proc = procs.get(nxt_course.procedure_code, nxt_course.procedure_code) if nxt_course else "Panchakarma"
+            panchakarma_summary["next_session"] = {
+                "id": str(nxt.id),
+                "course_id": nxt_course.course_id if nxt_course else "",
+                "procedure_name": nxt_proc,
+                "sitting_number": nxt.sitting_number,
+                "total_sittings": nxt_course.total_sittings if nxt_course else nxt.sitting_number,
+                "session_date": nxt.session_date.isoformat(),
+                "start_time": nxt.start_time.strftime("%H:%M"),
+                "end_time": nxt.end_time.strftime("%H:%M"),
+                "room_name": res_map.get(nxt.room_id, "Therapy Room"),
+                "therapist_name": res_map.get(nxt.therapist_id, "Therapist"),
+                "status": nxt.status,
+                "patient_acknowledged": getattr(nxt, "patient_acknowledged", False),
+            }
+
+            if nxt.status == "HOLD":
+                updates.append({
+                    "id": f"ses-hold-{nxt.id}",
+                    "kind": "SESSION_HOLD",
+                    "title": f"{nxt_proc} Sitting #{nxt.sitting_number} On Hold",
+                    "detail": nxt.hold_reason or "Paused for clinical review by your Ayurvedic doctor.",
+                    "timestamp": nxt.updated_at.isoformat(),
+                    "action_target": "panchakarma_schedule",
+                })
+            elif nxt.session_date == today_d and nxt.status in ("SCHEDULED", "ARRIVED", "IN_PROCEDURE", "WASHROOM"):
+                updates.append({
+                    "id": f"ses-today-{nxt.id}",
+                    "kind": "SESSION_TODAY",
+                    "title": f"Today {nxt.start_time.strftime('%H:%M')} · {nxt_proc} (#{nxt.sitting_number})",
+                    "detail": f"Room: {res_map.get(nxt.room_id, 'Therapy Room')} · Therapist: {res_map.get(nxt.therapist_id, 'Assigned Therapist')} · Status: {nxt.status}",
+                    "timestamp": nxt.updated_at.isoformat(),
+                    "action_target": "panchakarma_schedule",
+                })
+            elif not getattr(nxt, "patient_acknowledged", False):
+                updates.append({
+                    "id": f"ses-confirm-{nxt.id}",
+                    "kind": "SCHEDULE_READY",
+                    "title": f"Schedule Ready: {nxt_proc} ({len(upcoming_sessions)} sitting(s))",
+                    "detail": f"First sitting on {nxt.session_date.isoformat()} at {nxt.start_time.strftime('%H:%M')} in {res_map.get(nxt.room_id, 'Therapy Room')}. Tap to confirm attendance.",
+                    "timestamp": nxt.updated_at.isoformat(),
+                    "action_target": "panchakarma_schedule",
+                })
+
+        for r in db.scalars(
+            select(RescheduleRequest)
+            .where(
+                RescheduleRequest.patient_uhid.in_(candidate_uhids),
+                RescheduleRequest.status.in_(["APPROVED", "REJECTED"]),
+                RescheduleRequest.voided_at.is_(None),
+            )
+            .order_by(RescheduleRequest.updated_at.desc())
+            .limit(3)
+        ).all():
+            updates.append({
+                "id": f"rsch-{r.request_id}",
+                "kind": "RESCHEDULE_DECISION",
+                "title": f"Reschedule Request {r.status}",
+                "detail": r.review_notes or f"Your request for {r.preferred_date.isoformat() if r.preferred_date else 'new slot'} was {r.status.lower()}.",
+                "timestamp": r.updated_at.isoformat(),
+                "action_target": "panchakarma_schedule",
+            })
+
+        active_diet = db.scalars(
+            select(DietPlan)
+            .where(DietPlan.patient_uhid.in_(candidate_uhids), DietPlan.status == "ACTIVE", DietPlan.voided_at.is_(None))
+            .order_by(DietPlan.created_at.desc())
+        ).first()
+        if active_diet:
+            updates.append({
+                "id": f"diet-{active_diet.plan_id}",
+                "kind": "DIET_READY",
+                "title": f"Diet Plan Ready: {active_diet.plan_type}",
+                "detail": f"{active_diet.duration_days}-day meal schedule prescribed. Tap Diet & Care to view.",
+                "timestamp": active_diet.created_at.isoformat(),
+                "action_target": "care_summary",
+            })
+
+        next_fup = db.scalars(
+            select(FollowUpPlan)
+            .where(FollowUpPlan.patient_uhid.in_(candidate_uhids), FollowUpPlan.status == "SCHEDULED", FollowUpPlan.voided_at.is_(None))
+            .order_by(FollowUpPlan.recommended_date.asc())
+        ).first()
+        if next_fup:
+            updates.append({
+                "id": f"fup-{next_fup.followup_id}",
+                "kind": "FOLLOWUP_DUE",
+                "title": f"Follow-Up Scheduled: {next_fup.recommended_date.isoformat()}",
+                "detail": next_fup.reason or "OPD review with your Ayurvedic physician.",
+                "timestamp": next_fup.created_at.isoformat(),
+                "action_target": "care_summary",
+            })
+
     return {
         "family_group_id": str(account.id),
         "primary_phone": account.primary_phone,
@@ -900,6 +1077,8 @@ def get_patient_dashboard(
         ],
         "active_token": active_token_data,
         "live_token": active_token_data,
+        "panchakarma_summary": panchakarma_summary,
+        "updates": updates,
     }
 
 

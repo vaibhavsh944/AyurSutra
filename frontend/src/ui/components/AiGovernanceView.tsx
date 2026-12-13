@@ -21,7 +21,7 @@ interface AiGovernanceViewProps {
 }
 
 export const AiGovernanceView: React.FC<AiGovernanceViewProps> = ({
-  apiBase: _apiBase = "http://localhost:4100/api/v1",
+  apiBase: _apiBase = "/api/v1",
   deviceHeaders: _deviceHeaders = {},
 }) => {
   const [activeTab, setActiveTab] = useState<

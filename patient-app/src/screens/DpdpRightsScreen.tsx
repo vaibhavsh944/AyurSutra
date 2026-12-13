@@ -93,10 +93,10 @@ export const DpdpRightsScreen: React.FC<DpdpRightsScreenProps> = ({
             <div>
               <h2 className="text-xl font-bold text-ayur-dark flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-ayur-primary" />
-                <span>{t("rights.title", "DPDP Rights & Grievance Desk")}</span>
+                <span>{t("rights.title", "Privacy Rights & Grievance Desk")}</span>
               </h2>
               <p className="text-xs text-ayur-muted">
-                {t("rights.subtitle", "Statutory Data Principal Rights under Digital Personal Data Protection Act 2023")}
+                {t("rights.subtitle", "Manage your health record privacy, corrections, and grievances")}
               </p>
             </div>
           </div>
@@ -150,7 +150,7 @@ export const DpdpRightsScreen: React.FC<DpdpRightsScreenProps> = ({
               <span>Nominate Representative</span>
             </div>
             <p className="text-[11px] text-ayur-muted leading-relaxed">
-              Appoint a family member to exercise DPDP rights in case of death or incapacity.
+              Appoint a family member to manage your privacy rights if needed.
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export const DpdpRightsScreen: React.FC<DpdpRightsScreenProps> = ({
 
           {tickets.length === 0 ? (
             <div className="p-6 text-center bg-ayur-raised/20 rounded-2xl border border-dashed border-ayur-border text-xs text-ayur-muted">
-              No active DPDP requests submitted for this account.
+              No active privacy or record requests submitted for this account.
             </div>
           ) : (
             <div className="space-y-2">

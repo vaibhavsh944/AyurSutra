@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Play, PauseCircle, RefreshCw, ShieldAlert,
 import { TherapistRosterScreen, TherapistRosterSession } from "./TherapistRosterScreen";
 import { FloorTherapistScreen } from "./FloorTherapistScreen";
 import { useLanguage } from "../i18n/LanguageContext";
+import { formatHospitalStatus } from "../utils/statusLabels";
 
 interface TherapistHomeScreenProps {
   userName?: string;
@@ -13,12 +14,13 @@ interface TherapistHomeScreenProps {
 
 export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
   userName = "Therapist",
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<"treatment" | "detailed_flow" | "roster">("treatment");
   const [todaySessions, setTodaySessions] = useState<TherapistRosterSession[]>([]);
+  const [upcomingSessions, setUpcomingSessions] = useState<TherapistRosterSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<TherapistRosterSession | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -40,10 +42,16 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
   const fetchTodaySessions = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${apiBase}/scheduling/roster/therapist?roster_date=${todayIso}`, {
-        headers: { ...deviceHeaders },
-        credentials: "include",
-      });
+      const [res, upRes] = await Promise.all([
+        fetch(`${apiBase}/scheduling/roster/therapist?roster_date=${todayIso}`, {
+          headers: { ...deviceHeaders },
+          credentials: "include",
+        }),
+        fetch(`${apiBase}/scheduling/roster/therapist?roster_date=${todayIso}&include_upcoming=true`, {
+          headers: { ...deviceHeaders },
+          credentials: "include",
+        }),
+      ]);
       if (res.ok) {
         const rows: TherapistRosterSession[] = await res.json();
         const list = Array.isArray(rows) ? rows : [];
@@ -55,6 +63,10 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
           }
           return list.find((s) => s.status !== "COMPLETED") || list[0] || null;
         });
+      }
+      if (upRes.ok) {
+        const upRows: TherapistRosterSession[] = await upRes.json();
+        setUpcomingSessions(Array.isArray(upRows) ? upRows.filter((s) => s.session_date !== todayIso) : []);
       }
     } catch {
       // Keep current state offline
@@ -81,7 +93,7 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
       }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+      const err = await res.json().catch(() => ({ detail: `Unable to update session` }));
       notify(err.detail || `Action ${eventType} blocked by server state machine.`, "error");
       return;
     }
@@ -248,7 +260,7 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
           )}
 
           {!selectedSession ? (
-            <div className="rounded-3xl p-8 bg-[var(--color-card)] border-2 border-[var(--color-border)] shadow-xl space-y-3 text-center">
+            <div className="rounded-3xl p-8 bg-[var(--color-card)] border-2 border-[var(--color-border)] shadow-xl space-y-4 text-center">
               <p className="text-xs uppercase tracking-wider font-bold text-[var(--color-action)]">
                 {tr("therapist.current_patient", "Current Patient In Room")}
               </p>
@@ -256,8 +268,41 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
                 No active therapy session assigned today
               </h1>
               <p className="text-xs text-[var(--color-muted)] max-w-md mx-auto">
-                Check the Duty Roster tab for upcoming sessions on future dates, or wait for the Panchakarma Supervisor to assign today&apos;s sittings.
+                {upcomingSessions.length > 0
+                  ? `You have ${upcomingSessions.length} upcoming sitting(s) scheduled over the next 7 days.`
+                  : "Check the Duty Roster tab for upcoming sessions on future dates, or wait for the Panchakarma Supervisor to assign today's sittings."}
               </p>
+              {upcomingSessions.length > 0 && (
+                <div className="max-w-lg mx-auto text-left space-y-2 pt-2">
+                  {upcomingSessions.slice(0, 4).map((u) => (
+                    <div
+                      key={u.session_id}
+                      className="p-3 rounded-2xl bg-[var(--color-raised)]/60 border border-[var(--color-border)] flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-[var(--color-text)]">
+                          {u.session_date} · {u.start_time}–{u.end_time} · {u.procedure_name} (#{u.sitting_number}/{u.total_sittings})
+                        </div>
+                        <div className="text-[11px] text-[var(--color-muted)]">
+                          {u.patient_first_name} ({u.patient_uhid}) · {u.room_name}
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] text-[10px]">
+                        {formatHospitalStatus(u.status)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="text-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("roster")}
+                      className="px-4 py-2 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] text-xs font-bold cursor-pointer"
+                    >
+                      Open Duty Roster
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-3xl p-6 sm:p-8 bg-[var(--color-card)] border-2 border-[var(--color-border)] shadow-xl space-y-6">
@@ -284,7 +329,7 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
                         : "bg-sky-600 text-white"
                   }`}
                 >
-                  {selectedSession.status}
+                  {formatHospitalStatus(selectedSession.status)}
                 </span>
               </div>
 

@@ -103,7 +103,7 @@ interface AdmissionDetail {
 export const NurseHomeScreen: React.FC<NurseHomeScreenProps> = ({
   userId = "nurse_01",
   userName = "Sister Meenakshi (Ward Nurse)",
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const [activeTab, setActiveTab] = useState<"wards" | "patients" | "chart">("wards");

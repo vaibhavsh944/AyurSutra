@@ -91,6 +91,33 @@ export interface DashboardData {
     pathya_dos: string[];
     pathya_donts: string[];
   } | null;
+  panchakarma_summary?: {
+    active_courses: number;
+    awaiting_availability: number;
+    awaiting_confirmation: number;
+    next_session?: {
+      id: string;
+      course_id: string;
+      procedure_name: string;
+      sitting_number: number;
+      total_sittings: number;
+      session_date: string;
+      start_time: string;
+      end_time: string;
+      room_name: string;
+      therapist_name: string;
+      status: string;
+      patient_acknowledged: boolean;
+    } | null;
+  };
+  updates?: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    detail: string;
+    timestamp: string;
+    action_target: "panchakarma_schedule" | "care_summary" | "live_token";
+  }>;
 }
 
 export interface PrakritiOptionItem {

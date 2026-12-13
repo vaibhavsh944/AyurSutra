@@ -13,7 +13,7 @@ import { TherapyScheduleScreen } from "./screens/TherapyScheduleScreen";
 import { CareSummaryScreen } from "./screens/CareSummaryScreen";
 import { PrakritiIntakeWizard } from "./features/prakriti/PrakritiIntakeWizard";
 import { PatientFaqDrawer } from "./features/assistant/PatientFaqDrawer";
-import { patientApi, DashboardBooking, FamilyMember, PreregistrationResponse } from "./services/api";
+import { patientApi, DashboardBooking, DashboardData, FamilyMember, PreregistrationResponse } from "./services/api";
 import { audioService } from "./services/audio";
 
 export type ScreenState =
@@ -46,6 +46,8 @@ export function App() {
   const [screen, setScreen] = useState<ScreenState>("auth");
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [recentBookings, setRecentBookings] = useState<DashboardBooking[]>([]);
+  const [panchakarmaSummary, setPanchakarmaSummary] = useState<DashboardData["panchakarma_summary"] | undefined>(undefined);
+  const [portalUpdates, setPortalUpdates] = useState<NonNullable<DashboardData["updates"]>>([]);
   const [selectedMember, setSelectedMember] = useState<Partial<FamilyMember> | null>(null);
   const [consentSnapshot, setConsentSnapshot] = useState<any>(null);
   const [currentPass, setCurrentPass] = useState<PreregistrationResponse | null>(() => {
@@ -87,7 +89,11 @@ export function App() {
       .catch(() => {});
     patientApi
       .getDashboard()
-      .then((dash) => setRecentBookings(dash.recent_bookings || []))
+      .then((dash) => {
+        setRecentBookings(dash.recent_bookings || []);
+        setPanchakarmaSummary(dash.panchakarma_summary);
+        setPortalUpdates(dash.updates || []);
+      })
       .catch(() => {});
   };
 
@@ -99,6 +105,8 @@ export function App() {
           setFamilyMembers(members);
           const bookings = dash?.recent_bookings || [];
           setRecentBookings(bookings);
+          setPanchakarmaSummary(dash?.panchakarma_summary);
+          setPortalUpdates(dash?.updates || []);
           const savedScreen = localStorage.getItem(LAST_SCREEN_KEY) as ScreenState | null;
           if (savedScreen === "digital_pass" && currentPass) {
             setScreen("digital_pass");
@@ -125,11 +133,12 @@ export function App() {
     }
   }, []);
 
-  // Keep family members and active bookings synced when returning to Family Hub
+  // Keep family members and active bookings synced when returning to Family Hub + 15s live poll
   useEffect(() => {
-    if (screen === "family_hub") {
-      syncPortalState();
-    }
+    if (screen !== "family_hub") return;
+    syncPortalState();
+    const timer = window.setInterval(syncPortalState, 15000);
+    return () => window.clearInterval(timer);
   }, [screen]);
 
   const handleAuthSuccess = (_familyAccountId: string, members: FamilyMember[]) => {
@@ -214,6 +223,8 @@ export function App() {
             audioMode={audioMode}
             members={familyMembers}
             recentBookings={recentBookings}
+            panchakarmaSummary={panchakarmaSummary}
+            updates={portalUpdates}
             onSelectMember={(member) => {
               setSelectedMember(member);
               navigateTo("consent");

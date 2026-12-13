@@ -42,7 +42,7 @@ interface AssistantDrawerProps {
 export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
   isOpen,
   onClose,
-  apiBase = "http://localhost:4100/api/v1",
+  apiBase = "/api/v1",
   deviceHeaders = {},
 }) => {
   const [query, setQuery] = useState("");
