@@ -186,7 +186,7 @@ export function App() {
           status: booking.status,
           qr_payload: parsedQr,
           requested_date: booking.requested_date,
-          department_name: booking.department_code || "OPD Consultation",
+          department_name: booking.department_code || "Panchakarma Department",
         };
         setCurrentPass(pass);
         localStorage.setItem(LAST_PASS_KEY, JSON.stringify(pass));

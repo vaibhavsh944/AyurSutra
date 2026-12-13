@@ -15,6 +15,7 @@ import {
   XCircle,
   Calendar,
   PhoneCall,
+  Plus,
 } from "lucide-react";
 import { DayPlannerTimelineScreen } from "./DayPlannerTimelineScreen";
 import { WallBoardScreen } from "./WallBoardScreen";
@@ -157,6 +158,37 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
   // PDF Preview Modal
   const [printedDoc, setPrintedDoc] = useState<PrintedDocumentState | null>(null);
 
+  // High-Level Panchakarma Procedures, Direct Course Booking & Room Configuration Modals
+  const [proceduresMaster, setProceduresMaster] = useState<any[]>([]);
+  const [roomTypeFilter, setRoomTypeFilter] = useState<string>("ALL");
+  const [showDirectBookingModal, setShowDirectBookingModal] = useState(false);
+  const [directBookingForm, setDirectBookingForm] = useState({
+    patient_uhid: "",
+    procedure_code: "ABHYANGA",
+    total_sittings: 7,
+    frequency: "DAILY",
+    preferred_start_date: new Date().toISOString().split("T")[0],
+    preferred_window: "MORNING",
+    preferred_therapist_id: "",
+    scheduling_mode: "FIXED_TIME_SAME_THERAPIST",
+    depends_on_course_id: "",
+    priority: "ROUTINE",
+    supervisor_notes: "",
+  });
+  const [showAddRoomModal, setShowAddRoomModal] = useState(false);
+  const [addRoomForm, setAddRoomForm] = useState({
+    code: "",
+    name: "",
+    room_type: "PANCHAKARMA",
+    floor: "Ground Floor",
+    washroom_type: "ATTACHED",
+    shared_washroom_id: "",
+    cleaning_buffer_minutes: 15,
+    open_time: "08:00",
+    close_time: "17:00",
+    supported_procedures: "ABHYANGA,PATRA_PINDA,KATI_BASTI,JANU_BASTI,GREEVA_BASTI,UDVARTANA",
+  });
+
   const fetchNeedsScheduling = useCallback(async () => {
     setLoadingOrders(true);
     try {
@@ -224,7 +256,79 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
   useEffect(() => {
     fetchNeedsScheduling();
     fetchTherapistsAndReschedules();
-  }, [fetchNeedsScheduling, fetchTherapistsAndReschedules]);
+    fetch(`${apiBase}/scheduling/procedures`, { headers: { ...deviceHeaders }, credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setProceduresMaster(rows);
+      })
+      .catch(() => {});
+  }, [fetchNeedsScheduling, fetchTherapistsAndReschedules, apiBase, deviceHeaders]);
+
+  const handleCreateDirectCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!directBookingForm.patient_uhid.trim()) {
+      notify("Enter Patient UHID (e.g. AS-00000001) to create Panchakarma order.", "error");
+      return;
+    }
+    const res = await fetch(`${apiBase}/scheduling/courses/direct`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...deviceHeaders },
+      credentials: "include",
+      body: JSON.stringify({
+        ...directBookingForm,
+        patient_uhid: directBookingForm.patient_uhid.trim(),
+        preferred_therapist_id: directBookingForm.preferred_therapist_id || null,
+        depends_on_course_id: directBookingForm.depends_on_course_id.trim() || null,
+        supervisor_notes: directBookingForm.supervisor_notes.trim() || null,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      notify(err.detail || "Unable to create Panchakarma course.", "error");
+      return;
+    }
+    const created = await res.json();
+    setShowDirectBookingModal(false);
+    await fetchNeedsScheduling();
+    notify(`Panchakarma order ${created.course_id} created. Click 'Generate Slot Proposal' to allocate room & therapist.`);
+  };
+
+  const handleCreateRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addRoomForm.code.trim() || !addRoomForm.name.trim()) {
+      notify("Room Code and Room Name are required.", "error");
+      return;
+    }
+    const res = await fetch(`${apiBase}/scheduling/rooms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...deviceHeaders },
+      credentials: "include",
+      body: JSON.stringify({
+        code: addRoomForm.code.trim().toUpperCase(),
+        name: addRoomForm.name.trim(),
+        room_type: addRoomForm.room_type,
+        floor: addRoomForm.floor,
+        washroom_type: addRoomForm.washroom_type,
+        shared_washroom_id: addRoomForm.washroom_type === "SHARED" ? addRoomForm.shared_washroom_id.trim() || null : null,
+        cleaning_buffer_minutes: Number(addRoomForm.cleaning_buffer_minutes) || 15,
+        open_time: addRoomForm.open_time,
+        close_time: addRoomForm.close_time,
+        supported_procedures: addRoomForm.supported_procedures
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean),
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      notify(err.detail || "Failed to add Panchakarma room.", "error");
+      return;
+    }
+    setShowAddRoomModal(false);
+    setAddRoomForm((prev) => ({ ...prev, code: "", name: "" }));
+    await fetchRoomsAndCalendar();
+    notify("New Panchakarma therapy room added and active for scheduling.");
+  };
 
   useEffect(() => {
     if (activeTab === "rooms") fetchRoomsAndCalendar();
@@ -641,14 +745,24 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                 Generate conflict-free multi-sitting proposals, inspect partial scheduling honesty, customize sittings, and accept courses.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={fetchNeedsScheduling}
-              className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingOrders ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowDirectBookingModal(true)}
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Panchakarma Booking</span>
+              </button>
+              <button
+                type="button"
+                onClick={fetchNeedsScheduling}
+                className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingOrders ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
           {needsScheduling.length === 0 ? (
@@ -886,10 +1000,33 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
       {activeTab === "rooms" && (
         <div className="space-y-6">
           <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
-            <h3 className="font-bold text-sm text-[var(--color-text)] flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-amber-500" />
-              <span>Block Room Maintenance Window &amp; Room Configuration</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-sm text-[var(--color-text)] flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-amber-500" />
+                <span>Block Room Maintenance Window &amp; Room Configuration</span>
+              </h3>
+              <div className="flex items-center gap-2 text-xs">
+                <select
+                  value={roomTypeFilter}
+                  onChange={(e) => setRoomTypeFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)] font-semibold"
+                >
+                  <option value="ALL">All Room Types</option>
+                  <option value="PANCHAKARMA">Panchakarma General</option>
+                  <option value="SHODHANA">Shodhana Suite</option>
+                  <option value="SHIRODHARA">Shirodhara Suite</option>
+                  <option value="STEAM">Swedana / Steam</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowAddRoomModal(true)}
+                  className="px-3 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Room</span>
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs">
               <select
                 value={maintRoomId}
@@ -931,7 +1068,9 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-              {rooms.map((r) => (
+              {rooms
+                .filter((r) => roomTypeFilter === "ALL" || r.room_type === roomTypeFilter)
+                .map((r) => (
                 <div
                   key={r.id}
                   className="p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 text-xs space-y-2"
@@ -940,7 +1079,8 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                     <div>
                       <div className="font-bold text-sm text-[var(--color-text)]">{r.name}</div>
                       <div className="text-[11px] text-[var(--color-muted)]">
-                        {r.code} · {r.room_type} · Hours: {r.open_time}–{r.close_time} · Clean Buffer:{" "}
+                        {r.code} · {r.room_type} · {r.washroom_type || "SHARED"} Washroom
+                        {r.shared_washroom_id ? ` (${r.shared_washroom_id})` : ""} · Hours: {r.open_time}–{r.close_time} · Clean Buffer:{" "}
                         {r.cleaning_buffer_minutes}m
                       </div>
                     </div>
@@ -1388,6 +1528,189 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Direct Panchakarma Booking Modal */}
+      {showDirectBookingModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateDirectCourse}
+            className="w-full max-w-lg rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 space-y-4 text-xs shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+              <h4 className="font-bold text-sm text-[var(--color-text)]">Create Direct Panchakarma Room Booking</h4>
+              <button type="button" onClick={() => setShowDirectBookingModal(false)} className="text-[var(--color-muted)] font-bold cursor-pointer">✕</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Patient UHID *</span>
+                <input
+                  required
+                  value={directBookingForm.patient_uhid}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, patient_uhid: e.target.value })}
+                  placeholder="AS-00000001"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Panchakarma Therapy *</span>
+                <select
+                  value={directBookingForm.procedure_code}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, procedure_code: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                >
+                  {(proceduresMaster.length > 0
+                    ? proceduresMaster
+                    : [
+                        { code: "ABHYANGA", name_en: "Abhyanga" },
+                        { code: "SHIRODHARA", name_en: "Shirodhara" },
+                        { code: "KATI_BASTI", name_en: "Kati Basti" },
+                        { code: "VIRECHANA", name_en: "Virechana Karma" },
+                        { code: "VAMANA", name_en: "Vamana Karma" },
+                        { code: "BASTI", name_en: "Basti Karma" },
+                      ]
+                  ).map((p: any) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name_en} ({p.standard_duration_minutes || 45}m)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Sittings</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={directBookingForm.total_sittings}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, total_sittings: Number(e.target.value) || 7 })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Frequency</span>
+                <select
+                  value={directBookingForm.frequency}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, frequency: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                >
+                  <option value="DAILY">Daily</option>
+                  <option value="ALTERNATE_DAY">Alternate Day</option>
+                  <option value="WEEKLY">Weekly</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Start Date</span>
+                <input
+                  type="date"
+                  value={directBookingForm.preferred_start_date}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, preferred_start_date: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Scheduling Mode</span>
+                <select
+                  value={directBookingForm.scheduling_mode}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, scheduling_mode: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                >
+                  <option value="FIXED_TIME_SAME_THERAPIST">Fixed Daily Time + Same Therapist</option>
+                  <option value="EARLIEST_COMPATIBLE">Earliest Available Compatible Slot</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Preferred Therapist (Optional)</span>
+                <select
+                  value={directBookingForm.preferred_therapist_id}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, preferred_therapist_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                >
+                  <option value="">Auto-select qualified therapist</option>
+                  {therapists.map((th: any) => (
+                    <option key={th.resource_id} value={th.resource_id}>
+                      {th.name} ({th.gender})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold text-[var(--color-text)]">Depends On Course ID (Optional)</span>
+                <input
+                  value={directBookingForm.depends_on_course_id}
+                  onChange={(e) => setDirectBookingForm({ ...directBookingForm, depends_on_course_id: e.target.value })}
+                  placeholder="e.g. CRS-261201-0001"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowDirectBookingModal(false)} className="px-4 py-2 rounded-xl bg-[var(--color-raised)] font-bold cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold cursor-pointer">
+                Create Order &amp; Check Slots
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add Panchakarma Room Modal */}
+      {showAddRoomModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateRoom}
+            className="w-full max-w-lg rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 space-y-4 text-xs shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
+              <h4 className="font-bold text-sm text-[var(--color-text)]">Add Configurable Panchakarma Room</h4>
+              <button type="button" onClick={() => setShowAddRoomModal(false)} className="text-[var(--color-muted)] font-bold cursor-pointer">✕</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="space-y-1">
+                <span className="font-bold">Room Code *</span>
+                <input required value={addRoomForm.code} onChange={(e) => setAddRoomForm({ ...addRoomForm, code: e.target.value })} placeholder="ROOM-PK-03" className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Room Name *</span>
+                <input required value={addRoomForm.name} onChange={(e) => setAddRoomForm({ ...addRoomForm, name: e.target.value })} placeholder="Panchakarma Suite 3" className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Room Type</span>
+                <select value={addRoomForm.room_type} onChange={(e) => setAddRoomForm({ ...addRoomForm, room_type: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]">
+                  <option value="PANCHAKARMA">PANCHAKARMA</option>
+                  <option value="SHODHANA">SHODHANA</option>
+                  <option value="SHIRODHARA">SHIRODHARA</option>
+                  <option value="STEAM">STEAM</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Washroom Type</span>
+                <select value={addRoomForm.washroom_type} onChange={(e) => setAddRoomForm({ ...addRoomForm, washroom_type: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]">
+                  <option value="ATTACHED">ATTACHED (Private)</option>
+                  <option value="SHARED">SHARED</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Cleaning Buffer (mins)</span>
+                <input type="number" min={0} max={60} value={addRoomForm.cleaning_buffer_minutes} onChange={(e) => setAddRoomForm({ ...addRoomForm, cleaning_buffer_minutes: Number(e.target.value) || 15 })} className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]" />
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Shared Washroom ID</span>
+                <input value={addRoomForm.shared_washroom_id} onChange={(e) => setAddRoomForm({ ...addRoomForm, shared_washroom_id: e.target.value })} placeholder="WASH-GRP-1" disabled={addRoomForm.washroom_type === "ATTACHED"} className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] disabled:opacity-50" />
+              </label>
+              <label className="space-y-1 col-span-2">
+                <span className="font-bold">Supported Procedures (comma-separated codes)</span>
+                <input value={addRoomForm.supported_procedures} onChange={(e) => setAddRoomForm({ ...addRoomForm, supported_procedures: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] font-mono text-[11px]" />
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowAddRoomModal(false)} className="px-4 py-2 rounded-xl bg-[var(--color-raised)] font-bold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold cursor-pointer">Save Room</button>
+            </div>
+          </form>
         </div>
       )}
 

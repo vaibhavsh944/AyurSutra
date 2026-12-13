@@ -92,6 +92,9 @@ class NeedsSchedulingItem(BaseModel):
     clarification_notes: str | None = None
     status: str = "PROPOSED"
     scheduled_sittings: int = 0
+    scheduling_mode: str = "EARLIEST_COMPATIBLE"
+    preferred_therapist_id: uuid.UUID | None = None
+    depends_on_course_id: str | None = None
     patient_availability: dict[str, Any] | None = None
 
 

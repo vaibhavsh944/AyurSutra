@@ -44,22 +44,16 @@ export interface StaffUserItem {
 }
 
 const DEPARTMENTS = [
-  { id: "KAYACHIKITSA", name: "Kayachikitsa (Internal Medicine)" },
-  { id: "PANCHAKARMA", name: "Panchakarma (Purification Therapies)" },
-  { id: "SHALYA_TANTRA", name: "Shalya Tantra (Surgical Techniques)" },
-  { id: "SHALAKYA_TANTRA", name: "Shalakya Tantra (ENT & Ophthalmology)" },
-  { id: "PRASUTI_STRI", name: "Prasuti Tantra & Stri Roga (Obstetrics & Gynecology)" },
-  { id: "KAUMARABHRITYA", name: "Kaumarabhritya (Pediatrics)" },
+  { id: "PANCHAKARMA", name: "Panchakarma (Purification & Room Scheduling Therapies)" },
 ];
 
-const ROLES = ["ADMIN", "DOCTOR", "RECEPTION", "SUPERVISOR", "THERAPIST", "DIETICIAN", "NURSE"];
+const ROLES = ["ADMIN", "DOCTOR", "RECEPTION", "SUPERVISOR", "THERAPIST", "NURSE"];
 
 const CADRES_BY_ROLE: Record<string, string[]> = {
   DOCTOR: ["Senior Doctor", "PG Scholar", "Intern", "Visiting Consultant"],
   THERAPIST: ["Senior Therapist", "Junior Therapist", "Trainee Therapist"],
   RECEPTION: ["Reception Desk Lead", "Front Desk Assistant"],
   SUPERVISOR: ["Panchakarma Supervisor", "Clinical Operations Supervisor"],
-  DIETICIAN: ["Clinical Dietician", "Ayurveda Nutritionist"],
   NURSE: ["Ward Nurse", "Nursing Supervisor"],
   ADMIN: ["Hospital Administrator", "IT Systems Administrator"],
 };
@@ -161,7 +155,7 @@ export const AdminHomeScreen: React.FC<AdminHomeScreenProps> = ({
     council_reg_number: "",
     reg_valid_until: "",
     supervising_faculty_id: "",
-    department_id: "KAYACHIKITSA",
+    department_id: "PANCHAKARMA",
     consultation_room_id: "OPD-1",
     therapist_gender: "FEMALE",
     max_sessions_per_shift: 4,

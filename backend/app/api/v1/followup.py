@@ -82,7 +82,7 @@ def list_followups(
 class FollowUpCreateIn(BaseModel):
     patient_uhid: str
     recommended_date: date
-    department_code: str = "KAYACHIKITSA"
+    department_code: str = "PANCHAKARMA"
     doctor_id: str | None = None
     notes: str | None = None
 

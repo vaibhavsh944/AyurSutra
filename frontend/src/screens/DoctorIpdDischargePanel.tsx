@@ -28,7 +28,7 @@ export const DoctorIpdDischargePanel: React.FC<DoctorIpdDischargePanelProps> = (
   const [diagSummary, setDiagSummary] = useState("");
   const [treatmentGiven, setTreatmentGiven] = useState("");
   const [pkSummary, setPkSummary] = useState("");
-  const [dietAdvice, setDietAdvice] = useState("Follow prescribed Samsarjana Krama / Pathya Ahara.");
+  const [dietAdvice, setDietAdvice] = useState("Follow post-Panchakarma light warm food & rest instructions.");
   const [fupDate, setFupDate] = useState("");
   const [fupNotes, setFupNotes] = useState("Review with OPD consultation and follow-up vitals.");
   const [nursingCleared, setNursingCleared] = useState(true);
@@ -284,7 +284,7 @@ export const DoctorIpdDischargePanel: React.FC<DoctorIpdDischargePanelProps> = (
                 <textarea rows={2} value={treatmentGiven} onChange={(e) => setTreatmentGiven(e.target.value)} placeholder="Inpatient Treatment Given *" className="w-full px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />
                 <textarea rows={2} value={pkSummary} onChange={(e) => setPkSummary(e.target.value)} placeholder="Panchakarma Procedures & Response Summary" className="w-full px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <input value={dietAdvice} onChange={(e) => setDietAdvice(e.target.value)} placeholder="Diet / Samsarjana Advice" className="px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />
+                  <input value={dietAdvice} onChange={(e) => setDietAdvice(e.target.value)} placeholder="Post-Panchakarma Rest & Food Advice" className="px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />
                   <input type="date" value={fupDate} onChange={(e) => setFupDate(e.target.value)} className="px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />
                 </div>
                 <input value={fupNotes} onChange={(e) => setFupNotes(e.target.value)} placeholder="Follow-up instructions" className="w-full px-3 py-2 rounded-xl bg-[var(--color-page)] border border-[var(--color-border)]" />

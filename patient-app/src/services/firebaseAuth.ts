@@ -1,8 +1,10 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
   getAuth,
+  GoogleAuthProvider,
   RecaptchaVerifier,
   signInWithPhoneNumber,
+  signInWithPopup,
   type Auth,
   type ConfirmationResult,
 } from "firebase/auth";
@@ -64,4 +66,25 @@ export async function confirmFirebasePhoneOtp(otpCode: string): Promise<string> 
   }
   const credential = await pendingConfirmation.confirm(otpCode);
   return credential.user.getIdToken();
+}
+
+export function isFirebaseGoogleAuthConfigured(): boolean {
+  return isFirebasePhoneAuthConfigured();
+}
+
+export async function signInWithGooglePopup(): Promise<{
+  idToken: string;
+  email: string;
+  displayName: string | null;
+}> {
+  const auth = getFirebaseAuth();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  const result = await signInWithPopup(auth, provider);
+  const idToken = await result.user.getIdToken();
+  return {
+    idToken,
+    email: result.user.email || "",
+    displayName: result.user.displayName || null,
+  };
 }

@@ -159,7 +159,7 @@ def create_visit(
             "OPD_SHALYA": "SHALYA_TANTRA",
             "OPD_KAYA_CHIKITSA": "KAYACHIKITSA",
         }
-        department_code = dept_map.get(service_code, "KAYACHIKITSA")
+        department_code = dept_map.get(service_code, "PANCHAKARMA")
 
     # 6. Generate Visit ID (V-YYMMDD-NNNN) and Token
     visit_id = generate_visit_id(db, date_val=date_val)

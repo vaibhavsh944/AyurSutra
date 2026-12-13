@@ -18,15 +18,44 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship as orm_relationsh
 
 
 class PatientFamilyAccount(Base, StandardModelMixin):
-    """Family account grouping multiple patient profiles under a primary phone."""
+    """Family account grouping multiple patient profiles under a primary phone and/or Gmail."""
     __tablename__ = "patient_family_account"
 
-    primary_phone: Mapped[str] = mapped_column(
+    primary_phone: Mapped[str | None] = mapped_column(
         String(15),
         unique=True,
-        nullable=False,
+        nullable=True,
         index=True,
         comment="Primary mobile number ^[6-9][0-9]{9}$",
+    )
+    primary_email: Mapped[str | None] = mapped_column(
+        String(255),
+        unique=True,
+        nullable=True,
+        index=True,
+        comment="Verified Google/Gmail email address",
+    )
+    google_uid: Mapped[str | None] = mapped_column(
+        String(128),
+        unique=True,
+        nullable=True,
+        index=True,
+        comment="Firebase / Google OAuth subject UID",
+    )
+    display_name: Mapped[str | None] = mapped_column(
+        String(128),
+        nullable=True,
+        comment="Display name from Google profile or user entry",
+    )
+    last_login_provider: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="PHONE_OTP",
+        comment="PHONE_OTP, FIREBASE_PHONE, GOOGLE_OAUTH",
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     otp_hash: Mapped[str | None] = mapped_column(
         String(255),
@@ -60,6 +89,43 @@ class PatientFamilyAccount(Base, StandardModelMixin):
         "PatientFamilyMember",
         back_populates="account",
         cascade="all, delete-orphan",
+    )
+    email_history: Mapped[list["PatientEmailHistory"]] = orm_relationship(
+        "PatientEmailHistory",
+        back_populates="account",
+        cascade="all, delete-orphan",
+    )
+
+
+class PatientEmailHistory(Base, StandardModelMixin):
+    """Immutable history of linked Gmail / email addresses and Google sign-in timestamps."""
+    __tablename__ = "patient_email_history"
+
+    family_group_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("patient_family_account.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    patient_uhid: Mapped[str | None] = mapped_column(
+        String(32),
+        ForeignKey("patient.uhid", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    google_uid: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, default="GOOGLE_OAUTH")
+    display_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    logged_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    account: Mapped["PatientFamilyAccount"] = orm_relationship(
+        "PatientFamilyAccount",
+        back_populates="email_history",
     )
 
 

@@ -170,6 +170,36 @@ function extractErrorMessage(errData: any, fallback: string): string {
   return fallback;
 }
 
+export interface EmailHistoryItem {
+  id: string;
+  email: string;
+  provider: string;
+  event_type: string;
+  display_name?: string | null;
+  created_at: string;
+}
+
+export interface PatientProfileData {
+  family_group_id: string;
+  primary_phone?: string | null;
+  primary_email?: string | null;
+  display_name?: string | null;
+  last_login_provider?: string | null;
+  last_login_at?: string | null;
+  needs_phone: boolean;
+  email_history: EmailHistoryItem[];
+}
+
+export interface GoogleAuthResult {
+  access_token: string;
+  family_account_id: string;
+  needs_phone: boolean;
+  primary_phone?: string | null;
+  primary_email?: string | null;
+  display_name?: string | null;
+  members: FamilyMember[];
+}
+
 class PatientApiService {
   private token: string | null = null;
   private familyAccountId: string | null = null;
@@ -289,6 +319,81 @@ class PatientApiService {
       family_account_id: familyAccountId,
       members,
     };
+  }
+
+  async verifyGoogleToken(params: { idToken?: string; demoEmail?: string; demoName?: string }): Promise<GoogleAuthResult> {
+    const res = await fetch(`${API_BASE}/auth/google-verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: params.idToken || null,
+        demo_email: params.demoEmail || null,
+        demo_name: params.demoName || null,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessage(err, "Google sign-in failed"));
+    }
+    const data = await res.json();
+    const familyAccountId = data.family_group_id ?? data.family_account_id ?? "";
+    this.setSession(data.access_token, familyAccountId);
+    let members: FamilyMember[] = [];
+    if (!data.needs_phone) {
+      try {
+        members = await this.getFamilyMembers();
+      } catch {
+        members = [];
+      }
+    }
+    return {
+      access_token: data.access_token,
+      family_account_id: familyAccountId,
+      needs_phone: Boolean(data.needs_phone),
+      primary_phone: data.primary_phone ?? null,
+      primary_email: data.primary_email ?? null,
+      display_name: data.display_name ?? null,
+      members,
+    };
+  }
+
+  async linkPhoneNumber(phone: string, displayName?: string): Promise<GoogleAuthResult> {
+    const data = await this.fetchWithAuth("/auth/link-phone", {
+      method: "POST",
+      body: JSON.stringify({ mobile_phone: phone, display_name: displayName || null }),
+    });
+    const familyAccountId = data.family_group_id ?? data.family_account_id ?? "";
+    this.setSession(data.access_token, familyAccountId);
+    let members: FamilyMember[] = [];
+    try {
+      members = await this.getFamilyMembers();
+    } catch {
+      members = [];
+    }
+    return {
+      access_token: data.access_token,
+      family_account_id: familyAccountId,
+      needs_phone: Boolean(data.needs_phone),
+      primary_phone: data.primary_phone ?? null,
+      primary_email: data.primary_email ?? null,
+      display_name: data.display_name ?? null,
+      members,
+    };
+  }
+
+  async getMyProfile(): Promise<PatientProfileData> {
+    return this.fetchWithAuth("/me/profile");
+  }
+
+  async linkEmailToken(params: { idToken?: string; demoEmail?: string; demoName?: string }): Promise<PatientProfileData> {
+    return this.fetchWithAuth("/me/link-email", {
+      method: "POST",
+      body: JSON.stringify({
+        id_token: params.idToken || null,
+        demo_email: params.demoEmail || null,
+        demo_name: params.demoName || null,
+      }),
+    });
   }
 
   async getFamilyMembers(): Promise<FamilyMember[]> {

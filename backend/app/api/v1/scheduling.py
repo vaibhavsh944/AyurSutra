@@ -100,10 +100,104 @@ def list_needs_scheduling(
                 clarification_notes=getattr(c, "clarification_notes", None),
                 status=c.status,
                 scheduled_sittings=len([s for s in c.sessions if s.status != "CANCELLED"]),
+                scheduling_mode=getattr(c, "scheduling_mode", "EARLIEST_COMPATIBLE") or "EARLIEST_COMPATIBLE",
+                preferred_therapist_id=getattr(c, "preferred_therapist_id", None),
+                depends_on_course_id=getattr(c, "depends_on_course_id", None),
                 patient_availability=avail_dict,
             )
         )
     return items
+
+
+@router.get("/procedures", summary="List Panchakarma procedure master specifications")
+def list_panchakarma_procedures(
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> list[dict[str, Any]]:
+    procs = db.scalars(select(Procedure).where(Procedure.voided_at.is_(None)).order_by(Procedure.code)).all()
+    return [
+        {
+            "code": p.code,
+            "name_en": p.name_en,
+            "room_type_needed": p.room_type_needed,
+            "standard_duration_minutes": p.standard_duration_minutes,
+            "prep_buffer_minutes": getattr(p, "prep_buffer_minutes", 10),
+            "requires_attached_washroom": getattr(p, "requires_attached_washroom", False),
+            "depends_on_procedure_code": getattr(p, "depends_on_procedure_code", None),
+            "rest_days_between": p.rest_days_between,
+            "allowed_time_window_start": p.allowed_time_window_start.strftime("%H:%M") if p.allowed_time_window_start else "08:00",
+            "allowed_time_window_end": p.allowed_time_window_end.strftime("%H:%M") if p.allowed_time_window_end else "17:00",
+        }
+        for p in procs
+    ]
+
+
+class DirectCourseCreateRequest(BaseModel):
+    patient_uhid: str
+    procedure_code: str
+    total_sittings: int = Field(7, ge=1, le=30)
+    frequency: str = "DAILY"
+    preferred_start_date: datetime.date | None = None
+    preferred_window: str = "MORNING"
+    preferred_therapist_id: uuid.UUID | None = None
+    scheduling_mode: str = "EARLIEST_COMPATIBLE"
+    depends_on_course_id: str | None = None
+    priority: str = "ROUTINE"
+    supervisor_notes: str | None = None
+
+
+@router.post("/courses/direct", status_code=status.HTTP_201_CREATED, summary="Create a Panchakarma course directly for scheduling")
+def create_direct_course(
+    payload: DirectCourseCreateRequest,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:edit")),
+    x_device_id: str = Header("supervisor_console", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    from backend.app.services.id_service import generate_course_id
+
+    user, device, _ = auth
+    pat = db.scalars(select(Patient).where(Patient.uhid == payload.patient_uhid, Patient.voided_at.is_(None))).first()
+    if not pat:
+        raise HTTPException(status_code=404, detail=f"Patient '{payload.patient_uhid}' not found.")
+    proc = db.scalars(select(Procedure).where(Procedure.code == payload.procedure_code)).first()
+    if not proc:
+        raise HTTPException(status_code=404, detail=f"Procedure '{payload.procedure_code}' not found.")
+
+    cid = generate_course_id(db)
+    course = Course(
+        course_id=cid,
+        patient_uhid=payload.patient_uhid,
+        doctor_id=user.user_id,
+        procedure_code=payload.procedure_code,
+        total_sittings=payload.total_sittings,
+        completed_sittings=0,
+        frequency=payload.frequency,
+        preferred_start_date=payload.preferred_start_date or datetime.date.today(),
+        preferred_window=payload.preferred_window,
+        priority=payload.priority,
+        supervisor_notes=payload.supervisor_notes,
+        depends_on_course_id=payload.depends_on_course_id or None,
+        preferred_therapist_id=payload.preferred_therapist_id,
+        scheduling_mode=payload.scheduling_mode or "EARLIEST_COMPATIBLE",
+        status="PROPOSED",
+        is_demo=False,
+        created_by=user.user_id,
+        created_device=device.id or x_device_id,
+        updated_by=user.user_id,
+    )
+    db.add(course)
+    sync_log_event(
+        session=db,
+        entity_type="course",
+        entity_id=cid,
+        action="DIRECT_PANCHAKARMA_COURSE_CREATED",
+        user_id=user.user_id,
+        device_id=device.id or x_device_id,
+        new_value={"procedure": payload.procedure_code, "sittings": payload.total_sittings, "mode": payload.scheduling_mode},
+        source="live",
+    )
+    db.commit()
+    return {"course_id": cid, "status": course.status, "patient_uhid": course.patient_uhid}
 
 
 @router.get("/courses/{course_id}/proposal", response_model=CourseProposalResponse)
@@ -380,6 +474,7 @@ def list_rooms(
             "open_time": r.open_time.strftime("%H:%M") if getattr(r, "open_time", None) else "08:00",
             "close_time": r.close_time.strftime("%H:%M") if getattr(r, "close_time", None) else "17:00",
             "cleaning_buffer_minutes": getattr(r, "cleaning_buffer_minutes", 15),
+            "shared_washroom_id": str(r.shared_washroom_id) if getattr(r, "shared_washroom_id", None) else None,
             "equipment_tags": getattr(r, "equipment_tags", None) or [],
             "maintenance_windows": maint_by_room.get(r.id, []),
         }
@@ -387,11 +482,102 @@ def list_rooms(
     ]
 
 
+def _resolve_shared_washroom_uuid(db: Session, raw_val: str | None, user_id: str, device_id: str) -> uuid.UUID | None:
+    if not raw_val or not raw_val.strip():
+        return None
+    cleaned = raw_val.strip()
+    try:
+        return uuid.UUID(cleaned)
+    except ValueError:
+        code = cleaned.upper()[:64]
+        wash = db.scalars(
+            select(Resource).where(Resource.code == code, Resource.voided_at.is_(None))
+        ).first()
+        if not wash:
+            wash = Resource(
+                code=code,
+                name=f"Shared Washroom ({code})",
+                type="WASHROOM",
+                status="AVAILABLE",
+                washroom_type="SHARED",
+                created_by=user_id,
+                created_device=device_id,
+                updated_by=user_id,
+            )
+            db.add(wash)
+            db.flush()
+        return wash.id
+
+
+class RoomCreateRequest(BaseModel):
+    code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=128)
+    room_type: str = "PANCHAKARMA"
+    floor: str = "Ground Floor"
+    washroom_type: str = "ATTACHED"
+    shared_washroom_id: str | None = None
+    supported_procedures: list[str] = Field(default_factory=list)
+    open_time: str = "08:00"
+    close_time: str = "17:00"
+    cleaning_buffer_minutes: int = 15
+    equipment_tags: list[str] = Field(default_factory=list)
+
+
+@router.post("/rooms", status_code=status.HTTP_201_CREATED, summary="Create a new Panchakarma therapy room")
+def create_room(
+    payload: RoomCreateRequest,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("room:manage", "schedule:edit")),
+    x_device_id: str = Header("supervisor_console", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    user, device, _ = auth
+    clean_code = payload.code.strip().upper()
+    existing = db.scalars(select(Resource).where(Resource.code == clean_code, Resource.voided_at.is_(None))).first()
+    if existing:
+        raise HTTPException(status_code=409, detail=f"Room code '{clean_code}' already exists.")
+    shared_wash_uuid = _resolve_shared_washroom_uuid(
+        db, payload.shared_washroom_id, user.user_id, device.id or x_device_id
+    )
+    room = Resource(
+        code=clean_code,
+        type="ROOM",
+        name=payload.name.strip(),
+        room_type=payload.room_type,
+        floor=payload.floor,
+        washroom_type=payload.washroom_type,
+        shared_washroom_id=shared_wash_uuid,
+        status="AVAILABLE",
+        supported_procedures=payload.supported_procedures,
+        open_time=datetime.datetime.strptime(payload.open_time, "%H:%M").time(),
+        close_time=datetime.datetime.strptime(payload.close_time, "%H:%M").time(),
+        cleaning_buffer_minutes=max(0, payload.cleaning_buffer_minutes),
+        equipment_tags=payload.equipment_tags,
+        created_by=user.user_id,
+        created_device=device.id or x_device_id,
+        updated_by=user.user_id,
+    )
+    db.add(room)
+    sync_log_event(
+        session=db,
+        entity_type="resource",
+        entity_id=clean_code,
+        action="ROOM_CREATED",
+        user_id=user.user_id,
+        device_id=device.id or x_device_id,
+        new_value={"name": room.name, "room_type": room.room_type},
+        source="live",
+    )
+    db.commit()
+    db.refresh(room)
+    return {"id": str(room.id), "code": room.code, "name": room.name, "status": room.status}
+
+
 class RoomConfigUpdateRequest(BaseModel):
     status: str | None = None
     room_type: str | None = None
     floor: str | None = None
     washroom_type: str | None = None
+    shared_washroom_id: str | None = None
     supported_procedures: list[str] | None = None
     open_time: str | None = None
     close_time: str | None = None
@@ -418,6 +604,10 @@ def update_room_config(
         room.floor = payload.floor
     if payload.washroom_type is not None:
         room.washroom_type = payload.washroom_type
+    if payload.shared_washroom_id is not None:
+        room.shared_washroom_id = _resolve_shared_washroom_uuid(
+            db, payload.shared_washroom_id, user.user_id, device.id
+        )
     if payload.supported_procedures is not None:
         room.supported_procedures = payload.supported_procedures
     if payload.open_time is not None:

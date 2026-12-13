@@ -1,13 +1,15 @@
 import React, { useState } from "react";
-import { Smartphone, KeyRound, Shield, CheckCircle2, AlertCircle } from "lucide-react";
+import { Smartphone, KeyRound, Shield, CheckCircle2, AlertCircle, Mail } from "lucide-react";
 import { validatePhone } from "@ayursutra/shared-validation";
 import { SHARED_TRANSLATIONS } from "@ayursutra/shared-i18n";
 import { AudioPlayButton } from "../components/AudioPlayButton";
 import { patientApi } from "../services/api";
 import {
   isFirebasePhoneAuthConfigured,
+  isFirebaseGoogleAuthConfigured,
   sendFirebasePhoneOtp,
   confirmFirebasePhoneOtp,
+  signInWithGooglePopup,
 } from "../services/firebaseAuth";
 
 interface AuthScreenProps {
@@ -25,19 +27,26 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 }) => {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [step, setStep] = useState<"phone" | "otp" | "link_phone">("phone");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [usingFirebaseOtp, setUsingFirebaseOtp] = useState(false);
+  const [showDemoGmailInput, setShowDemoGmailInput] = useState(false);
+  const [demoGmail, setDemoGmail] = useState("");
+  const [linkedGoogleEmail, setLinkedGoogleEmail] = useState<string | null>(null);
+  const [linkedGoogleName, setLinkedGoogleName] = useState<string | null>(null);
+  const [linkPhoneInput, setLinkPhoneInput] = useState("");
 
   const t = (key: string, defaultText: string) =>
     SHARED_TRANSLATIONS[key]?.[currentLang] || SHARED_TRANSLATIONS[key]?.["en"] || defaultText;
 
   const audioPrompt =
     step === "phone"
-      ? t("audio.enter_phone", "Please enter your ten digit mobile phone number.")
-      : t("audio.enter_otp", "Enter the six digit verification code sent to your phone.");
+      ? t("audio.enter_phone", "Please enter your ten digit mobile phone number or continue with Google.")
+      : step === "link_phone"
+        ? "Please enter your ten digit mobile phone number to link your patient file."
+        : t("audio.enter_otp", "Enter the six digit verification code sent to your phone.");
 
   const isCampusLan =
     isKioskMode ||
@@ -81,6 +90,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           const code = fbErr?.code || fbErr?.message || "";
           if (
             String(code).includes("auth/billing-not-enabled") ||
+            String(code).includes("auth/operation-not-allowed") ||
             String(code).includes("auth/network-request-failed")
           ) {
             await requestLanOtp();
@@ -134,6 +144,88 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    if (!isFirebaseGoogleAuthConfigured()) {
+      setShowDemoGmailInput(true);
+      return;
+    }
+    setLoading(true);
+    try {
+      const fbGoogle = await signInWithGooglePopup();
+      const res = await patientApi.verifyGoogleToken({ idToken: fbGoogle.idToken });
+      if (res.needs_phone) {
+        setLinkedGoogleEmail(res.primary_email || fbGoogle.email);
+        setLinkedGoogleName(res.display_name || fbGoogle.displayName);
+        setStep("link_phone");
+      } else {
+        onSuccess(res.family_account_id, res.members || []);
+      }
+    } catch (err: any) {
+      const code = String(err?.code || err?.message || "");
+      if (
+        isCampusLan &&
+        (code.includes("popup") ||
+          code.includes("unauthorized-domain") ||
+          code.includes("operation-not-allowed") ||
+          code.includes("network-request-failed") ||
+          code.includes("FIREBASE"))
+      ) {
+        setShowDemoGmailInput(true);
+        setError(
+          code.includes("operation-not-allowed")
+            ? "Google provider is not enabled in Firebase Console yet. Enable it in Firebase Authentication or enter your Gmail below for local testing."
+            : "Google popup unavailable on this LAN/browser — enter your Gmail below to test."
+        );
+      } else {
+        setError(err.message || "Google sign-in cancelled or failed.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoGmailSubmit = async () => {
+    setError(null);
+    if (!demoGmail.includes("@")) {
+      setError("Enter a valid Gmail address.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await patientApi.verifyGoogleToken({ demoEmail: demoGmail.trim() });
+      if (res.needs_phone) {
+        setLinkedGoogleEmail(res.primary_email || demoGmail.trim().toLowerCase());
+        setLinkedGoogleName(res.display_name || null);
+        setStep("link_phone");
+      } else {
+        onSuccess(res.family_account_id, res.members || []);
+      }
+    } catch (err: any) {
+      setError(err.message || "Gmail sign-in failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLinkPhoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!validatePhone(linkPhoneInput)) {
+      setError(t("validation.invalid_phone", "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9."));
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await patientApi.linkPhoneNumber(linkPhoneInput, linkedGoogleName || undefined);
+      onSuccess(res.family_account_id, res.members || []);
+    } catch (err: any) {
+      setError(err.message || "Failed to link mobile number.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="max-w-md mx-auto p-4 sm:p-6">
       {/* Audio Guidance Bar */}
@@ -145,7 +237,70 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </div>
 
       <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-ayur-border">
-        {step === "phone" ? (
+        {step === "link_phone" ? (
+          <form onSubmit={handleLinkPhoneSubmit} className="space-y-5">
+            <div className="text-center space-y-1">
+              <div className="w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto text-emerald-700 mb-3">
+                <Smartphone className="w-7 h-7" />
+              </div>
+              <h2 className="text-xl font-bold text-ayur-dark">
+                Complete Patient Profile
+              </h2>
+              <p className="text-xs sm:text-sm text-ayur-muted">
+                Signed in as <span className="font-semibold text-ayur-dark">{linkedGoogleEmail}</span>
+              </p>
+              <p className="text-xs text-ayur-muted">
+                Enter your 10-digit mobile number so Reception and Panchakarma rooms can link your hospital UHID and history.
+              </p>
+            </div>
+
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2 text-xs text-red-700">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="link-mobile-input" className="block text-xs font-semibold text-ayur-dark mb-1.5 uppercase tracking-wider">
+                {t("form.mobile_phone", "Mobile Number")} *
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ayur-muted">
+                  +91
+                </span>
+                <input
+                  id="link-mobile-input"
+                  type="tel"
+                  maxLength={10}
+                  inputMode="numeric"
+                  placeholder="9876543210"
+                  value={linkPhoneInput}
+                  onChange={(e) => setLinkPhoneInput(e.target.value.replace(/\D/g, ""))}
+                  className="w-full pl-14 pr-4 py-3 bg-ayur-raised/40 border border-ayur-border rounded-xl text-base font-semibold text-ayur-dark focus:bg-white focus:border-ayur-primary focus:ring-2 focus:ring-ayur-primary/20 outline-none transition-all"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => { setStep("phone"); setError(null); }}
+                className="flex-1 py-3 px-3 bg-ayur-raised text-ayur-dark rounded-xl font-semibold text-xs hover:bg-ayur-secondary/20 transition-all"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                disabled={loading || linkPhoneInput.length < 10}
+                className="flex-2 py-3 px-5 bg-ayur-primary text-white rounded-xl font-bold text-xs sm:text-sm hover:bg-ayur-dark active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-all"
+              >
+                {loading ? "Saving..." : "Save Phone & Continue"}
+              </button>
+            </div>
+          </form>
+        ) : step === "phone" ? (
           <form onSubmit={handleRequestOtp} className="space-y-5">
             <div className="text-center space-y-1">
               <div className="w-14 h-14 bg-ayur-primary/10 rounded-2xl flex items-center justify-center mx-auto text-ayur-primary mb-3">
@@ -208,6 +363,50 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               >
                 {t("auth.use_sms_otp", "Or verify via external SMS (Firebase)")}
               </button>
+            )}
+
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-ayur-border" />
+              </div>
+              <div className="relative flex justify-center text-[11px]">
+                <span className="px-2 bg-white text-ayur-muted font-medium">OR</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleGoogleSignIn}
+              className="w-full py-3 px-4 bg-white border border-ayur-border hover:border-ayur-primary text-ayur-dark rounded-xl font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2.5 disabled:opacity-50"
+            >
+              <Mail className="w-4 h-4 text-emerald-700" />
+              <span>{t("auth.continue_google", "Continue with Google (Gmail)")}</span>
+            </button>
+
+            {showDemoGmailInput && (
+              <div className="p-3 bg-ayur-raised/50 border border-ayur-border rounded-xl space-y-2">
+                <label className="block text-[11px] font-semibold text-ayur-dark">
+                  Enter Gmail for Test / LAN Sign-In
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    placeholder="patient@gmail.com"
+                    value={demoGmail}
+                    onChange={(e) => setDemoGmail(e.target.value)}
+                    className="flex-1 px-3 py-2 bg-white border border-ayur-border rounded-lg text-xs text-ayur-dark outline-none focus:border-ayur-primary"
+                  />
+                  <button
+                    type="button"
+                    disabled={loading || !demoGmail.includes("@")}
+                    onClick={handleDemoGmailSubmit}
+                    className="px-3 py-2 bg-ayur-primary text-white rounded-lg text-xs font-bold hover:bg-ayur-dark disabled:opacity-50"
+                  >
+                    Sign In
+                  </button>
+                </div>
+              </div>
             )}
 
             {isKioskMode && (

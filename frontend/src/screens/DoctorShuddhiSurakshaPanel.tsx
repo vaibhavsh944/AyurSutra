@@ -67,7 +67,7 @@ export const DoctorShuddhiSurakshaPanel: React.FC<DoctorShuddhiSurakshaPanelProp
       body: JSON.stringify({ session_id: sessionId, grade, notes: notes || null }),
     });
     if (res.ok) {
-      notify(`Shuddhi grade ${grade} saved. Visible to Dietician for Samsarjana Krama.`);
+      notify(`Shuddhi grade ${grade} recorded on patient chart and Panchakarma care summary.`);
       await loadAll();
     } else {
       const err = await res.json().catch(() => ({}));

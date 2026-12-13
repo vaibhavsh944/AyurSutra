@@ -35,10 +35,12 @@ export interface OnlineArrivalItem {
   gender: string;
   age: number | null;
   phone_masked: string;
+  patient_email?: string | null;
   source_channel: string;
   department_code: string;
   department_name: string;
   requested_date: string;
+  preferred_window?: string | null;
   status: string;
   created_at: string;
   is_new: boolean;
@@ -225,7 +227,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
             phone: "Verified Patient",
             age: item.age ?? 30,
             gender: item.gender || "Other",
-            departmentCode: item.department_code || "KAYACHIKITSA",
+            departmentCode: item.department_code || "PANCHAKARMA",
             assignedDoctorId: item.assigned_doctor_id || null,
             doctorName: item.assigned_doctor_name || item.consulting_doctor_name || "Shared OPD Pool",
             checkedInTime: item.check_in_time
@@ -262,9 +264,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   // Fetch real doctors & departments from PostgreSQL
   const [doctorsList, setDoctorsList] = useState<DoctorOption[]>([]);
   const [departmentsList, setDepartmentsList] = useState<DepartmentOption[]>([
-    { code: "KAYACHIKITSA", name_en: "Kayachikitsa (General Medicine)" },
-    { code: "PANCHAKARMA", name_en: "Panchakarma (Detox & Rejuvenation)" },
-    { code: "SHALYA_TANTRA", name_en: "Shalya Tantra (Surgical Techniques)" },
+    { code: "PANCHAKARMA", name_en: "Panchakarma (Detox & Room Therapy Scheduling)" },
   ]);
 
   useEffect(() => {
@@ -280,7 +280,10 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     fetch(`${_apiBase}/reference/departments`, { headers: { ..._deviceHeaders }, credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((rows) => {
-        if (Array.isArray(rows) && rows.length > 0) setDepartmentsList(rows);
+        if (Array.isArray(rows) && rows.length > 0) {
+          const pkOnly = rows.filter((d: any) => d.code === "PANCHAKARMA");
+          if (pkOnly.length > 0) setDepartmentsList(pkOnly);
+        }
       })
       .catch(() => {});
   }, [_apiBase]);
@@ -443,7 +446,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                 gender: data.gender || "Unknown",
                 age: data.age ?? null,
                 phone_masked: data.phone_masked || "***",
-                department_code: data.department_code || "KAYACHIKITSA",
+                department_code: data.department_code || "PANCHAKARMA",
                 department_name: data.department_name || "OPD",
                 source_channel: data.source_channel || "LAN_KIOSK",
                 requested_date: data.preferred_date || new Date().toISOString().split("T")[0],
@@ -491,7 +494,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [newPhone, setNewPhone] = useState("");
   const [newAge, setNewAge] = useState("");
   const [newGender, setNewGender] = useState("Female");
-  const [newDepartmentCode, setNewDepartmentCode] = useState("KAYACHIKITSA");
+  const [newDepartmentCode, setNewDepartmentCode] = useState("PANCHAKARMA");
   const [newDoctorId, setNewDoctorId] = useState("");
   const [hasGeneralConsent, setHasGeneralConsent] = useState(true);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -500,7 +503,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   // Check In Modal State
   const [isCheckInOpen, setIsCheckInOpen] = useState(false);
   const [checkInUhid, setCheckInUhid] = useState("");
-  const [checkInDeptCode, setCheckInDeptCode] = useState("KAYACHIKITSA");
+  const [checkInDeptCode, setCheckInDeptCode] = useState("PANCHAKARMA");
   const [assignedDoctorId, setAssignedDoctorId] = useState("");
   const [checkInDupAlert, setCheckInDupAlert] = useState<DuplicateVisitAlert | null>(null);
   const [checkInDupReason, setCheckInDupReason] = useState("");
@@ -1263,10 +1266,16 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                         {arrival.age !== null ? `${arrival.age} yrs` : "—"} · {arrival.gender}
                       </td>
                       <td className="p-3 font-mono text-[var(--color-muted)]">
-                        {arrival.phone_masked}
+                        <div>{arrival.phone_masked}</div>
+                        {arrival.patient_email && (
+                          <div className="text-[10px] text-emerald-500 font-sans truncate max-w-[160px]">{arrival.patient_email}</div>
+                        )}
                       </td>
                       <td className="p-3 font-medium text-[var(--color-text)]">
-                        {arrival.department_name}
+                        <div>{arrival.department_name}</div>
+                        {arrival.preferred_window && (
+                          <div className="text-[10px] text-[var(--color-muted)]">Slot pref: {arrival.preferred_window}</div>
+                        )}
                       </td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300 font-mono">
@@ -1935,8 +1944,11 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                     <span className="font-bold text-[var(--color-text)]">{selectedArrival.age !== null ? `${selectedArrival.age} yrs` : "—"} · {selectedArrival.gender}</span>
                   </div>
                   <div>
-                    <span className="text-[var(--color-muted)] block">Phone (Masked):</span>
+                    <span className="text-[var(--color-muted)] block">Phone / Gmail:</span>
                     <span className="font-mono text-[var(--color-muted)]">{selectedArrival.phone_masked}</span>
+                    {selectedArrival.patient_email && (
+                      <span className="block text-[11px] text-emerald-400 font-semibold truncate">{selectedArrival.patient_email}</span>
+                    )}
                   </div>
                   <div>
                     <span className="text-[var(--color-muted)] block">Department:</span>

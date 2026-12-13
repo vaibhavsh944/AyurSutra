@@ -229,15 +229,6 @@ const DEFAULT_MEDICINES_FALLBACK = [
   },
 ];
 
-const SEVANA_KALA_OPTIONS = [
-  { code: "ABHUKTA", label: "Abhukta (Empty stomach / प्रातः काल)" },
-  { code: "PRAGBHUKTA", label: "Pragbhukta (Before food / प्राग्भुक्त)" },
-  { code: "MADHYABHUKTA", label: "Madhyabhukta (Between meals / मध्यभुक्त)" },
-  { code: "ADHOBHUKTA", label: "Adhobhukta (After food / अधोभुक्त)" },
-  { code: "SAMABHUKTA", label: "Samabhukta (With food / समभुक्त)" },
-  { code: "NISHA", label: "Nisha (Bedtime / निशा/रात्रि काल)" },
-];
-
 export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   apiBase = "/api/v1",
   deviceHeaders = {},
@@ -258,7 +249,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
 
   // Active Consultation State
   const [activePatient, setActivePatient] = useState<DoctorPatient | null>(null);
-  const [activeConsultationId, setActiveConsultationId] = useState<string | null>(null);
+  const [, setActiveConsultationId] = useState<string | null>(null);
   const [followUpDate, setFollowUpDate] = useState<string>("");
   const [consultationSaving, setConsultationSaving] = useState(false);
   const [callingPatientId, setCallingPatientId] = useState<string | null>(null);
@@ -676,9 +667,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     spo2Percent,
     rbsMgDl,
   ].some((v) => v.trim() !== "");
-
-  // Check if any Schedule E(1) medicines prescribed
-  const hasScheduleE1Medicine = prescriptions.some((p) => p.is_schedule_e1);
 
   // Check if patient is female in reproductive age band
   const isFemaleReproductiveAge =
@@ -1256,30 +1244,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     }
   };
 
-  // Add Medication Line
-  const handleAddMedication = (templateCode: string) => {
-    const tmpl = medicinesMaster.find((m) => m.code === templateCode) || medicinesMaster[0];
-    const newLine: StructuredPrescriptionLine = {
-      id: Date.now(),
-      medicine_code: tmpl.code,
-      medicine_name: tmpl.name,
-      dose: tmpl.defaultDose,
-      unit: tmpl.defaultUnit,
-      route: tmpl.defaultRoute,
-      anupana: tmpl.defaultAnupana,
-      sevana_kala: tmpl.defaultSevanaKala,
-      duration_days: 7,
-      is_schedule_e1: tmpl.isScheduleE1,
-      caution_en: tmpl.cautionEn,
-      caution_hi: tmpl.cautionHi,
-    };
-    setPrescriptions((prev) => [...prev, newLine]);
-  };
-
-  const handleRemoveMedication = (id: number) => {
-    setPrescriptions((prev) => prev.filter((p) => p.id !== id));
-  };
-
   const buildConsultationPayload = () => ({
     examination_notes: `Darshana: ${darshanaNotes}\nSparshana: ${sparshanaNotes}\nPrashna: ${prashnaNotes}\nNadi: ${nadiExam} | Jihva: ${jihvaExam}`,
     advice_notes: `Agni: ${agni} | Koshtha: ${koshtha} | Ama: ${ama}`,
@@ -1423,16 +1387,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
       return;
     }
 
-    for (const rx of prescriptions) {
-      if (rx.is_schedule_e1 && (!rx.duration_days || rx.duration_days <= 0)) {
-        notify(
-          `Clinical Safety Stop: Schedule E(1) formulation '${rx.medicine_name}' requires a positive numeric duration.`,
-          "error"
-        );
-        return;
-      }
-    }
-
     setConsultationSaving(true);
     try {
       if (hasAnyVitalsInput) {
@@ -1554,49 +1508,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
     }
   };
 
-  const handlePrintPrescription = async (
-    consultationId: string | null,
-    patientName: string,
-    isReprint = false
-  ) => {
-    try {
-      let targetCid = consultationId;
-      if (!targetCid && activePatient) {
-        targetCid = await handleSaveDraft();
-      }
-      if (!targetCid) {
-        notify("Save consultation draft or sign consultation before printing prescription.", "warning");
-        return;
-      }
-      const action = isReprint ? "reprint" : "print";
-      const res = await fetch(
-        `${apiBase}/clinical/consultations/${encodeURIComponent(targetCid)}/${action}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...deviceHeaders },
-          credentials: "include",
-          body: isReprint ? JSON.stringify({ reason: "Physician archive copy" }) : undefined,
-        }
-      );
-      if (!res.ok) {
-        const err = await res.json().catch(() => null);
-        throw new Error(err?.detail || "Failed to generate A4 Prescription Advice Sheet.");
-      }
-      const data = await res.json();
-      setPrintedDoc({
-        title: `Prescription Advice Sheet — ${patientName}`,
-        printId: data.print_id,
-        documentType: "a4_pdf",
-        isReprint: Boolean(data.is_reprint),
-        reprintCount: Number(data.reprint_count || 0),
-        pdfBase64: data.pdf_base64,
-        rawText: data.raw_text,
-      });
-    } catch (err: any) {
-      notify(err?.message || "Prescription print failed.", "error");
-    }
-  };
-
   const handlePrintVisitSummary = async (visitId: string, patientName: string) => {
     try {
       const res = await fetch(`${apiBase}/clinical/visits/${encodeURIComponent(visitId)}/print-summary`, {
@@ -1673,10 +1584,10 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
             </div>
             <div>
               <h2 className="text-xl font-bold text-[var(--color-text)]">
-                {tr("doctor.title", "Doctor Consultation & Prescriptions")}
+                {tr("doctor.title", "Doctor Panchakarma Consultation & Orders")}
               </h2>
               <p className="text-xs text-[var(--color-muted)] mt-0.5">
-                {tr("doctor.subtitle", "Review waiting patients, record pulse examination, and prescribe Panchakarma regimens.")}
+                {tr("doctor.subtitle", "Review waiting patients, record clinical examination, and order Panchakarma therapy schedules.")}
               </p>
             </div>
           </div>
@@ -1884,16 +1795,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>Print Slip</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePrintPrescription(activeConsultationId, activePatient.name)}
-                    className="px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)] text-xs font-bold hover:bg-[var(--color-border)]/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                    title="Print A4 prescription advice sheet"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[var(--color-action)]" />
-                    <span>Print Prescription</span>
                   </button>
 
                   <button
@@ -3231,136 +3132,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                   </div>
                 )}
               </div>
-
-              {/* Section 6: Structured Prescriptions & Schedule E(1) Guard (AUD-08) */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-muted)] flex items-center gap-1.5">
-                    <FileSignature className="w-3.5 h-3.5 text-[var(--color-action)]" />
-                    <span>6. Prescribed Medicines (Shamana Aushadha)</span>
-                  </h4>
-
-                  <div className="flex items-center gap-2">
-                    <select
-                      aria-label="Add Medication"
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          handleAddMedication(e.target.value);
-                          e.target.value = "";
-                        }
-                      }}
-                      defaultValue=""
-                      className="text-xs font-bold text-[var(--color-action)] bg-[var(--color-raised)] border border-[var(--color-border)] rounded-xl px-2 py-1 focus:outline-none cursor-pointer"
-                    >
-                      <option value="" disabled>+ Add Medication...</option>
-                      {medicinesMaster.map((m) => (
-                        <option key={m.code} value={m.code} className="bg-[var(--color-card)]">
-                          {m.name} {m.isScheduleE1 ? " [SCHEDULE E(1)]" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Statutory Schedule E(1) Banner if prescribed */}
-                {hasScheduleE1Medicine && (
-                  <div className="p-3.5 rounded-2xl bg-amber-500/10 border-2 border-amber-500/50 text-amber-900 dark:text-amber-200 text-xs space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-sm">
-                      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-                      <span>SCHEDULE E(1) STATUTORY CAUTION / अनुसूची E(1) वैधानिक चेतावनी</span>
-                    </div>
-                    <p className="font-medium text-[11px]">
-                      Caution: To be taken under Ayurvedic medical supervision only.
-                    </p>
-                    <p className="font-medium text-[11px]">
-                      सावधानी: केवल आयुर्वेदिक चिकित्सा देखरेख में ही लें।
-                    </p>
-                    <p className="text-[10px] text-amber-700 dark:text-amber-300 italic pt-0.5">
-                      Statutory Rule: Formulations containing Schedule E(1) substances mandate positive duration tracking.
-                    </p>
-                  </div>
-                )}
-
-                {/* Prescriptions Table */}
-                <div className="space-y-2 text-xs">
-                  {prescriptions.map((rx) => (
-                    <div
-                      key={rx.id}
-                      className={`p-3.5 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-3 ${
-                        rx.is_schedule_e1
-                          ? "bg-amber-500/5 border-amber-500/40"
-                          : "bg-[var(--color-raised)]/40 border-[var(--color-border)]"
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-sm tracking-wide text-[var(--color-text)]">
-                            {rx.medicine_name}
-                          </span>
-                          {rx.is_schedule_e1 && (
-                            <span className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-black text-[9px]">
-                              SCHEDULE E(1)
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-muted)]">
-                          <span>Dose: <strong className="text-[var(--color-text)]">{rx.dose} {rx.unit}</strong></span>
-                          <span>· Route: {rx.route}</span>
-                          <span>· Sevana Kala:</span>
-                          <select
-                            value={rx.sevana_kala}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setPrescriptions((prev) =>
-                                prev.map((p) => (p.id === rx.id ? { ...p, sevana_kala: val } : p))
-                              );
-                            }}
-                            className="bg-transparent border border-[var(--color-border)] rounded px-1.5 py-0.5 text-[var(--color-action)] font-semibold focus:outline-none cursor-pointer"
-                          >
-                            {SEVANA_KALA_OPTIONS.map((sk) => (
-                              <option key={sk.code} value={sk.code} className="bg-[var(--color-card)]">
-                                {sk.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <p className="text-[11px] text-[var(--color-muted)]">
-                          Anupana: <span className="italic">{rx.anupana}</span>
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3 self-end md:self-auto">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[var(--color-muted)]">Duration:</span>
-                          <input
-                            type="number"
-                            min="1"
-                            max="90"
-                            value={rx.duration_days}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value, 10) || 0;
-                              setPrescriptions((prev) =>
-                                prev.map((p) => (p.id === rx.id ? { ...p, duration_days: val } : p))
-                              );
-                            }}
-                            className="w-14 px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-center font-bold text-xs text-[var(--color-text)] focus:outline-none"
-                          />
-                          <span className="text-[11px] text-[var(--color-muted)]">days</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveMedication(rx.id)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/15 cursor-pointer"
-                          title="Remove prescription line"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           ) : (
             /* Waiting Queue Table */
@@ -3534,19 +3305,11 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                         Diagnosis: {sc.diagnosis} · UHID: {renderVerhoeffUhid(sc.uhid)} · Signed at {sc.signedAt}
                       </p>
                       <p className="text-[10px] text-[var(--color-muted)]">
-                        {sc.prescriptionsCount} medications prescribed · {sc.therapiesCount} therapy courses ordered
+                        {sc.therapiesCount} Panchakarma therapy course(s) ordered
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handlePrintPrescription(sc.consultation_id || null, sc.patientName, true)}
-                        className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] font-semibold hover:bg-[var(--color-border)]/50 transition-colors flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print Prescription</span>
-                      </button>
                       {sc.visit_id && (
                         <button
                           type="button"

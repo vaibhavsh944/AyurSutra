@@ -76,11 +76,13 @@ class OnlineArrivalItem(BaseModel):
     gender: str
     age: int | None
     phone_masked: str
+    patient_email: str | None = None
     source_channel: str
     department_code: str
     department_name: str
     requested_date: str | None
     preferred_date: str | None
+    preferred_window: str | None = None
     symptom_category: str
     status: str
     created_at: str
@@ -136,8 +138,8 @@ class AtomicCheckInRequest(BaseModel):
     allow_duplicate_encounter: bool = Field(
         False, description="Allow creating a second same-day OPD visit with audit reason"
     )
-    service_code: str = Field("OPD_GENERAL", description="Service requested")
-    department_code: str = Field("KAYACHIKITSA", description="OPD Department")
+    service_code: str = Field("OPD_PANCHAKARMA", description="Service requested")
+    department_code: str = Field("PANCHAKARMA", description="OPD Department")
     doctor_id: str | None = Field(None, description="Specific doctor user_id or None for pool")
     assigned_doctor_id: str | None = Field(None, description="Specific doctor user_id or None for pool")
     payment_category_code: str = Field("SELF_PAY", description="Payment category code (e.g., SELF_PAY)")
@@ -261,9 +263,16 @@ def get_online_arrivals(
         if is_new:
             unread_count += 1
 
-        dept_code = r.payload_jsonb.get("department_code", "KAYACHIKITSA") if r.payload_jsonb else "KAYACHIKITSA"
+        dept_code = r.payload_jsonb.get("department_code", "PANCHAKARMA") if r.payload_jsonb else "PANCHAKARMA"
         dept_name = DEPARTMENT_NAMES.get(dept_code, dept_code)
         symp = r.payload_jsonb.get("symptom_category", "GENERAL") if r.payload_jsonb else "GENERAL"
+        pref_win = r.payload_jsonb.get("preferred_window") if r.payload_jsonb else None
+        fam_email = None
+        if r.family_group_id:
+            acc_row = db.execute(
+                select(PatientFamilyAccount.primary_email).where(PatientFamilyAccount.id == r.family_group_id)
+            ).scalar_one_or_none()
+            fam_email = acc_row
 
         items.append(
             OnlineArrivalItem(
@@ -273,11 +282,13 @@ def get_online_arrivals(
                 gender=gender,
                 age=age,
                 phone_masked=mask_phone(phone),
+                patient_email=fam_email,
                 source_channel=r.source_channel or "LAN_KIOSK",
                 department_code=dept_code,
                 department_name=dept_name,
                 requested_date=r.requested_date.isoformat() if r.requested_date else None,
                 preferred_date=r.requested_date.isoformat() if r.requested_date else None,
+                preferred_window=pref_win,
                 symptom_category=symp,
                 status=r.status,
                 created_at=created_dt.isoformat(),
@@ -587,6 +598,33 @@ def atomic_check_in_endpoint(
                 prereg.family_member_id = fm.id
                 break
 
+    # Forward patient's pre-booking preferred time window to PatientAvailability for Panchakarma Supervisor
+    pref_win = (prereg.payload_jsonb or {}).get("preferred_window")
+    if pref_win and str(pref_win).upper() in ("MORNING", "AFTERNOON", "FLEXIBLE"):
+        from backend.app.models.scheduling import PatientAvailability
+        pw = str(pref_win).upper()
+        p_start = time(8, 0) if pw in ("MORNING", "FLEXIBLE") else time(12, 0)
+        p_end = time(12, 0) if pw == "MORNING" else time(16, 30)
+        existing_av = db.execute(
+            select(PatientAvailability).where(
+                PatientAvailability.patient_uhid == patient_uhid,
+                PatientAvailability.voided_at.is_(None),
+            )
+        ).scalar_one_or_none()
+        if not existing_av:
+            db.add(PatientAvailability(
+                patient_uhid=patient_uhid,
+                available_days=["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+                preferred_start_time=p_start,
+                preferred_end_time=p_end,
+                blocked_dates=[],
+                notes=f"Pre-booking window: {pw}",
+                submitted_via="RECEPTION_CHECKIN",
+                created_by=user.user_id,
+                created_device=device.id,
+                updated_by=user.user_id,
+            ))
+
     # Step 6: Audit log event
     sync_log_event(
         session=db,
@@ -715,7 +753,7 @@ def lookup_booking_by_ref(
         gender = record.payload_jsonb.get("gender") or "Unknown"
         age = record.payload_jsonb.get("age_years") or record.payload_jsonb.get("age")
 
-    dept_code = record.payload_jsonb.get("department_code", "KAYACHIKITSA") if record.payload_jsonb else "KAYACHIKITSA"
+    dept_code = record.payload_jsonb.get("department_code", "PANCHAKARMA") if record.payload_jsonb else "PANCHAKARMA"
     dept_name = DEPARTMENT_NAMES.get(dept_code, dept_code)
 
     is_checked_in = record.status in ("VERIFIED_CHECKED_IN", "CHECKED_IN", "IN_CONSULTATION", "COMPLETED")

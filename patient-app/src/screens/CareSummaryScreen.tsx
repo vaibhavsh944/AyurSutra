@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Utensils, FileText, CalendarCheck, Download, BedDouble, RefreshCw } from "lucide-react";
+import { ArrowLeft, FileText, CalendarCheck, Download, BedDouble, RefreshCw } from "lucide-react";
 import { patientApi } from "../services/api";
 
 interface CareSummaryScreenProps {
@@ -57,9 +57,9 @@ export const CareSummaryScreen: React.FC<CareSummaryScreenProps> = ({ onBack }) 
       </div>
 
       <div className="bg-white rounded-3xl border border-ayur-border p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-ayur-text">Diet, Discharge &amp; Follow-Up Care</h2>
+        <h2 className="text-lg font-bold text-ayur-text">Discharge &amp; Follow-Up Care</h2>
         <p className="text-xs text-ayur-muted mt-0.5">
-          Prescribed Samsarjana Krama schedules, IPD discharge summaries, and upcoming follow-up visits.
+          IPD discharge summaries and upcoming Panchakarma follow-up visits.
         </p>
       </div>
 
@@ -68,48 +68,6 @@ export const CareSummaryScreen: React.FC<CareSummaryScreenProps> = ({ onBack }) 
           {error}
         </div>
       )}
-
-      {/* Diet & Samsarjana Krama */}
-      <div className="bg-white rounded-3xl border border-ayur-border p-5 space-y-3 shadow-sm">
-        <h3 className="text-sm font-bold flex items-center gap-2 text-ayur-text">
-          <Utensils className="w-4 h-4 text-emerald-600" />
-          My Diet &amp; Samsarjana Krama Plans ({data?.diet_plans.length ?? 0})
-        </h3>
-        {!data?.diet_plans.length ? (
-          <p className="text-xs text-ayur-muted">No active therapeutic diet or Samsarjana Krama plan prescribed yet.</p>
-        ) : (
-          <div className="space-y-3">
-            {data.diet_plans.map((dp) => (
-              <div key={dp.plan_id} className="p-3.5 rounded-2xl bg-ayur-bg border border-ayur-border space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-ayur-text">
-                    {dp.patient_name} · {dp.plan_type} {dp.shuddhi_grade ? `(${dp.shuddhi_grade})` : ""}
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                    {dp.duration_days} Days · {dp.status}
-                  </span>
-                </div>
-                {dp.restrictions && (
-                  <p className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-200">
-                    <strong>Avoid (Apathya):</strong> {dp.restrictions}
-                  </p>
-                )}
-                {dp.meals?.length > 0 && (
-                  <div className="space-y-1.5 text-xs">
-                    {dp.meals.map((m) => (
-                      <div key={m.day} className="p-2 rounded-xl bg-white border border-ayur-border/60">
-                        <div className="font-bold text-ayur-primary">Day {m.day} — {m.stage}</div>
-                        <div className="text-[11px] text-ayur-text mt-0.5"><strong>Morning:</strong> {m.morning}</div>
-                        <div className="text-[11px] text-ayur-text"><strong>Evening:</strong> {m.evening}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
       {/* Follow-Ups */}
       <div className="bg-white rounded-3xl border border-ayur-border p-5 space-y-3 shadow-sm">

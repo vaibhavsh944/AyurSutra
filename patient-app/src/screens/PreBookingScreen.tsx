@@ -15,13 +15,7 @@ interface PreBookingScreenProps {
 }
 
 const DEFAULT_DEPARTMENTS = [
-  { id: "dept_kayachikitsa", code: "KAYACHIKITSA", name: "Kayachikitsa (General Medicine)" },
-  { id: "dept_panchakarma", code: "PANCHAKARMA", name: "Panchakarma (Detoxification & Rejuvenation)" },
-  { id: "dept_shalya", code: "SHALYA_TANTRA", name: "Shalya Tantra (Surgical & Wound Care)" },
-  { id: "dept_shalakya", code: "SHALAKYA_TANTRA", name: "Shalakya Tantra (ENT & Ophthalmology)" },
-  { id: "dept_prasuti", code: "PRASUTI_STRI", name: "Prasuti & Stri Roga (Gynecology & Obstetrics)" },
-  { id: "dept_kaumara", code: "KAUMARABHRITYA", name: "Kaumarabhritya (Pediatrics)" },
-  { id: "dept_swastha", code: "SWASTHAVRITTA", name: "Swasthavritta & Yoga (Preventive Health)" },
+  { id: "dept_panchakarma", code: "PANCHAKARMA", name: "Panchakarma Department (Detoxification, Basti, Shirodhara & Rejuvenation)" },
 ];
 
 export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
@@ -39,7 +33,8 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
   // Default to today
   const todayStr = new Date().toISOString().split("T")[0];
   const [selectedDate, setSelectedDate] = useState(todayStr);
-  const [symptomCategory, setSymptomCategory] = useState("general_consultation");
+  const [symptomCategory, setSymptomCategory] = useState("panchakarma_detox");
+  const [preferredWindow, setPreferredWindow] = useState("MORNING");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,18 +42,19 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
   const t = (key: string, defaultText: string) =>
     SHARED_TRANSLATIONS[key]?.[currentLang] || SHARED_TRANSLATIONS[key]?.["en"] || defaultText;
 
-  // Load departments from API if available
+  // Load departments from API (filtered strictly to Panchakarma)
   useEffect(() => {
     patientApi
       .getDepartments()
       .then((depts) => {
-        if (depts && depts.length > 0) {
-          setDepartments(depts as any);
-          setSelectedDeptId(depts[0].id);
+        const panch = (depts || []).filter((d: any) => d.code === "PANCHAKARMA");
+        if (panch.length > 0) {
+          setDepartments(panch as any);
+          setSelectedDeptId(panch[0].id);
         }
       })
       .catch(() => {
-        // Fallback to defaults
+        // Fallback to Panchakarma default
       });
   }, []);
 
@@ -120,8 +116,9 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
           attendant_relation: member.attendant_relation,
           blood_group: member.blood_group,
           referral_source: member.referral_source,
-          department_code: selectedDept?.code || "KAYACHIKITSA",
+          department_code: selectedDept?.code || "PANCHAKARMA",
           symptom_category: symptomCategory,
+          preferred_window: preferredWindow,
         },
         consent_snapshot: normalizedConsent,
       };
@@ -129,7 +126,7 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
       const res = await patientApi.submitPreregistration(payload);
       onPassGenerated({
         ...res,
-        department_name: selectedDept?.name || res.department_name || "Kayachikitsa (General Medicine)",
+        department_name: selectedDept?.name || res.department_name || "Panchakarma Department",
         requested_date: res.requested_date || selectedDate,
       });
     } catch (err: any) {
@@ -227,24 +224,50 @@ export const PreBookingScreen: React.FC<PreBookingScreenProps> = ({
             </p>
           </div>
 
-          {/* Optional Symptom Category */}
+          {/* Panchakarma Therapy / Consultation Reason */}
           <div>
             <label className="block text-xs font-semibold text-ayur-dark mb-1.5 uppercase tracking-wider">
-              {t("booking.reason", "Primary Reason / Symptom (Optional)")}
+              {t("booking.reason", "Panchakarma Consultation Focus (Optional)")}
             </label>
             <select
               value={symptomCategory}
               onChange={(e) => setSymptomCategory(e.target.value)}
               className="w-full px-3 py-2 bg-ayur-raised/40 border border-ayur-border rounded-xl text-xs font-medium text-ayur-dark outline-none"
             >
-              <option value="general_consultation">General Consultation & Routine Checkup</option>
-              <option value="panchakarma_detox">Panchakarma Detoxification & Rejuvenation</option>
-              <option value="joint_pain_spine">Joint Pain, Arthritis & Spine Disorders</option>
-              <option value="digestive_gut">Digestive Disorders & Metabolism</option>
-              <option value="skin_allergies">Skin Conditions & Chronic Allergies</option>
-              <option value="respiratory">Respiratory & Immunity Support</option>
-              <option value="stress_sleep">Stress Management & Sleep Support</option>
+              <option value="panchakarma_detox">General Panchakarma Evaluation &amp; Shodhana Planning</option>
+              <option value="abhyanga_shirodhara">Abhyanga / Shirodhara Relaxation &amp; Stress Relief</option>
+              <option value="joint_pain_spine">Kati Basti / Janu Basti · Spine &amp; Joint Care</option>
+              <option value="basti_shodhana">Basti / Virechana / Vamana Detoxification</option>
+              <option value="nasya_head">Nasya / Greeva Basti · ENT, Migraine &amp; Neck</option>
             </select>
+          </div>
+
+          {/* Preferred Therapy Slot Window */}
+          <div>
+            <label className="block text-xs font-semibold text-ayur-dark mb-1.5 uppercase tracking-wider">
+              Preferred Time Window for Panchakarma Sessions
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "MORNING", label: "Morning", sub: "08:00 – 12:00" },
+                { id: "AFTERNOON", label: "Afternoon", sub: "12:00 – 16:30" },
+                { id: "FLEXIBLE", label: "Flexible", sub: "Any slot" },
+              ].map((win) => (
+                <button
+                  key={win.id}
+                  type="button"
+                  onClick={() => setPreferredWindow(win.id)}
+                  className={`p-2.5 rounded-xl border text-center transition-all ${
+                    preferredWindow === win.id
+                      ? "bg-ayur-primary/10 border-ayur-primary text-ayur-primary"
+                      : "bg-ayur-raised/40 border-ayur-border text-ayur-dark"
+                  }`}
+                >
+                  <div className="text-xs font-bold">{win.label}</div>
+                  <div className="text-[10px] text-ayur-muted">{win.sub}</div>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Form Actions */}

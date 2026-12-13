@@ -31,13 +31,7 @@ interface OpdQueueTvResponse {
 }
 
 const DEPARTMENTS = [
-  { code: "KAYACHIKITSA", name: "Kayachikitsa (General Medicine)" },
   { code: "PANCHAKARMA", name: "Panchakarma (Detox & Rejuvenation)" },
-  { code: "SHALYA_TANTRA", name: "Shalya Tantra (Surgical & Kshar)" },
-  { code: "SHALAKYA_TANTRA", name: "Shalakya Tantra (ENT & Eye)" },
-  { code: "PRASUTI_STRI", name: "Prasuti & Stri Roga (Gynecology)" },
-  { code: "KAUMARABHRITYA", name: "Kaumarabhritya (Pediatrics)" },
-  { code: "SWASTHAVRITTA", name: "Swasthavritta (Preventive & Yoga)" },
 ];
 
 const COLOUR_MAP: Record<string, { bg: string; text: string; border: string }> = {
@@ -65,7 +59,7 @@ export const OpdQueueTvScreen: React.FC<{
   initialDept?: string;
 }> = ({
   apiBase = "/api/v1",
-  initialDept = "KAYACHIKITSA",
+  initialDept = "PANCHAKARMA",
 }) => {
   const [selectedDept, setSelectedDept] = useState<string>(initialDept);
   const [data, setData] = useState<OpdQueueTvResponse | null>(null);

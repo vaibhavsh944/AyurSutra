@@ -45,6 +45,9 @@ class Procedure(Base, StandardColumnsMixin):
     rest_days_between: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     qualified_therapist_group: Mapped[str] = mapped_column(String(64), default="ANY", nullable=False)
     equipment_needed: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    prep_buffer_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    depends_on_procedure_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requires_attached_washroom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     is_fitness_checked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

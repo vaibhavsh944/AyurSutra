@@ -83,6 +83,7 @@ from backend.app.models.patient import (
 )
 from backend.app.models.patient_app import (
     DpdpRightsRequest,
+    PatientEmailHistory,
     PatientFamilyAccount,
     PatientFamilyMember,
     PatientPrakritiIntake,

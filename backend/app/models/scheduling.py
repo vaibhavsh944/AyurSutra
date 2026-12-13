@@ -102,6 +102,9 @@ class Course(Base, StandardModelMixin):
     approved_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
     patient_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     acknowledged_at: Mapped[datetime.datetime | None] = mapped_column(nullable=True)
+    depends_on_course_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("course.id"), nullable=True)
+    preferred_therapist_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resource.id"), nullable=True)
+    scheduling_mode: Mapped[str] = mapped_column(String(32), default="AUTO_EARLIEST", nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     sessions: Mapped[list[Session]] = relationship(

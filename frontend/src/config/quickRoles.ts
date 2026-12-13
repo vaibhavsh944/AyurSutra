@@ -1,5 +1,5 @@
 export interface QuickLoginRole {
-  role_id: "DOCTOR" | "RECEPTION" | "SUPERVISOR" | "THERAPIST" | "DIETICIAN" | "NURSE" | "ADMIN";
+  role_id: "DOCTOR" | "RECEPTION" | "SUPERVISOR" | "THERAPIST" | "NURSE" | "ADMIN";
   label: string;
   user_id: string;
   name: string;
@@ -38,14 +38,6 @@ export const QUICK_LOGIN_ROLES: QuickLoginRole[] = [
     user_id: "therapist_01",
     name: "Ramesh Naik",
     job_title: "Senior Panchakarma Therapist",
-    pin: "Test@123",
-  },
-  {
-    role_id: "DIETICIAN",
-    label: "Dietician",
-    user_id: "dietician_01",
-    name: "Dr. Kavita Rao",
-    job_title: "Clinical Dietician · Samsarjana Krama",
     pin: "Test@123",
   },
   {

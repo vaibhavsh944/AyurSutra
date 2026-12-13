@@ -94,12 +94,13 @@ def check_session_constraints(
     end_dt = start_dt + datetime.timedelta(minutes=duration_mins)
     end_time = end_dt.time()
 
-    # Total occupancy buffer for room: therapy duration + washroom (15m) + cleaning (15m)
-    total_occupancy_mins = duration_mins + WASHROOM_BUFFER_MINUTES + CLEANING_BUFFER_MINUTES
+    # 1. Room type matches procedure + availability/operating hours + attached washroom rule
+    room = db.scalars(select(Resource).where(Resource.id == room_id, Resource.type == "ROOM")).first()
+    room_clean_mins = getattr(room, "cleaning_buffer_minutes", None) if room else None
+    effective_clean_mins = room_clean_mins if (room_clean_mins is not None and room_clean_mins >= 0) else CLEANING_BUFFER_MINUTES
+    total_occupancy_mins = duration_mins + WASHROOM_BUFFER_MINUTES + effective_clean_mins
     room_occupied_end_dt = start_dt + datetime.timedelta(minutes=total_occupancy_mins)
 
-    # 1. Room type matches procedure + availability/operating hours + maintenance blocks
-    room = db.scalars(select(Resource).where(Resource.id == room_id, Resource.type == "ROOM")).first()
     room_type_ok = False
     if not room:
         reasons.append(f"Room with id '{room_id}' not found.")
@@ -108,6 +109,10 @@ def check_session_constraints(
     elif room.room_type != proc.room_type_needed:
         reasons.append(
             f"Room '{room.code}' ({room.room_type}) cannot accommodate procedure '{proc.code}' (requires '{proc.room_type_needed}')."
+        )
+    elif getattr(proc, "requires_attached_washroom", False) and getattr(room, "washroom_type", "SHARED") != "ATTACHED":
+        reasons.append(
+            f"Procedure '{proc.code}' requires an attached private washroom, but room '{room.code}' has {getattr(room, 'washroom_type', 'SHARED')} washroom."
         )
     else:
         supported = getattr(room, "supported_procedures", None) or []
@@ -264,7 +269,7 @@ def check_session_constraints(
             f"Room '{room.name if room else room_id}' has scheduled maintenance ({maint_overlap.reason}) during this slot."
         )
 
-    # Check room occupancy (including 15m washroom + 15m cleaning)
+    # Check room occupancy (including 15m washroom + per-room cleaning buffer)
     room_overlap = db.scalars(
         select(Reservation).where(
             Reservation.resource_id == room_id,
@@ -275,7 +280,39 @@ def check_session_constraints(
     ).first()
     if room_overlap:
         occupancy_buffer_ok = False
-        reasons.append(f"Room '{room.name if room else room_id}' is occupied or buffered during this slot.")
+        reasons.append(f"Room '{room.name if room else room_id}' is occupied or cleaning-buffered during this slot.")
+
+    # Shared washroom contention check (rooms sharing a washroom cannot finish therapy simultaneously)
+    if room and getattr(room, "shared_washroom_id", None):
+        sibling_rooms = db.scalars(
+            select(Resource).where(
+                Resource.shared_washroom_id == room.shared_washroom_id,
+                Resource.id != room.id,
+                Resource.voided_at.is_(None),
+            )
+        ).all()
+        sibling_ids = [sr.id for sr in sibling_rooms]
+        if sibling_ids:
+            my_wash_start = end_dt
+            my_wash_end = end_dt + datetime.timedelta(minutes=WASHROOM_BUFFER_MINUTES)
+            sib_sessions = db.scalars(
+                select(SchedSession).where(
+                    SchedSession.room_id.in_(sibling_ids),
+                    SchedSession.session_date == session_date,
+                    SchedSession.status.notin_(["CANCELLED", "MISSED"]),
+                    SchedSession.voided_at.is_(None),
+                    SchedSession.id != exclude_session_id if exclude_session_id else True,
+                )
+            ).all()
+            for oses in sib_sessions:
+                other_wash_start = _to_ist_datetime(oses.session_date, oses.end_time)
+                other_wash_end = other_wash_start + datetime.timedelta(minutes=WASHROOM_BUFFER_MINUTES)
+                if my_wash_start < other_wash_end and my_wash_end > other_wash_start:
+                    occupancy_buffer_ok = False
+                    reasons.append(
+                        f"Shared washroom conflict ({room.shared_washroom_id}): post-therapy washroom window {my_wash_start.strftime('%H:%M')}-{my_wash_end.strftime('%H:%M')} overlaps sitting #{oses.sitting_number}."
+                    )
+                    break
 
     # Check therapist occupancy
     ther_overlap = db.scalars(
@@ -340,26 +377,48 @@ def find_earliest_feasible_slot(
     chaperone_name: str | None = None,
     max_days_horizon: int = 30,
     preferred_window: str | None = None,
+    preferred_therapist_id: uuid.UUID | None = None,
+    exact_start_time: datetime.time | None = None,
 ) -> tuple[datetime.date, datetime.time, datetime.time, uuid.UUID, uuid.UUID, uuid.UUID | None] | None:
     """Scan candidate dates and 15-minute grid slots for the earliest slot passing all 6 constraints."""
     proc = db.scalars(select(Procedure).where(Procedure.code == procedure_code)).first()
     if not proc or not proc.room_type_needed or not proc.standard_duration_minutes:
         return None
 
-    # Get compatible rooms
+    # Get compatible rooms (filtering operational status and attached washroom preference if required)
     rooms = db.scalars(
-        select(Resource).where(
+        select(Resource)
+        .where(
             Resource.type == "ROOM",
             Resource.room_type == proc.room_type_needed,
             Resource.voided_at.is_(None),
         )
+        .order_by(Resource.code)
     ).all()
+    if getattr(proc, "requires_attached_washroom", False):
+        rooms = [r for r in rooms if getattr(r, "washroom_type", "SHARED") == "ATTACHED"]
     if not rooms:
         return None
 
-    # Get compatible therapists (pre-filtered by procedure qualification)
+    # Auto-resolve equipment candidates matching required_equipment_tag if configured
+    eq_candidates: list[uuid.UUID | None] = [None]
+    req_eq_tag = getattr(proc, "required_equipment_tag", None)
+    if req_eq_tag:
+        eq_rows = db.scalars(
+            select(Resource).where(Resource.type == "EQUIPMENT", Resource.voided_at.is_(None))
+        ).all()
+        matching_eq = [
+            eq.id for eq in eq_rows
+            if req_eq_tag in (getattr(eq, "equipment_tags", None) or []) or eq.code == req_eq_tag
+        ]
+        if matching_eq:
+            eq_candidates = matching_eq
+
+    # Get compatible therapists (pre-filtered by procedure qualification, deterministic order by Resource.code)
     all_therapists = db.scalars(
-        select(Resource).where(Resource.type == "THERAPIST", Resource.voided_at.is_(None))
+        select(Resource)
+        .where(Resource.type == "THERAPIST", Resource.voided_at.is_(None))
+        .order_by(Resource.code)
     ).all()
     if not all_therapists:
         return None
@@ -376,6 +435,9 @@ def find_earliest_feasible_slot(
         if (p := prof_map.get(t.id)) is not None
         and ("ALL" in (p.qualifications or []) or proc.code in (p.qualifications or []))
     ]
+    therapists.sort(
+        key=lambda t: (0 if (preferred_therapist_id and t.id == preferred_therapist_id) else 1, t.code)
+    )
     if not therapists:
         return None
 
@@ -412,29 +474,38 @@ def find_earliest_feasible_slot(
                 days_checked += 1
                 continue
 
-        # Generate 15-minute slots between window_start and window_end
+        # Generate 15-minute slots between window_start and window_end (prioritizing exact_start_time if requested)
         cur_min = window_start.hour * 60 + window_start.minute
         max_min = window_end.hour * 60 + window_end.minute - proc.standard_duration_minutes
+        candidate_mins: list[int] = []
+        if exact_start_time is not None:
+            ex_min = exact_start_time.hour * 60 + exact_start_time.minute
+            if cur_min <= ex_min <= max_min:
+                candidate_mins.append(ex_min)
+        m = cur_min
+        while m <= max_min:
+            if m not in candidate_mins:
+                candidate_mins.append(m)
+            m += GRID_STEP_MINUTES
 
-        while cur_min <= max_min:
-            slot_time = datetime.time(cur_min // 60, cur_min % 60)
-
+        for slot_min in candidate_mins:
+            slot_time = datetime.time(slot_min // 60, slot_min % 60)
             for room in rooms:
                 for therapist in therapists:
-                    res, end_t = check_session_constraints(
-                        db=db,
-                        patient_uhid=patient_uhid,
-                        procedure_code=procedure_code,
-                        session_date=cur_date,
-                        start_time=slot_time,
-                        room_id=room.id,
-                        therapist_id=therapist.id,
-                        chaperone_name=chaperone_name,
-                    )
-                    if res.all_passed:
-                        return (cur_date, slot_time, end_t, room.id, therapist.id, None)
-
-            cur_min += GRID_STEP_MINUTES
+                    for eq_id in eq_candidates:
+                        res, end_t = check_session_constraints(
+                            db=db,
+                            patient_uhid=patient_uhid,
+                            procedure_code=procedure_code,
+                            session_date=cur_date,
+                            start_time=slot_time,
+                            room_id=room.id,
+                            therapist_id=therapist.id,
+                            equipment_id=eq_id,
+                            chaperone_name=chaperone_name,
+                        )
+                        if res.all_passed:
+                            return (cur_date, slot_time, end_t, room.id, therapist.id, eq_id)
 
         cur_date += datetime.timedelta(days=1)
         days_checked += 1
@@ -506,10 +577,27 @@ def create_or_get_course_proposal(
         base_start = getattr(course, "preferred_start_date", None) or datetime.date.today()
         if base_start < datetime.date.today():
             base_start = datetime.date.today()
+
+        # Sequential course dependency check (e.g. Shodhana/Basti starts after Abhyanga course)
+        dep_cid = getattr(course, "depends_on_course_id", None)
+        if dep_cid:
+            dep_course = db.scalars(
+                select(Course).where(Course.course_id == dep_cid, Course.voided_at.is_(None))
+            ).first()
+            if dep_course and dep_course.sessions:
+                dep_last = max(s.session_date for s in dep_course.sessions if s.status != "CANCELLED")
+                min_after_dep = dep_last + datetime.timedelta(days=1)
+                if min_after_dep > base_start:
+                    base_start = min_after_dep
+
         rest_days = proc.rest_days_between or 0
         freq = (getattr(course, "frequency", "DAILY") or "DAILY").upper()
         freq_step = 7 if freq == "WEEKLY" else 2 if freq == "ALTERNATE_DAY" else 1
         step_days = max(freq_step, 1 + rest_days)
+
+        sched_mode = (getattr(course, "scheduling_mode", "EARLIEST_COMPATIBLE") or "EARLIEST_COMPATIBLE").upper()
+        locked_therapist_id = getattr(course, "preferred_therapist_id", None)
+        locked_time: datetime.time | None = None
 
         start_date = base_start
         created_count = 0
@@ -521,6 +609,8 @@ def create_or_get_course_proposal(
                 start_date=start_date,
                 max_days_horizon=30,
                 preferred_window=getattr(course, "preferred_window", None),
+                preferred_therapist_id=locked_therapist_id,
+                exact_start_time=locked_time if sched_mode == "FIXED_TIME_SAME_THERAPIST" else None,
             )
             if not slot:
                 unscheduled_sittings.append({
@@ -532,6 +622,11 @@ def create_or_get_course_proposal(
                 continue
 
             s_date, s_start, s_end, s_room_id, s_ther_id, s_eq_id = slot
+            if sched_mode == "FIXED_TIME_SAME_THERAPIST":
+                if locked_time is None:
+                    locked_time = s_start
+                if locked_therapist_id is None:
+                    locked_therapist_id = s_ther_id
             ses = SchedSession(
                 session_id=generate_session_id(db, s_date),
                 course_id=course.id,
@@ -851,7 +946,10 @@ def accept_course_and_reserve(
 
             start_dt = _to_ist_datetime(ses.session_date, ses.start_time)
             end_dt = start_dt + datetime.timedelta(minutes=duration_mins)
-            room_end_dt = start_dt + datetime.timedelta(minutes=total_occupancy_mins)
+            ses_room = db.get(Resource, ses.room_id) if ses.room_id else None
+            ses_clean = getattr(ses_room, "cleaning_buffer_minutes", None) if ses_room else None
+            eff_clean = ses_clean if (ses_clean is not None and ses_clean >= 0) else CLEANING_BUFFER_MINUTES
+            room_end_dt = start_dt + datetime.timedelta(minutes=duration_mins + WASHROOM_BUFFER_MINUTES + eff_clean)
 
             # 1. Room reservation (full occupancy buffer: therapy + washroom + cleaning)
             res_room = Reservation(

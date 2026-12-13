@@ -1356,7 +1356,7 @@ def _upsert_consultation_followup(
             FollowUpPlan.voided_at.is_(None),
         )
     ).first()
-    dept_code = getattr(visit, "department_code", None) or "KAYACHIKITSA"
+    dept_code = getattr(visit, "department_code", None) or "PANCHAKARMA"
     if existing:
         existing.recommended_date = consult.follow_up_date
         existing.doctor_id = consult.doctor_id
@@ -1581,7 +1581,7 @@ def get_patient_clinical_history(
             "uhid": patient.uhid,
             "patient_name": patient.name_original,
             "visit_date": v.check_in_time.isoformat(),
-            "department_code": v.department_code or "KAYACHIKITSA",
+            "department_code": v.department_code or "PANCHAKARMA",
             "visit_type": v.visit_type,
             "visit_status": v.status,
             "consulting_doctor_id": doc_id,

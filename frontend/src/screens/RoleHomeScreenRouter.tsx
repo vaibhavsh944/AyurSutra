@@ -5,7 +5,6 @@ import { DoctorHomeScreen } from "./DoctorHomeScreen";
 import { SupervisorHomeScreen } from "./SupervisorHomeScreen";
 import { TherapistHomeScreen } from "./TherapistHomeScreen";
 import { ReceptionHomeScreen } from "./ReceptionHomeScreen";
-import { DieticianHomeScreen } from "./DieticianHomeScreen";
 import { NurseHomeScreen } from "./NurseHomeScreen";
 
 export const FIVE_ROLES = [
@@ -14,7 +13,6 @@ export const FIVE_ROLES = [
   "DOCTOR",
   "SUPERVISOR",
   "THERAPIST",
-  "DIETICIAN",
   "NURSE",
 ] as const;
 
@@ -51,8 +49,6 @@ export const RoleHomeScreenRouter: React.FC<RoleHomeScreenRouterProps> = ({
       return <TherapistHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     case "RECEPTION":
       return <ReceptionHomeScreen apiBase={apiBase} deviceHeaders={deviceHeaders} searchQuery={searchQuery} />;
-    case "DIETICIAN":
-      return <DieticianHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     case "NURSE":
       return <NurseHomeScreen userName={userName} userId={userId} apiBase={apiBase} deviceHeaders={deviceHeaders} />;
     default:

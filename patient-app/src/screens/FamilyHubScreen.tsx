@@ -1,8 +1,9 @@
-import React from "react";
-import { User, Users, Plus, Calendar, ShieldCheck, ChevronRight, Activity, Bot, QrCode, ClipboardCheck, CheckCircle2, Sparkles } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { User, Users, Plus, Calendar, ShieldCheck, ChevronRight, Activity, Bot, QrCode, ClipboardCheck, CheckCircle2, Sparkles, Mail, Phone, History } from "lucide-react";
 import { SHARED_TRANSLATIONS } from "@ayursutra/shared-i18n";
 import { AudioPlayButton } from "../components/AudioPlayButton";
-import { DashboardBooking, DashboardData, FamilyMember } from "../services/api";
+import { DashboardBooking, DashboardData, FamilyMember, patientApi, PatientProfileData } from "../services/api";
+import { isFirebaseGoogleAuthConfigured, signInWithGooglePopup } from "../services/firebaseAuth";
 
 interface FamilyHubScreenProps {
   currentLang: string;
@@ -51,6 +52,63 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
   };
   const t = (key: string, defaultText: string) =>
     SHARED_TRANSLATIONS[key]?.[currentLang] || SHARED_TRANSLATIONS[key]?.["en"] || defaultText;
+
+  const [profile, setProfile] = useState<PatientProfileData | null>(null);
+  const [showEmailHistory, setShowEmailHistory] = useState(false);
+  const [linkingEmail, setLinkingEmail] = useState(false);
+  const [demoEmailInput, setDemoEmailInput] = useState("");
+  const [showDemoEmailBox, setShowDemoEmailBox] = useState(false);
+  const [emailStatusMsg, setEmailStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    patientApi.getMyProfile().then(setProfile).catch(() => {});
+  }, []);
+
+  const handleLinkGmail = async () => {
+    setEmailStatusMsg(null);
+    if (!isFirebaseGoogleAuthConfigured()) {
+      setShowDemoEmailBox(true);
+      return;
+    }
+    setLinkingEmail(true);
+    try {
+      const fb = await signInWithGooglePopup();
+      const updated = await patientApi.linkEmailToken({ idToken: fb.idToken });
+      setProfile(updated);
+      setEmailStatusMsg(`Linked ${updated.primary_email}`);
+    } catch (err: any) {
+      const msg = String(err?.code || err?.message || "");
+      if (
+        msg.includes("popup") ||
+        msg.includes("unauthorized-domain") ||
+        msg.includes("operation-not-allowed") ||
+        msg.includes("network-request-failed")
+      ) {
+        setShowDemoEmailBox(true);
+      } else {
+        setEmailStatusMsg(err?.message || "Unable to link Gmail.");
+      }
+    } finally {
+      setLinkingEmail(false);
+    }
+  };
+
+  const handleDemoLinkGmail = async () => {
+    if (!demoEmailInput.includes("@")) return;
+    setLinkingEmail(true);
+    setEmailStatusMsg(null);
+    try {
+      const updated = await patientApi.linkEmailToken({ demoEmail: demoEmailInput.trim() });
+      setProfile(updated);
+      setShowDemoEmailBox(false);
+      setDemoEmailInput("");
+      setEmailStatusMsg(`Linked ${updated.primary_email}`);
+    } catch (err: any) {
+      setEmailStatusMsg(err?.message || "Unable to link Gmail.");
+    } finally {
+      setLinkingEmail(false);
+    }
+  };
 
   const audioPrompt = t("audio.select_patient", "Select which family member this hospital visit is for, or add a new person.");
 
@@ -303,8 +361,8 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
               <ClipboardCheck className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-ayur-dark">Diet &amp; Discharge Care</div>
-              <div className="text-[11px] text-ayur-muted">Samsarjana diet, PDF summary &amp; follow-ups</div>
+              <div className="text-xs font-bold text-ayur-dark">Follow-Up &amp; Discharge Care</div>
+              <div className="text-[11px] text-ayur-muted">IPD discharge summary &amp; follow-up visits</div>
             </div>
           </button>
         )}
@@ -337,6 +395,98 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
               <div className="text-[11px] text-ayur-muted">{t("family.faq_guide_sub", "OPD & Panchakarma FAQs")}</div>
             </div>
           </button>
+        )}
+      </div>
+
+      {/* Patient Account Identity & Gmail Sign-In History */}
+      <div className="bg-white rounded-2xl p-4 border border-ayur-border space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="text-xs font-bold text-ayur-dark flex items-center gap-1.5">
+              <Mail className="w-4 h-4 text-ayur-primary" />
+              <span>Account Contact &amp; Gmail History</span>
+            </div>
+            <div className="text-[11px] text-ayur-muted flex flex-wrap items-center gap-2">
+              {profile?.primary_phone && (
+                <span className="inline-flex items-center gap-1 font-medium text-ayur-dark">
+                  <Phone className="w-3 h-3 text-emerald-700" /> +91 {profile.primary_phone}
+                </span>
+              )}
+              {profile?.primary_email ? (
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
+                  {profile.primary_email}
+                </span>
+              ) : (
+                <span>No Gmail linked yet</span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={linkingEmail}
+              onClick={handleLinkGmail}
+              className="px-3 py-1.5 rounded-xl bg-ayur-raised border border-ayur-border hover:border-ayur-primary text-xs font-semibold text-ayur-dark transition-all"
+            >
+              {profile?.primary_email ? "Switch Gmail" : "Link Gmail"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowEmailHistory((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-ayur-raised/60 text-xs font-semibold text-ayur-muted hover:text-ayur-dark"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>History ({profile?.email_history?.length ?? 0})</span>
+            </button>
+          </div>
+        </div>
+
+        {emailStatusMsg && (
+          <div className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
+            {emailStatusMsg}
+          </div>
+        )}
+
+        {showDemoEmailBox && (
+          <div className="flex gap-2 pt-1">
+            <input
+              type="email"
+              placeholder="Enter Gmail address (e.g. name@gmail.com)"
+              value={demoEmailInput}
+              onChange={(e) => setDemoEmailInput(e.target.value)}
+              className="flex-1 px-3 py-1.5 bg-ayur-raised/40 border border-ayur-border rounded-lg text-xs outline-none focus:border-ayur-primary"
+            />
+            <button
+              type="button"
+              disabled={linkingEmail || !demoEmailInput.includes("@")}
+              onClick={handleDemoLinkGmail}
+              className="px-3 py-1.5 bg-ayur-primary text-white rounded-lg text-xs font-bold disabled:opacity-50"
+            >
+              Save
+            </button>
+          </div>
+        )}
+
+        {showEmailHistory && (
+          <div className="pt-2 border-t border-ayur-border space-y-1.5">
+            {!profile?.email_history?.length ? (
+              <p className="text-[11px] text-ayur-muted">No Gmail sign-in events recorded yet.</p>
+            ) : (
+              profile.email_history.map((h) => (
+                <div key={h.id} className="flex items-center justify-between text-[11px] bg-ayur-raised/40 px-2.5 py-1.5 rounded-lg">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-1.5 py-0.5 rounded bg-white border border-ayur-border font-mono text-[10px] font-bold text-ayur-dark">
+                      {h.event_type}
+                    </span>
+                    <span className="font-medium text-ayur-dark truncate">{h.email}</span>
+                  </div>
+                  <span className="text-ayur-muted shrink-0 ml-2">
+                    {new Date(h.created_at).toLocaleString()}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
         )}
       </div>
     </div>

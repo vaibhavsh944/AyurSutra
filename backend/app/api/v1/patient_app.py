@@ -28,6 +28,7 @@ from backend.app.models.department import Department
 from backend.app.models.patient import Patient
 from backend.app.models.patient_app import (
     DpdpRightsRequest,
+    PatientEmailHistory,
     PatientFamilyAccount,
     PatientFamilyMember,
     PatientPrakritiIntake,
@@ -74,7 +75,8 @@ def _create_patient_token(account: PatientFamilyAccount) -> str:
     """Create a tamper-evident HMAC bearer token for family account session."""
     payload = {
         "sub": str(account.id),
-        "phone": account.primary_phone,
+        "phone": account.primary_phone or "",
+        "email": account.primary_email or "",
         "role": "PATIENT",
         "permissions": ["patient_app:self"],
         "exp": int((datetime.now(UTC) + timedelta(days=7)).timestamp()),
@@ -213,6 +215,48 @@ class FirebaseVerifyIn(BaseModel):
     mobile_phone: str = Field(..., description="10-digit Indian mobile number")
 
 
+class GoogleVerifyIn(BaseModel):
+    id_token: str | None = Field(default=None, description="Firebase Google Auth ID token")
+    demo_email: str | None = Field(default=None, description="Demo/LAN Gmail address when APP_MODE=DEMO")
+    demo_name: str | None = None
+
+
+class LinkPhoneIn(BaseModel):
+    mobile_phone: str = Field(..., description="10-digit Indian mobile number")
+    display_name: str | None = Field(default=None, max_length=128)
+
+
+class GoogleAuthOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    family_group_id: str
+    language: str
+    needs_phone: bool
+    primary_phone: str | None = None
+    primary_email: str | None = None
+    display_name: str | None = None
+
+
+class EmailHistoryItem(BaseModel):
+    id: str
+    email: str
+    provider: str
+    event_type: str
+    display_name: str | None = None
+    created_at: datetime
+
+
+class PatientProfileOut(BaseModel):
+    family_group_id: str
+    primary_phone: str | None = None
+    primary_email: str | None = None
+    display_name: str | None = None
+    last_login_provider: str | None = None
+    last_login_at: datetime | None = None
+    needs_phone: bool
+    email_history: list[EmailHistoryItem] = []
+
+
 class FamilyMemberIn(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=128)
     relationship: str = Field("SELF", pattern=r"^(SELF|SPOUSE|CHILD|PARENT|OTHER)$")
@@ -327,6 +371,8 @@ def verify_otp(body: OtpVerifyIn, db: Session = Depends(get_sync_db)):
         )
 
     account.otp_verified_at = now_utc
+    account.last_login_provider = "PHONE_OTP"
+    account.last_login_at = now_utc
     db.commit()
 
     token = _create_patient_token(account)
@@ -397,6 +443,8 @@ def verify_firebase_phone_otp(body: FirebaseVerifyIn, db: Session = Depends(get_
         db.add(account)
     else:
         account.otp_verified_at = now_utc
+    account.last_login_provider = "PHONE_OTP"
+    account.last_login_at = now_utc
     db.commit()
 
     token = _create_patient_token(account)
@@ -405,6 +453,334 @@ def verify_firebase_phone_otp(body: FirebaseVerifyIn, db: Session = Depends(get_
         family_group_id=str(account.id),
         language=account.language or "en",
     )
+
+
+def _lookup_firebase_google_identity(body: GoogleVerifyIn) -> tuple[str, str | None, str | None, str]:
+    """Verify Firebase Google ID token (or demo Gmail in DEMO mode) -> (email, google_uid, display_name, provider)."""
+    if body.id_token:
+        if not settings.FIREBASE_WEB_API_KEY:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "FIREBASE_NOT_CONFIGURED", "message": "Firebase Web API key is not configured on the server."},
+            )
+        import httpx
+
+        lookup_url = f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={settings.FIREBASE_WEB_API_KEY}"
+        try:
+            resp = httpx.post(lookup_url, json={"idToken": body.id_token}, timeout=10.0)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"code": "FIREBASE_UNREACHABLE", "message": f"Unable to verify Google token: {exc}"},
+            )
+        if resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "INVALID_GOOGLE_TOKEN", "message": "Google verification token is invalid or expired."},
+            )
+        users = resp.json().get("users") or []
+        user_info = users[0] if users else {}
+        email = str(user_info.get("email") or "").strip().lower()
+        if not email or "@" not in email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "EMAIL_MISSING", "message": "Google account did not provide a valid email address."},
+            )
+        return (
+            email,
+            str(user_info.get("localId") or "").strip() or None,
+            str(user_info.get("displayName") or "").strip() or None,
+            "GOOGLE",
+        )
+
+    if body.demo_email:
+        if settings.ENVIRONMENT.lower() == "production":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={"code": "DEMO_AUTH_DISABLED", "message": "Demo Gmail sign-in is disabled in production mode."},
+            )
+        clean_email = body.demo_email.strip().lower()
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", clean_email):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "INVALID_EMAIL", "message": "Enter a valid Gmail/email address."},
+            )
+        return (
+            clean_email,
+            f"demo-google-{hashlib.sha256(clean_email.encode('utf-8')).hexdigest()[:16]}",
+            (body.demo_name or clean_email.split("@")[0].replace(".", " ").title()).strip(),
+            "GOOGLE",
+        )
+
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        detail={"code": "TOKEN_REQUIRED", "message": "Google ID token is required."},
+    )
+
+
+def _record_email_history(
+    db: Session,
+    account: PatientFamilyAccount,
+    email: str,
+    provider: str,
+    event_type: str,
+    google_uid: str | None = None,
+    display_name: str | None = None,
+) -> PatientEmailHistory:
+    now_utc = datetime.now(UTC)
+    is_replaced = event_type == "REPLACED"
+    row = PatientEmailHistory(
+        family_group_id=account.id,
+        email=email.strip().lower(),
+        provider=provider,
+        google_uid=google_uid,
+        display_name=display_name,
+        is_primary=not is_replaced,
+        verified_at=now_utc,
+        logged_in_at=now_utc,
+        valid_from=now_utc,
+        valid_to=now_utc if is_replaced else None,
+        created_by=account.primary_phone or email,
+        created_device="patient_web",
+        updated_by=account.primary_phone or email,
+    )
+    db.add(row)
+    return row
+
+
+@router.post("/auth/google-verify", response_model=GoogleAuthOut)
+def verify_google_auth(body: GoogleVerifyIn, db: Session = Depends(get_sync_db)):
+    """Sign in or register via Google / Gmail and save immutable Gmail history."""
+    if not _check_patient_app_enabled(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "MODULE_DISABLED", "message": "Patient App is currently disabled."},
+        )
+
+    email, google_uid, display_name, provider = _lookup_firebase_google_identity(body)
+    now_utc = datetime.now(UTC)
+
+    account = None
+    if google_uid:
+        account = db.scalars(
+            select(PatientFamilyAccount).where(
+                PatientFamilyAccount.google_uid == google_uid,
+                PatientFamilyAccount.voided_at.is_(None),
+            )
+        ).first()
+    if not account:
+        account = db.scalars(
+            select(PatientFamilyAccount).where(
+                PatientFamilyAccount.primary_email == email,
+                PatientFamilyAccount.voided_at.is_(None),
+            )
+        ).first()
+
+    event_type = "LOGIN"
+    if not account:
+        account = PatientFamilyAccount(
+            primary_phone=None,
+            primary_email=email,
+            google_uid=google_uid,
+            display_name=display_name,
+            language="en",
+            active=True,
+            last_login_provider=provider,
+            last_login_at=now_utc,
+            created_by=email,
+            updated_by=email,
+        )
+        db.add(account)
+        db.flush()
+        event_type = "LINKED"
+    else:
+        if not account.primary_email:
+            event_type = "LINKED"
+        account.primary_email = email
+        if google_uid and not account.google_uid:
+            account.google_uid = google_uid
+        if display_name:
+            account.display_name = display_name
+        account.last_login_provider = provider
+        account.last_login_at = now_utc
+
+    _record_email_history(
+        db=db,
+        account=account,
+        email=email,
+        provider=provider,
+        event_type=event_type,
+        google_uid=google_uid,
+        display_name=display_name,
+    )
+    db.commit()
+
+    token = _create_patient_token(account)
+    return GoogleAuthOut(
+        access_token=token,
+        family_group_id=str(account.id),
+        language=account.language or "en",
+        needs_phone=not bool(account.primary_phone),
+        primary_phone=account.primary_phone,
+        primary_email=account.primary_email,
+        display_name=account.display_name,
+    )
+
+
+@router.post("/auth/link-phone", response_model=GoogleAuthOut)
+def link_phone_to_account(
+    body: LinkPhoneIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Attach required 10-digit Indian mobile number after Google sign-in and merge existing phone records."""
+    clean_phone = re.sub(r"[\s-]", "", body.mobile_phone)
+    if not PHONE_REGEX.match(clean_phone):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_PHONE", "message": "Mobile number must be a valid 10-digit number starting with 6-9."},
+        )
+
+    now_utc = datetime.now(UTC)
+    existing_phone_acc = db.scalars(
+        select(PatientFamilyAccount).where(
+            PatientFamilyAccount.primary_phone == clean_phone,
+            PatientFamilyAccount.voided_at.is_(None),
+        )
+    ).first()
+
+    target_account = account
+    if existing_phone_acc and existing_phone_acc.id != account.id:
+        cur_email = account.primary_email
+        cur_uid = account.google_uid
+        cur_name = account.display_name or body.display_name
+        for m in db.scalars(select(PatientFamilyMember).where(PatientFamilyMember.family_group_id == account.id)).all():
+            m.family_group_id = existing_phone_acc.id
+        for p in db.scalars(select(PatientPreregistration).where(PatientPreregistration.family_group_id == account.id)).all():
+            p.family_group_id = existing_phone_acc.id
+            p.mobile_phone = clean_phone
+        for eh in db.scalars(select(PatientEmailHistory).where(PatientEmailHistory.family_group_id == account.id)).all():
+            eh.family_group_id = existing_phone_acc.id
+
+        account.primary_email = None
+        account.google_uid = None
+        account.active = False
+        account.voided_at = now_utc
+        db.flush()
+
+        if cur_email:
+            if existing_phone_acc.primary_email and existing_phone_acc.primary_email != cur_email:
+                _record_email_history(
+                    db, existing_phone_acc, existing_phone_acc.primary_email, "GOOGLE", "REPLACED",
+                    existing_phone_acc.google_uid, existing_phone_acc.display_name
+                )
+            existing_phone_acc.primary_email = cur_email
+        if cur_uid:
+            existing_phone_acc.google_uid = cur_uid
+        if cur_name:
+            existing_phone_acc.display_name = cur_name
+        existing_phone_acc.otp_verified_at = existing_phone_acc.otp_verified_at or now_utc
+        existing_phone_acc.last_login_provider = "GOOGLE"
+        existing_phone_acc.last_login_at = now_utc
+        existing_phone_acc.updated_by = clean_phone
+        target_account = existing_phone_acc
+    else:
+        account.primary_phone = clean_phone
+        account.otp_verified_at = account.otp_verified_at or now_utc
+        if body.display_name:
+            account.display_name = body.display_name.strip()
+        account.updated_by = clean_phone
+
+    db.commit()
+    token = _create_patient_token(target_account)
+    return GoogleAuthOut(
+        access_token=token,
+        family_group_id=str(target_account.id),
+        language=target_account.language or "en",
+        needs_phone=False,
+        primary_phone=target_account.primary_phone,
+        primary_email=target_account.primary_email,
+        display_name=target_account.display_name,
+    )
+
+
+@router.get("/me/profile", response_model=PatientProfileOut)
+def get_patient_profile(
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Return patient's linked phone, primary Gmail, login provider, and full Gmail history."""
+    hist = db.scalars(
+        select(PatientEmailHistory)
+        .where(
+            PatientEmailHistory.family_group_id == account.id,
+            PatientEmailHistory.voided_at.is_(None),
+        )
+        .order_by(PatientEmailHistory.created_at.desc())
+        .limit(25)
+    ).all()
+    return PatientProfileOut(
+        family_group_id=str(account.id),
+        primary_phone=account.primary_phone,
+        primary_email=account.primary_email,
+        display_name=account.display_name,
+        last_login_provider=account.last_login_provider,
+        last_login_at=account.last_login_at,
+        needs_phone=not bool(account.primary_phone),
+        email_history=[
+            EmailHistoryItem(
+                id=str(h.id),
+                email=h.email,
+                provider=h.provider,
+                event_type="REPLACED" if (not h.is_primary or h.valid_to) else "LINKED",
+                display_name=h.display_name,
+                created_at=h.created_at,
+            )
+            for h in hist
+        ],
+    )
+
+
+@router.post("/me/link-email", response_model=PatientProfileOut)
+def link_email_to_current_account(
+    body: GoogleVerifyIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Link or update Gmail on an already logged-in Phone+OTP patient account without replacing phone."""
+    email, google_uid, display_name, provider = _lookup_firebase_google_identity(body)
+
+    other_with_email = db.scalars(
+        select(PatientFamilyAccount).where(
+            PatientFamilyAccount.primary_email == email,
+            PatientFamilyAccount.id != account.id,
+            PatientFamilyAccount.voided_at.is_(None),
+        )
+    ).first()
+    if other_with_email:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "EMAIL_ALREADY_LINKED",
+                "message": f"{email} is already linked to another patient account.",
+            },
+        )
+
+    if account.primary_email and account.primary_email != email:
+        _record_email_history(
+            db, account, account.primary_email, account.last_login_provider or "GOOGLE", "REPLACED",
+            account.google_uid, account.display_name
+        )
+
+    account.primary_email = email
+    if google_uid:
+        account.google_uid = google_uid
+    if display_name and not account.display_name:
+        account.display_name = display_name
+    account.updated_by = account.primary_phone or email
+    _record_email_history(db, account, email, provider, "LINKED", google_uid, display_name)
+    db.commit()
+    return get_patient_profile(account=account, db=db)
 
 
 def _resolve_or_create_family_member(
@@ -593,6 +969,15 @@ def submit_preregistration(
             detail={"code": "MODULE_DISABLED", "message": "Patient App is currently disabled."},
         )
 
+    if not account.primary_phone:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "PHONE_REQUIRED",
+                "message": "Please link your 10-digit mobile number before submitting a Panchakarma pre-registration.",
+            },
+        )
+
     # 1. BANNED FIELDS CHECK (PRD Section 8.2, Phase 1 banned-field test)
     banned_in_payload = _scan_for_banned_fields(body.payload)
     banned_in_consent = _scan_for_banned_fields(body.consent_snapshot)
@@ -646,13 +1031,20 @@ def submit_preregistration(
         # Require attendant info if age bounds met
         pass  # Handled gracefully; frontend marks it required
 
-    # 5. Department resolution
+    # 5. Department resolution (Panchakarma-only hospital focus)
     dept_id = None
     if body.requested_department_id:
         try:
             dept_id = uuid.UUID(body.requested_department_id)
         except ValueError:
             pass
+    if not dept_id:
+        panch_dept = db.scalars(
+            select(Department).where(Department.code == "PANCHAKARMA", Department.voided_at.is_(None))
+        ).first()
+        if panch_dept:
+            dept_id = panch_dept.id
+    body.payload["department_code"] = "PANCHAKARMA"
 
     # 6. Generate 6-char booking reference
     booking_ref = _generate_booking_reference(db)
@@ -842,8 +1234,8 @@ def get_patient_dashboard(
                 "prereg_id": str(active_visit.prereg_id) if getattr(active_visit, "prereg_id", None) else None,
                 "token_number": token_display,
                 "raw_token_number": active_visit.token_number,
-                "department_code": active_visit.service_code or "KAYACHIKITSA",
-                "department_name": "Kayachikitsa (OPD Consultation)",
+                "department_code": active_visit.service_code or "PANCHAKARMA",
+                "department_name": "Panchakarma Department",
                 "counter_name": f"Counter {active_visit.counter_code} · Room 101",
                 "now_serving": now_serving_display,
                 "patients_ahead": len(ahead_visits),
@@ -1053,9 +1445,34 @@ def get_patient_dashboard(
                 "action_target": "care_summary",
             })
 
+    email_hist = db.scalars(
+        select(PatientEmailHistory)
+        .where(
+            PatientEmailHistory.family_group_id == account.id,
+            PatientEmailHistory.voided_at.is_(None),
+        )
+        .order_by(PatientEmailHistory.created_at.desc())
+        .limit(20)
+    ).all()
+
     return {
         "family_group_id": str(account.id),
         "primary_phone": account.primary_phone,
+        "primary_email": account.primary_email,
+        "display_name": account.display_name,
+        "last_login_provider": account.last_login_provider,
+        "needs_phone": not bool(account.primary_phone),
+        "email_history": [
+            {
+                "id": str(h.id),
+                "email": h.email,
+                "provider": h.provider,
+                "event_type": "REPLACED" if (not h.is_primary or h.valid_to) else "LINKED",
+                "display_name": h.display_name,
+                "created_at": h.created_at.isoformat(),
+            }
+            for h in email_hist
+        ],
         "language": account.language,
         "uhid": active_uhid,
         "members_count": len(members),
@@ -1067,7 +1484,7 @@ def get_patient_dashboard(
                 "qr_payload": _qr_payload(p),
                 "status": p.status,
                 "linked_uhid": p.linked_uhid,
-                "department_code": (p.payload_jsonb or {}).get("department_code", "KAYACHIKITSA"),
+                "department_code": (p.payload_jsonb or {}).get("department_code", "PANCHAKARMA"),
                 "patient_name": (p.payload_jsonb or {}).get("full_name") or (p.payload_jsonb or {}).get("name"),
                 "requested_date": p.requested_date.isoformat(),
                 "expires_at": p.expires_at.isoformat() if p.expires_at else None,
@@ -1096,10 +1513,11 @@ def submit_dpdp_request(
     ticket_no = f"DPDP-{datetime.now(UTC).strftime('%y%m%d')}-{secrets.token_hex(2).upper()}"
     due_at = datetime.now(UTC) + timedelta(days=30)  # 30 days statutory ceiling
 
+    actor = account.primary_phone or account.primary_email or str(account.id)
     req = DpdpRightsRequest(
         ticket_no=ticket_no,
         uhid=body.uhid,
-        mobile_phone=account.primary_phone,
+        mobile_phone=actor,
         request_type=body.request_type,
         details_jsonb=body.details or {},
         status="SUBMITTED",
@@ -1127,10 +1545,11 @@ def list_dpdp_requests(
     db: Session = Depends(get_sync_db),
 ):
     """List DPDP rights and grievance tickets for authenticated patient."""
+    actor = account.primary_phone or account.primary_email or str(account.id)
     tickets = db.scalars(
         select(DpdpRightsRequest)
         .where(
-            DpdpRightsRequest.mobile_phone == account.primary_phone,
+            DpdpRightsRequest.mobile_phone == actor,
             DpdpRightsRequest.voided_at.is_(None),
         )
         .order_by(DpdpRightsRequest.created_at.desc())
@@ -1156,9 +1575,13 @@ def list_dpdp_requests(
 
 @router.get("/reference/departments")
 def get_reference_departments(db: Session = Depends(get_sync_db)):
-    """List active clinical departments with localized names (en, kn, hi, mr)."""
+    """List active clinical departments (Panchakarma-focused) with localized names (en, kn, hi, mr)."""
     depts = db.scalars(
-        select(Department).where(Department.active.is_(True), Department.voided_at.is_(None))
+        select(Department).where(
+            Department.code == "PANCHAKARMA",
+            Department.active.is_(True),
+            Department.voided_at.is_(None),
+        )
     ).all()
     return [
         {
@@ -1548,6 +1971,7 @@ def save_patient_panchakarma_availability(
     avail = db.scalars(
         select(PatientAvailability).where(PatientAvailability.patient_uhid == target_uhid, PatientAvailability.voided_at.is_(None))
     ).first()
+    actor = account.primary_phone or account.primary_email or str(account.id)
     if not avail:
         avail = PatientAvailability(
             patient_uhid=target_uhid,
@@ -1557,9 +1981,9 @@ def save_patient_panchakarma_availability(
             blocked_dates=body.blocked_dates,
             notes=body.notes,
             submitted_via="PATIENT_PORTAL",
-            created_by=account.primary_phone,
+            created_by=actor,
             created_device="patient_app",
-            updated_by=account.primary_phone,
+            updated_by=actor,
         )
         db.add(avail)
     else:
@@ -1569,7 +1993,7 @@ def save_patient_panchakarma_availability(
         avail.blocked_dates = body.blocked_dates
         avail.notes = body.notes
         avail.submitted_via = "PATIENT_PORTAL"
-        avail.updated_by = account.primary_phone
+        avail.updated_by = actor
     db.commit()
     return {"status": "SAVED", "patient_uhid": target_uhid}
 
@@ -1616,20 +2040,21 @@ def submit_patient_reschedule_request(
     if not ses or not ses.course or ses.course.patient_uhid not in uhids:
         raise HTTPException(status_code=404, detail="Session not found for this patient family account.")
     pref_date = dt_date.fromisoformat(body.preferred_date) if body.preferred_date else None
+    actor = account.primary_phone or account.primary_email or str(account.id)
     req_row = RescheduleRequest(
         request_id=f"RSCH-{datetime.now(UTC).strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
         session_id=ses.id,
         course_id=ses.course_id,
         patient_uhid=ses.course.patient_uhid,
-        requested_by=account.primary_phone,
+        requested_by=actor,
         requested_via="PATIENT_PORTAL",
         preferred_date=pref_date,
         preferred_window=body.preferred_window,
         reason=body.reason.strip(),
         status="PENDING",
-        created_by=account.primary_phone,
+        created_by=actor,
         created_device="patient_app",
-        updated_by=account.primary_phone,
+        updated_by=actor,
     )
     db.add(req_row)
     db.commit()
