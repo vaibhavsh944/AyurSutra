@@ -108,6 +108,9 @@ def get_timeline(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("planner:use")),
 ) -> DayPlannerResponse:
     """Supervisor Day Planner timeline grid."""
+    from backend.app.services.floor_service import evaluate_floor_lifecycle_notifications
+
+    evaluate_floor_lifecycle_notifications(db)
     target_date = planner_date or datetime.date.today()
     return get_day_planner_timeline(db, target_date)
 
@@ -511,6 +514,9 @@ def get_overruns(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("planner:use")),
 ) -> list[OverrunTileItem]:
     """List active sessions exceeding planned duration by > grace minutes."""
+    from backend.app.services.floor_service import evaluate_floor_lifecycle_notifications
+
+    evaluate_floor_lifecycle_notifications(db)
     return detect_overrunning_sessions(db)
 
 
@@ -521,19 +527,20 @@ def approve_delay(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:move")),
     x_device_id: str = Header("supervisor_console", alias="X-Device-Id"),
 ) -> dict[str, Any]:
-    """Approve downstream delay proposal caused by an overrun session."""
+    """Approve overrun extension, protect 10m cleaning, and transfer/shift colliding downstream slots."""
+    from backend.app.services.depth_scheduler_service import cascade_room_overrun
+
     user, device, _ = auth
     dev_id = device.id if device else x_device_id
-
-    ses = db.get(SchedSession, payload.session_id)
-    if not ses:
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    ses.delay_minutes += payload.delay_minutes
-    ses.actual_delay_proposed = True
-    db.commit()
-
-    return {"status": "SUCCESS", "session_id": str(ses.id), "delay_minutes": ses.delay_minutes}
+    return cascade_room_overrun(
+        db=db,
+        session_id=payload.session_id,
+        extra_minutes=payload.delay_minutes,
+        reason="Supervisor approved room overrun extension",
+        apply_downstream=payload.apply_downstream,
+        user_id=user.user_id,
+        device_id=dev_id,
+    )
 
 
 # ==============================================================================
@@ -748,6 +755,15 @@ def get_therapist_roster(
                 is_changed=s.is_changed,
                 hold_reason=s.hold_reason,
                 patient_acknowledged=getattr(s, "patient_acknowledged", False),
+                booking_source=getattr(s.course, "booking_source", "DOCTOR_ORDER") or "DOCTOR_ORDER",
+                planned_duration_minutes=getattr(s, "planned_duration_minutes", 30) or 30,
+                planned_bath_minutes=getattr(s, "planned_bath_minutes", 10) if getattr(s, "planned_bath_minutes", None) is not None else 10,
+                planned_cleaning_minutes=getattr(s, "planned_cleaning_minutes", 10) or 10,
+                bath_extended_minutes=getattr(s, "bath_extended_minutes", 0) or 0,
+                progress_rating=getattr(s, "progress_rating", None),
+                therapist_progress_notes=getattr(s, "therapist_progress_notes", None),
+                patient_next_step=getattr(s, "patient_next_step", None),
+                course_completed_sittings=getattr(s.course, "completed_sittings", 0) or 0,
             )
         )
     return items

@@ -320,6 +320,12 @@ export const PrakritiIntakeWizard: React.FC<PrakritiIntakeWizardProps> = ({
 
         {error && <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5">{error}</div>}
 
+        {step === questions.length - 1 && answeredCount < 15 && (
+          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+            You have answered {answeredCount} of {questions.length} questions. Answering at least 15 gives your doctor a more helpful wellness profile; otherwise the physician will assess directly during consultation.
+          </div>
+        )}
+
         {/* Navigation Footer */}
         <div className="flex items-center justify-between gap-2 pt-2">
           <button

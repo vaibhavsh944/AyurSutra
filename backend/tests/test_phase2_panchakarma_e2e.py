@@ -225,8 +225,16 @@ def test_doctor_to_supervisor_patient_therapist_panchakarma_e2e(db: Session):
     )
     assert accepted.status == "SCHEDULED"
 
-    # 4. Publish Roster & verify Therapist sees assigned session
+    # 4. Publish Roster & verify assigned Therapist sees assigned session
     ses_1 = sorted(accepted.sessions, key=lambda s: s.sitting_number)[0]
+    assigned_prof = db.scalars(
+        select(TherapistProfile).where(TherapistProfile.resource_id == ses_1.therapist_id)
+    ).first()
+    assigned_ther = (
+        db.scalars(select(AppUser).where(AppUser.user_id == assigned_prof.user_id)).first()
+        if (assigned_prof and assigned_prof.user_id)
+        else ther_user
+    ) or ther_user
     publish_next_day_roster(
         db=db,
         roster_date=ses_1.session_date,
@@ -237,7 +245,7 @@ def test_doctor_to_supervisor_patient_therapist_panchakarma_e2e(db: Session):
         roster_date=ses_1.session_date,
         include_all_therapists=False,
         db=db,
-        auth=(ther_user, None, None),  # type: ignore[arg-type]
+        auth=(assigned_ther, None, None),  # type: ignore[arg-type]
     )
     assert any(item.session_id == ses_1.id for item in ther_roster)
 
@@ -313,7 +321,7 @@ def test_doctor_to_supervisor_patient_therapist_panchakarma_e2e(db: Session):
     )
     vitals = record_vitals(
         session=db,
-        user=ther_user,
+        user=assigned_ther,
         device_id="ther_tab",
         visit_id=visit.visit_id,
         payload=VitalsCreate(
@@ -336,7 +344,7 @@ def test_doctor_to_supervisor_patient_therapist_panchakarma_e2e(db: Session):
         consent_id=consent.id,
         vitals_id=vitals.id,
         notes="Patient fit for Kati Basti",
-        user_id=ther_user.user_id,
+        user_id=assigned_ther.user_id,
         device_id="ther_tab",
     )
     assert pre.passed is True
@@ -346,7 +354,7 @@ def test_doctor_to_supervisor_patient_therapist_panchakarma_e2e(db: Session):
             db=db,
             session_id=ses_1.id,
             event_type=ev,
-            user_id=ther_user.user_id,
+            user_id=assigned_ther.user_id,
             device_id="ther_tab",
         )
 

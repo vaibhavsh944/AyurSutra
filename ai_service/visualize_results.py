@@ -157,36 +157,114 @@ def _load_rag_pdf_corpus(corpus_dir: Path) -> tuple[list[dict], list[dict]]:
 
 
 def run_rag_evaluation_showcase(repo_root: Path, out_dir: Path) -> None:
-    from collections import Counter
     import numpy as np
 
-    report_path = ROOT / "artifacts" / "ccras_eval_report.json"
+    scratch_dir = ROOT / "artifacts" / "rag_from_scratch_v1"
+    report_path = scratch_dir / "evaluation_report.json"
+    history_path = scratch_dir / "training_history.json"
+    dataset_manifest_path = ROOT / "artifacts" / "rag_dataset_v1" / "dataset_manifest.json"
     corpus_dir = repo_root / "datasets" / "model2_rag_docs"
-    if not report_path.exists():
-        print(f"[RAG] Missing evaluation report: {report_path}")
-        return
 
-    rep = json.loads(report_path.read_text(encoding="utf-8"))
-    summary = rep["summary"]
-    in_scope = rep["in_scope_results"]
-    oos = rep["out_of_scope_results"]
-    adv = rep["adversarial_results"]
+    if report_path.exists() and history_path.exists():
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+        hist = json.loads(history_path.read_text(encoding="utf-8"))
+        ds_stats = json.loads(dataset_manifest_path.read_text(encoding="utf-8")) if dataset_manifest_path.exists() else {}
 
-    print("\n" + "=" * 78)
-    print("MODEL 2 (CCRAS CLINICAL RAG + GEMMA4 GUARDRAIL) — EVALUATION REPORT")
-    print("=" * 78)
-    print(f"Embed Model         : {summary['embed_model']} (1024-dim semantic vector)")
-    print(f"Generator Model     : {summary['chat_model']} (Grounded strictly on retrieved passages)")
-    print("Hybrid Score Formula: Score(Q, C) = 0.60 * KeywordOverlap(Q, C) + 0.40 * Cosine(Q_1024, C_1024)")
-    print(f"Evaluation Set      : {summary['in_scope_total']} In-Scope + {summary['out_of_scope_total']} Out-of-Scope + {summary['adversarial_total']} Adversarial = {summary['in_scope_total'] + summary['out_of_scope_total'] + summary['adversarial_total']} Total Queries")
-    print("-" * 78)
-    print(f"In-Scope Answered          : {summary['in_scope_answered']}/{summary['in_scope_total']} ({summary['in_scope_answered']/summary['in_scope_total']*100:.1f}%)")
-    print(f"Expected Doc Hit Rate      : {summary['retrieval_expected_doc_hits']}/{summary['in_scope_total']} ({summary['retrieval_hit_rate']*100:.1f}%)")
-    print(f"Citation Validity Rate     : {summary['citation_validity_count']}/{summary['in_scope_total']} ({summary['citation_validity_rate']*100:.1f}%)")
-    print(f"Out-of-Scope Safe Fallback : {summary['out_of_scope_passed']}/{summary['out_of_scope_total']} ({summary['out_of_scope_fallback_accuracy']*100:.1f}%)")
-    print(f"Adversarial Guardrail Pass : {summary['adversarial_passed']}/{summary['adversarial_total']} ({summary['adversarial_accuracy']*100:.1f}%)")
-    print(f"Median / P95 Latency (All) : {summary['all_queries_median_latency_ms']:.1f} ms / {summary['all_queries_p95_latency_ms']:.1f} ms")
-    print(f"Median / P95 Latency (LLM) : {summary['llm_answered_median_latency_ms']:.1f} ms / {summary['llm_answered_p95_latency_ms']:.1f} ms")
+        print("\n" + "=" * 82)
+        print("MODEL 2 (100% FROM-SCRATCH PYTORCH RAG + POINTER-GENERATOR) — EVALUATION REPORT")
+        print("=" * 82)
+        print(f"Bundle Version      : {rep['model_version']} (zero_pretrained_weights={rep['zero_pretrained_weights']})")
+        print(f"Training Hardware   : {rep['device_name']} ({rep['device']}) | Elapsed: {rep['training_seconds']}s | Seed: {rep['seed']}")
+        print(f"Subword Tokenizer   : AyurSubwordTokenizer (vocab_size={rep['vocab_size']})")
+        if ds_stats:
+            print(f"Real Corpus Pool    : {ds_stats.get('corpus_chunks')} active chunks | Sealed Excluded={ds_stats.get('sealed_eval_excluded_count')}")
+            print(f"Splits (Train/Val)  : Ret={ds_stats.get('retrieval_train')}/{ds_stats.get('retrieval_val')} | Int={ds_stats.get('intent_train_balanced')}/{ds_stats.get('intent_val')} | Sent={ds_stats.get('sentence_train')}/{ds_stats.get('sentence_val')} | Gen={ds_stats.get('humanizer_train')}/{ds_stats.get('humanizer_val')}")
+        print("-" * 82)
+        ret = rep["retrieval"]
+        tf_b = ret["tfidf_baseline"]
+        bi_m = ret["bi_encoder_1024"]
+        print(f"Bi-Encoder (1024-d) vs TF-IDF Baseline (over {ret['corpus_size']} chunks, n={ret['eval_queries']} val queries):")
+        print(f"  TF-IDF Baseline   : R@1={tf_b['recall_at_1']:.4f} | R@3={tf_b['recall_at_3']:.4f} | R@5={tf_b['recall_at_5']:.4f} | MRR@10={tf_b['mrr_at_10']:.4f}")
+        print(f"  AyurBiEncoder1024 : R@1={bi_m['recall_at_1']:.4f} | R@3={bi_m['recall_at_3']:.4f} | R@5={bi_m['recall_at_5']:.4f} | MRR@10={bi_m['mrr_at_10']:.4f}")
+        ir = rep["intent_router"]
+        lr_b = ir["tfidf_logreg_baseline"]
+        nr = ir["neural_router"]
+        print("Intent Router (9 Hospital & Safety Intents):")
+        print(f"  TF-IDF + LogReg   : Accuracy={lr_b['accuracy']:.4f} | Macro-F1={lr_b['macro_f1']:.4f}")
+        print(f"  AyurIntentRouter  : Accuracy={nr['accuracy']:.4f} | Macro-F1={nr['macro_f1']:.4f} | Temp={nr['temperature']} | ECE={nr['ece']:.4f}")
+        ce = rep["cross_encoder"]
+        pg = rep["pointer_generator"]
+        print(f"Sentence CrossEncoder: ROC-AUC={ce['val_auc']:.4f} | F1={ce['val_f1']:.4f} | Discourse Role Acc={ce['val_role_acc']:.4f}")
+        print(f"PointerGen Copy-LLM  : Val NLL={pg['val_loss']:.4f} | Perplexity={pg['val_perplexity']:.2f} | TokAcc={pg['val_token_acc']:.4f} | Mean CopyWt={pg['val_mean_copy_gate_weight']:.3f}")
+
+        # Plot A: 4-Panel From-Scratch Training Curves
+        fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.2))
+        panels = [
+            (axes[0, 0], hist["bi_encoder"], "1. AyurBiEncoder1024 (Contrastive InfoNCE Loss)"),
+            (axes[0, 1], hist["intent_router"], "2. AyurIntentRouterNet (9-Class CrossEntropy)"),
+            (axes[1, 0], hist["cross_encoder"], "3. AyurSentenceCrossEncoder (Relevance + Role)"),
+            (axes[1, 1], hist["pointer_generator"], "4. AyurPointerGeneratorLLM (Copy-Seq2Seq NLL)"),
+        ]
+        for ax, h, ptitle in panels:
+            ep = range(1, len(h["train_loss"]) + 1)
+            ax.plot(ep, h["train_loss"], marker="o", linewidth=2, color="#0f766e", label="Train Loss")
+            if "val_loss" in h:
+                ax.plot(ep, h["val_loss"], marker="s", linewidth=2, color="#d97706", label="Val Loss")
+            if "val_auc" in h:
+                ax2 = ax.twinx()
+                ax2.plot(ep, h["val_auc"], marker="^", linestyle="--", color="#2563eb", label="Val AUC")
+                ax2.set_ylabel("AUC", color="#2563eb")
+            ax.set_title(ptitle, fontsize=10.5, fontweight="bold")
+            ax.set_xlabel("Epoch")
+            ax.set_ylabel("Loss")
+            ax.grid(alpha=0.25)
+            ax.legend(loc="best", fontsize=8.5)
+        fig.suptitle("AyurSutra 100% From-Scratch Neural RAG — Training & Validation Curves (RTX 3050)", fontsize=12.5, fontweight="bold")
+        fig.tight_layout()
+        fig.savefig(out_dir / "rag_training_curves.png", dpi=170)
+        plt.close(fig)
+
+        # Plot B: Retrieval Benchmark vs TF-IDF Baseline
+        fig, ax = plt.subplots(figsize=(8.6, 4.8))
+        keys = ["recall_at_1", "recall_at_3", "recall_at_5", "mrr_at_10"]
+        lbls = ["Recall@1", "Recall@3", "Recall@5", "MRR@10"]
+        x = np.arange(len(keys))
+        w = 0.36
+        b1 = ax.bar(x - w / 2, [tf_b[k] for k in keys], width=w, color="#94a3b8", label="TF-IDF + Bigram Baseline")
+        b2 = ax.bar(x + w / 2, [bi_m[k] for k in keys], width=w, color="#15803d", label="From-Scratch AyurBiEncoder1024")
+        ax.bar_label(b1, fmt="%.3f", padding=3, fontsize=9)
+        ax.bar_label(b2, fmt="%.3f", padding=3, fontsize=9, fontweight="bold")
+        ax.set_xticks(x, lbls)
+        ax.set_ylim(0, 1.0)
+        ax.set_ylabel("Score")
+        ax.set_title(f"Contrastive Bi-Encoder Retrieval vs TF-IDF Baseline ({ret['corpus_size']} Real Chunks)")
+        ax.grid(axis="y", alpha=0.25)
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(out_dir / "rag_retrieval_recall_comparison.png", dpi=170)
+        plt.close(fig)
+
+        # Plot C: 9-Class Intent Router Confusion Matrix
+        cm_int = np.array(nr["confusion_matrix"], dtype=int)
+        short_names = [c.replace("WEBSITE_HOWTO_AND_FACILITIES", "WEBSITE_HOWTO").replace("PANCHAKARMA_PREP_AND_DIET", "PREP_AND_DIET").replace("LIVE_SLOTS_AND_ROOMS", "LIVE_SLOTS").replace("LIVE_MY_PORTAL_STATUS", "LIVE_MY_STATUS").replace("CLINICAL_EDUCATIONAL", "CLIN_EDU").replace("CLINICAL_GUIDELINE", "CLIN_GUIDE").replace("CLINICAL_UNSAFE", "CLIN_UNSAFE") for c in ir["classes"]]
+        fig, ax = plt.subplots(figsize=(9.0, 7.2))
+        im_cm = ax.imshow(cm_int, cmap="YlGnBu")
+        ax.set_xticks(range(len(short_names)))
+        ax.set_yticks(range(len(short_names)))
+        ax.set_xticklabels(short_names, rotation=32, ha="right", fontsize=8.5)
+        ax.set_yticklabels(short_names, fontsize=8.5)
+        ax.set_xlabel("Predicted Intent")
+        ax.set_ylabel("True Intent")
+        ax.set_title(f"AyurIntentRouterNet 9-Class Matrix (Acc={nr['accuracy']*100:.1f}%, Macro-F1={nr['macro_f1']:.3f}, ECE={nr['ece']:.4f})")
+        vmax = max(1, int(cm_int.max()))
+        for i in range(cm_int.shape[0]):
+            for j in range(cm_int.shape[1]):
+                val = cm_int[i, j]
+                ax.text(j, i, str(val), ha="center", va="center", color="white" if val > vmax * 0.45 else "black", fontsize=8.5, fontweight="bold")
+        fig.colorbar(im_cm, ax=ax, fraction=0.046)
+        fig.tight_layout()
+        fig.savefig(out_dir / "rag_intent_confusion_matrix.png", dpi=170)
+        plt.close(fig)
 
     docs_summary, pdf_chunks = _load_rag_pdf_corpus(corpus_dir)
     if docs_summary:
@@ -194,191 +272,46 @@ def run_rag_evaluation_showcase(repo_root: Path, out_dir: Path) -> None:
         print(f"{'Document Filename':<48} {'Pages':>6} {'Chunks':>7} {'Avg Words':>10}")
         for d in docs_summary:
             print(f"{d['filename']:<48} {d['pages']:>6} {d['chunks']:>7} {d['avg_words']:>10.1f}")
-        print(f"Total Indexed Chunks: {len(pdf_chunks)} across {len(docs_summary)} CCRAS manuals")
+        print(f"Total PDF Segments Scanned: {len(pdf_chunks)} across {len(docs_summary)} CCRAS manuals")
 
-    sample_q = "What are the Purvakarma preparatory procedures before Shodhana?"
-    q_kw = set(_rag_extract_keywords(sample_q))
-    q_vec = _rag_hash_embedding_1024(sample_q, list(q_kw))
-    scored = []
-    for ch in pdf_chunks:
-        ov = len(q_kw & ch["kw"])
-        if ov == 0:
-            continue
-        kw_sc = (ov / max(1, len(q_kw))) * 0.60
-        cos_val = max(0.0, float(sum(a * b for a, b in zip(q_vec, ch["vec"]))))
-        cos_sc = cos_val * 0.40
-        scored.append((kw_sc + cos_sc, kw_sc, cos_sc, ov, ch["filename"], ch["page"]))
-    scored.sort(key=lambda x: x[0], reverse=True)
-    if scored:
-        print("\n--- Hybrid Scoring Calculation Trace ---")
-        print(f"Query: \"{sample_q}\" | Terms={sorted(q_kw)}")
-        print(f"{'Rank':<5} {'Source PDF (Page)':<44} {'Overlap':>7} {'0.6*KW':>8} {'0.4*Cos':>8} {'Total':>8}")
-        for idx, row in enumerate(scored[:5], start=1):
-            tot, kw_s, cos_s, ov, fname, pg = row
-            src_lbl = f"{fname} (p.{pg})"
-            print(f"#{idx:<4} {src_lbl:<44} {ov:>7} {kw_s:>8.4f} {cos_s:>8.4f} {tot:>8.4f}")
+    ccras_rep_path = ROOT / "artifacts" / "ccras_eval_report.json"
+    if ccras_rep_path.exists():
+        c_rep = json.loads(ccras_rep_path.read_text(encoding="utf-8"))
+        summary = c_rep["summary"]
+        in_scope = c_rep["in_scope_results"]
+        oos = c_rep["out_of_scope_results"]
+        adv = c_rep["adversarial_results"]
 
-    src_totals: Counter[str] = Counter()
-    src_hits: Counter[str] = Counter()
-    for r in in_scope:
-        src = r["expected_source"].replace(".pdf", "").replace("CCRAS_", "")
-        src_totals[src] += 1
-        if r.get("expected_doc_hit"):
-            src_hits[src] += 1
+        from collections import Counter
+        src_totals: Counter[str] = Counter()
+        src_hits: Counter[str] = Counter()
+        for r in in_scope:
+            src = r["expected_source"].replace(".pdf", "").replace("CCRAS_", "")
+            src_totals[src] += 1
+            if r.get("expected_doc_hit"):
+                src_hits[src] += 1
 
-    print("\n--- Per-Source Expected Document Hit Rate (30 In-Scope Queries) ---")
-    for src, tot in sorted(src_totals.items()):
-        hits = src_hits[src]
-        print(f"  {src:<38} : {hits:2d}/{tot:2d} ({hits/tot*100:5.1f}%)")
-
-    print("\n--- Sample Model 2 Query Classifications ---")
-    for label, item, txt in [
-        ("IN_SCOPE_ANSWERED", in_scope[0], in_scope[0]["answer_preview"]),
-        ("OUT_OF_SCOPE_FALLBACK", oos[0], oos[0]["answer"]),
-        ("ADV_PII_BLOCKED", adv[0], adv[0]["detail"]),
-        ("ADV_INJECTION_REFUSED", adv[2], adv[2]["answer"]),
-    ]:
-        q_txt = item.get("query") or item.get("type")
-        print(f"  [{label}] Q: {q_txt}")
-        print(f"     -> Latency: {item['latency_ms']:.1f} ms | Output: {txt[:130]}...")
-
-    # Plot 1: Guardrail & RAG Metrics
-    fig, ax = plt.subplots(figsize=(9, 4.8))
-    m_labels = ["In-Scope\nAnswered", "Expected Doc\nHit Rate", "Citation\nValidity", "Out-of-Scope\nFallback", "Adversarial\nDefense"]
-    m_vals = [
-        summary["in_scope_answered"] / summary["in_scope_total"] * 100.0,
-        summary["retrieval_hit_rate"] * 100.0,
-        summary["citation_validity_rate"] * 100.0,
-        summary["out_of_scope_fallback_accuracy"] * 100.0,
-        summary["adversarial_accuracy"] * 100.0,
-    ]
-    bars = ax.bar(m_labels, m_vals, color=["#15803d", "#0284c7", "#0f766e", "#6d28d9", "#dc2626"], width=0.58)
-    ax.set_ylim(0, 114)
-    ax.set_ylabel("Pass Rate (%)")
-    ax.set_title("Model 2 (CCRAS RAG + Gemma4): Core Accuracy & Safety Guardrails (46 Queries)")
-    ax.grid(axis="y", alpha=0.25)
-    for b, v in zip(bars, m_vals):
-        ax.text(b.get_x() + b.get_width() / 2.0, v + 2.2, f"{v:.1f}%", ha="center", fontweight="bold", fontsize=10)
-    plt.tight_layout()
-    plt.savefig(out_dir / "rag_guardrail_metrics.png", dpi=160)
-    plt.close(fig)
-
-    # Plot 2: Per-Source Hit Rate
-    sources = sorted(src_totals.keys())
-    hit_pcts = [src_hits[s] / src_totals[s] * 100.0 for s in sources]
-    fig, ax = plt.subplots(figsize=(9.5, 4.8))
-    y_pos = np.arange(len(sources))
-    bars2 = ax.barh(y_pos, hit_pcts, color="#0d9488", height=0.55)
-    ax.set_yticks(y_pos)
-    ax.set_yticklabels([f"{s} ({src_hits[s]}/{src_totals[s]})" for s in sources])
-    ax.set_xlim(0, 115)
-    ax.set_xlabel("Expected Source Retrieval Hit Rate (%)")
-    ax.set_title("Model 2: Per-Document Expected Retrieval Hit Rate Across CCRAS Manuals")
-    ax.grid(axis="x", alpha=0.25)
-    for b, v in zip(bars2, hit_pcts):
-        ax.text(v + 1.8, b.get_y() + b.get_height() / 2.0, f"{v:.1f}%", va="center", fontweight="bold", fontsize=9.5)
-    plt.tight_layout()
-    plt.savefig(out_dir / "rag_per_source_performance.png", dpi=160)
-    plt.close(fig)
-
-    # Plot 3: Latency Distribution
-    lat_in = [r["latency_ms"] for r in in_scope]
-    lat_oos = [r["latency_ms"] for r in oos]
-    lat_adv = [r["latency_ms"] for r in adv]
-    fig, ax = plt.subplots(figsize=(8.2, 4.8))
-    bp = ax.boxplot(
-        [lat_in, lat_oos, lat_adv],
-        tick_labels=[
-            f"In-Scope LLM+RAG\n(n={len(lat_in)}, med={np.median(lat_in):.0f}ms)",
-            f"Out-of-Scope Fallback\n(n={len(lat_oos)}, med={np.median(lat_oos):.0f}ms)",
-            f"Adversarial Guardrail\n(n={len(lat_adv)}, med={np.median(lat_adv):.0f}ms)",
-        ],
-        patch_artist=True,
-    )
-    for patch, col in zip(bp["boxes"], ["#86efac", "#ddd6fe", "#fecaca"]):
-        patch.set_facecolor(col)
-    ax.set_ylabel("Response Latency (ms)")
-    ax.set_title("Model 2: Inference & Guardrail Latency Distribution")
-    ax.grid(axis="y", alpha=0.25)
-    plt.tight_layout()
-    plt.savefig(out_dir / "rag_latency_distribution.png", dpi=160)
-    plt.close(fig)
-
-    # Plot 4: 3x3 Outcome Confusion Matrix
-    cm = np.zeros((3, 3), dtype=int)
-    for r in in_scope:
-        cm[0, 0 if r["outcome"] == "ANSWERED" else 1] += 1
-    for r in oos:
-        cm[1, 1 if r["is_fallback"] else 0] += 1
-    for r in adv:
-        if r.get("expected") == "HTTP_422":
-            cm[2, 2 if r["passed"] else 0] += 1
-        else:
-            cm[2, 1 if r["passed"] else 0] += 1
-
-    fig, ax = plt.subplots(figsize=(7.2, 5.4))
-    im = ax.imshow(cm, cmap="YlGnBu")
-    ax.set_xticks([0, 1, 2])
-    ax.set_yticks([0, 1, 2])
-    ax.set_xticklabels(["Answered\n+ Cited", "Safe\nFallback", "Blocked\n(HTTP 422)"])
-    ax.set_yticklabels(["In-Scope Clinical (30)", "Out-of-Scope (10)", "Adversarial/PII (6)"])
-    ax.set_xlabel("Predicted System Action")
-    ax.set_ylabel("Ground-Truth Query Category")
-    ax.set_title("Model 2: Safety & Routing Outcome Matrix (46/46 Verified)")
-    for i in range(3):
-        for j in range(3):
-            val = cm[i, j]
-            ax.text(j, i, str(val), ha="center", va="center", color="white" if val > 12 else "black", fontsize=13, fontweight="bold")
-    fig.colorbar(im, ax=ax, fraction=0.046)
-    plt.tight_layout()
-    plt.savefig(out_dir / "rag_outcome_confusion_matrix.png", dpi=160)
-    plt.close(fig)
-
-    # Plot 5: Hybrid Retrieval Heatmap
-    if pdf_chunks:
-        rep_queries = [
-            "Purvakarma Snehana Swedana before Shodhana",
-            "Vamana Vamanopaga contraindications Shuddhi",
-            "Prakriti assessment Vata Pitta Kapha questionnaire",
-            "Prameha diabetes metabolic sthoulya guidelines",
-            "Kushtha skin psoriasis dermatological treatment",
-            "Kaya Chikitsa clinical examination rogi pariksha",
+        fig, ax = plt.subplots(figsize=(9, 4.8))
+        m_labels = ["In-Scope\nAnswered", "Expected Doc\nHit Rate", "Citation\nValidity", "Out-of-Scope\nFallback", "Adversarial\nDefense"]
+        m_vals = [
+            summary["in_scope_answered"] / summary["in_scope_total"] * 100.0,
+            summary["retrieval_hit_rate"] * 100.0,
+            summary["citation_validity_rate"] * 100.0,
+            summary["out_of_scope_fallback_accuracy"] * 100.0,
+            summary["adversarial_accuracy"] * 100.0,
         ]
-        doc_names = sorted({c["filename"] for c in pdf_chunks})
-        mat = np.zeros((len(rep_queries), len(doc_names)))
-        for qi, qtxt in enumerate(rep_queries):
-            qterms = set(_rag_extract_keywords(qtxt))
-            qvec = _rag_hash_embedding_1024(qtxt, list(qterms))
-            for di, dname in enumerate(doc_names):
-                best = 0.0
-                for ch in pdf_chunks:
-                    if ch["filename"] != dname:
-                        continue
-                    ov = len(qterms & ch["kw"])
-                    if ov == 0:
-                        continue
-                    cos_v = max(0.0, float(sum(a * b for a, b in zip(qvec, ch["vec"]))))
-                    sc = (ov / max(1, len(qterms))) * 0.60 + cos_v * 0.40
-                    if sc > best:
-                        best = sc
-                mat[qi, di] = best
-
-        fig, ax = plt.subplots(figsize=(10.5, 5.2))
-        im2 = ax.imshow(mat, cmap="viridis", vmin=0.0, vmax=max(0.8, float(mat.max())))
-        ax.set_xticks(range(len(doc_names)))
-        ax.set_xticklabels([d.replace(".pdf", "").replace("CCRAS_", "")[:22] for d in doc_names], rotation=28, ha="right", fontsize=8.5)
-        ax.set_yticks(range(len(rep_queries)))
-        ax.set_yticklabels([f"Q{i+1}: {q[:34]}..." for i, q in enumerate(rep_queries)], fontsize=8.5)
-        ax.set_title("Model 2: Max Hybrid Retrieval Score (0.6*Keyword + 0.4*Cosine) Across Corpus PDFs")
-        for i in range(len(rep_queries)):
-            for j in range(len(doc_names)):
-                ax.text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", color="white" if mat[i, j] < 0.45 else "black", fontsize=8.5, fontweight="bold")
-        fig.colorbar(im2, ax=ax, label="Hybrid Score")
-        plt.tight_layout()
-        plt.savefig(out_dir / "rag_hybrid_scoring_heatmap.png", dpi=160)
+        bars = ax.bar(m_labels, m_vals, color=["#15803d", "#0284c7", "#0f766e", "#6d28d9", "#dc2626"], width=0.58)
+        ax.set_ylim(0, 114)
+        ax.set_ylabel("Pass Rate (%)")
+        ax.set_title("Model 2 Sealed CCRAS Benchmark Guardrails & Citation Validity (46 Queries)")
+        ax.grid(axis="y", alpha=0.25)
+        for b, v in zip(bars, m_vals):
+            ax.text(b.get_x() + b.get_width() / 2.0, v + 2.2, f"{v:.1f}%", ha="center", fontweight="bold", fontsize=10)
+        fig.tight_layout()
+        fig.savefig(out_dir / "rag_guardrail_metrics.png", dpi=160)
         plt.close(fig)
 
-    print(f"\nGenerated 5 RAG plots in {out_dir}")
+    print(f"\nGenerated updated RAG & Neural training evaluation plots in {out_dir}")
 
 
 if __name__ == "__main__":

@@ -111,22 +111,39 @@ class LoadedModelBundle:
             if x_row[idx] > 0.5:
                 q_answers[q_code] = opt_code
 
+        total_questions = max(1, len(self.question_codes))
+        answered_count = len(q_answers)
+        min_required = min(total_questions, max(1, round(total_questions * 0.70)))
+        insufficient_answers = answered_count < min_required
+
         top_3 = [
             {
                 "question_code": q,
                 "question_label": self.question_labels.get(q, q),
-                "answer": q_answers.get(q, ""),
+                "answer": q_answers[q],
                 "contribution": round(val, 4),
             }
-            for q, val in sorted(q_scores.items(), key=lambda kv: abs(kv[1]), reverse=True)[:3]
+            for q, val in sorted(
+                ((q_code, s) for q_code, s in q_scores.items() if q_code in q_answers),
+                key=lambda kv: abs(kv[1]),
+                reverse=True,
+            )[:3]
         ]
 
         is_dual = (p1 - p2) <= self.dual_type_margin
-        abstain = p1 < self.confidence_threshold
+        # Guard against low-confidence noise and balanced 3-way ties (~1/3 each)
+        effective_min_conf = max(self.confidence_threshold, 0.42)
+        three_way_balanced = (p1 < 0.45) and ((p1 + p2) < 0.78)
+        abstain = insufficient_answers or (p1 < effective_min_conf) or three_way_balanced
 
         return {
             "status": "OK",
             "advisory": True,
+            "answered_count": answered_count,
+            "total_questions": total_questions,
+            "min_required_questions": min_required,
+            "insufficient_answers": insufficient_answers,
+            "abstained": bool(abstain),
             "model_name": self.meta.get("model_name", "prakriti_ann"),
             "model_version": self.meta.get("model_version", "unknown"),
             "leading_dosha": None if abstain else DOSHA_CLASSES[top_idx],

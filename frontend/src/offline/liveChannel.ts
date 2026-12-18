@@ -60,11 +60,19 @@ export class LiveChannelManager {
   private url: string = "";
   private pollUrl: string = "/api/v1/live/poll";
   private isExplicitlyClosed: boolean = false;
+  private deviceHeaders: Record<string, string> = {
+    "X-Device-Id": "DEV-DESK-01",
+    "X-Device-Token": "dev_desk_secret_token_123",
+  };
 
   constructor() {
     const urls = getWsAndPollUrls();
     this.url = urls.wsUrl;
     this.pollUrl = urls.pollUrl;
+  }
+
+  public setDeviceHeaders(headers: Record<string, string>): void {
+    this.deviceHeaders = { ...headers };
   }
 
   public getStatus(): ConnectionStatus {
@@ -187,20 +195,33 @@ export class LiveChannelManager {
 
   private async doPoll(): Promise<void> {
     try {
-      const res = await fetch(`${this.pollUrl}?since_seq=${this.lastEventSeq}`, {
+      const res = await fetch(`${this.pollUrl}?since_sequence=${this.lastEventSeq}`, {
+        headers: this.deviceHeaders,
         credentials: "include",
       });
+      if (res.status === 401 || res.status === 403) {
+        this.stopPolling();
+        return;
+      }
       if (res.ok) {
         this.setStatus("polling");
         const data = await res.json();
-        if (data.events && Array.isArray(data.events)) {
-          for (const ev of data.events) {
-            if (ev.chain_seq > this.lastEventSeq) {
-              this.lastEventSeq = ev.chain_seq;
-            }
-            for (const listener of this.eventListeners) {
-              listener(ev);
-            }
+        const items = Array.isArray(data) ? data : (Array.isArray(data?.events) ? data.events : []);
+        for (const ev of items) {
+          const seq = Number(ev.sequence_num ?? ev.chain_seq ?? 0);
+          if (seq > this.lastEventSeq) {
+            this.lastEventSeq = seq;
+          }
+          const normalized: LiveEvent = {
+            event_id: String(ev.event_id ?? ""),
+            chain_seq: seq,
+            event_type: String(ev.action ?? ev.event_type ?? ""),
+            source: String(ev.source ?? ""),
+            created_at: String(ev.server_time ?? ev.created_at ?? ""),
+            payload: ev.payload && typeof ev.payload === "object" ? ev.payload : ev,
+          };
+          for (const listener of this.eventListeners) {
+            listener(normalized);
           }
         }
       }

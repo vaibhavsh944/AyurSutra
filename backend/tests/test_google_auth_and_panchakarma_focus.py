@@ -126,61 +126,79 @@ def test_panchakarma_high_level_scheduling_and_room_creation():
 
     # 2. Supervisor creates configurable Panchakarma room with shared washroom & 25m cleaning buffer
     room_code = f"ROOM-TST-{uuid.uuid4().hex[:5].upper()}"
-    rm_res = client.post(
-        "/api/v1/scheduling/rooms",
-        headers=sup_headers,
-        json={
-            "code": room_code,
-            "name": "Test Panchakarma Suite",
-            "room_type": "PANCHAKARMA",
-            "floor": "Ground Floor",
-            "washroom_type": "SHARED",
-            "shared_washroom_id": "WASH-TST-01",
-            "cleaning_buffer_minutes": 25,
-            "supported_procedures": ["ABHYANGA"],
-        },
-    )
-    assert rm_res.status_code == 201, rm_res.text
-
-    # 3. Direct Panchakarma booking in FIXED_TIME_SAME_THERAPIST mode
-    u_val = int(uuid.uuid4().hex[:6], 16) % 800000 + 100000
-    uhid = f"AS-01-{u_val:06d}-3"
-    with SyncSessionLocal() as db:
-        pat = Patient(
-            uhid=uhid,
-            name_original="Panchakarma Room Test",
-            name_latin="Panchakarma Room Test",
-            phonetic_key="panchakarmatest",
-            estimated_age_years=35,
-            gender="FEMALE",
-            created_by="qa",
-            created_device="qa",
-            updated_by="qa",
+    uhid: str | None = None
+    try:
+        rm_res = client.post(
+            "/api/v1/scheduling/rooms",
+            headers=sup_headers,
+            json={
+                "code": room_code,
+                "name": "Test Panchakarma Suite",
+                "room_type": "PANCHAKARMA",
+                "floor": "Ground Floor",
+                "washroom_type": "SHARED",
+                "shared_washroom_id": "WASH-TST-01",
+                "cleaning_buffer_minutes": 25,
+                "supported_procedures": ["ABHYANGA"],
+            },
         )
-        db.add(pat)
-        db.commit()
+        assert rm_res.status_code == 201, rm_res.text
 
-    crs_res = client.post(
-        "/api/v1/scheduling/courses/direct",
-        headers=sup_headers,
-        json={
-            "patient_uhid": uhid,
-            "procedure_code": "ABHYANGA",
-            "total_sittings": 3,
-            "frequency": "DAILY",
-            "preferred_start_date": (datetime.date.today() + datetime.timedelta(days=2)).isoformat(),
-            "scheduling_mode": "FIXED_TIME_SAME_THERAPIST",
-        },
-    )
-    assert crs_res.status_code == 201, crs_res.text
-    cid = crs_res.json()["course_id"]
+        # 3. Direct Panchakarma booking in FIXED_TIME_SAME_THERAPIST mode
+        u_val = int(uuid.uuid4().hex[:6], 16) % 800000 + 100000
+        uhid = f"AS-01-{u_val:06d}-3"
+        with SyncSessionLocal() as db:
+            pat = Patient(
+                uhid=uhid,
+                name_original="Panchakarma Room Test",
+                name_latin="Panchakarma Room Test",
+                phonetic_key="panchakarmatest",
+                estimated_age_years=35,
+                gender="FEMALE",
+                created_by="qa",
+                created_device="qa",
+                updated_by="qa",
+            )
+            db.add(pat)
+            db.commit()
 
-    # 4. Verify proposal aligns all 3 sittings at same time & therapist
-    prop_res = client.get(f"/api/v1/scheduling/courses/{cid}/proposal", headers=sup_headers)
-    assert prop_res.status_code == 200, prop_res.text
-    prop = prop_res.json()
-    assert len(prop["sessions"]) == 3
-    times = {s["start_time"] for s in prop["sessions"]}
-    therapists = {s["therapist_id"] for s in prop["sessions"]}
-    assert len(times) == 1
-    assert len(therapists) == 1
+        crs_res = client.post(
+            "/api/v1/scheduling/courses/direct",
+            headers=sup_headers,
+            json={
+                "patient_uhid": uhid,
+                "procedure_code": "ABHYANGA",
+                "total_sittings": 3,
+                "frequency": "DAILY",
+                "preferred_start_date": (datetime.date.today() + datetime.timedelta(days=2)).isoformat(),
+                "scheduling_mode": "FIXED_TIME_SAME_THERAPIST",
+            },
+        )
+        assert crs_res.status_code == 201, crs_res.text
+        cid = crs_res.json()["course_id"]
+
+        # 4. Verify proposal aligns all 3 sittings at same time & therapist
+        prop_res = client.get(f"/api/v1/scheduling/courses/{cid}/proposal", headers=sup_headers)
+        assert prop_res.status_code == 200, prop_res.text
+        prop = prop_res.json()
+        assert len(prop["sessions"]) == 3
+        times = {s["start_time"] for s in prop["sessions"]}
+        therapists = {s["therapist_id"] for s in prop["sessions"]}
+        assert len(times) == 1
+        assert len(therapists) == 1
+    finally:
+        from sqlalchemy import delete as sql_delete, select as sql_select
+        from backend.app.models.scheduling import Course, Reservation, Resource, Session as SchedSession
+
+        with SyncSessionLocal() as db:
+            if uhid:
+                c_ids = [c.id for c in db.scalars(sql_select(Course).where(Course.patient_uhid == uhid)).all()]
+                if c_ids:
+                    s_ids = [s.id for s in db.scalars(sql_select(SchedSession).where(SchedSession.course_id.in_(c_ids))).all()]
+                    if s_ids:
+                        db.execute(sql_delete(Reservation).where(Reservation.session_id.in_(s_ids)))
+                        db.execute(sql_delete(SchedSession).where(SchedSession.id.in_(s_ids)))
+                    db.execute(sql_delete(Course).where(Course.id.in_(c_ids)))
+                db.execute(sql_delete(Patient).where(Patient.uhid == uhid))
+            db.execute(sql_delete(Resource).where(Resource.code == room_code))
+            db.commit()

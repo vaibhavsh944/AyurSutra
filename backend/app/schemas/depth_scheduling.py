@@ -81,6 +81,11 @@ class TimelineBlock(BaseModel):
     is_frozen: bool = False
     hold_reason: str | None = None
     delay_minutes: int = 0
+    planned_duration_minutes: int = 30
+    planned_bath_minutes: int = 10
+    planned_cleaning_minutes: int = 10
+    bath_extended_minutes: int = 0
+    booking_source: str = "DOCTOR_ORDER"
     therapist_id: uuid.UUID
     therapist_name: str
     room_id: uuid.UUID
@@ -106,6 +111,7 @@ class DayPlannerResponse(BaseModel):
     needs_decision_count: int
     attention_needed_count: int
     patients_to_inform_count: int
+    hospital_timings: dict[str, Any] | None = None
 
 
 # ==============================================================================
@@ -396,6 +402,15 @@ class TherapistRosterItem(BaseModel):
     is_changed: bool = False
     hold_reason: str | None = None
     patient_acknowledged: bool = False
+    booking_source: str = "DOCTOR_ORDER"
+    planned_duration_minutes: int = 30
+    planned_bath_minutes: int = 10
+    planned_cleaning_minutes: int = 10
+    bath_extended_minutes: int = 0
+    progress_rating: str | None = None
+    therapist_progress_notes: str | None = None
+    patient_next_step: str | None = None
+    course_completed_sittings: int = 0
 
 
 # ==============================================================================

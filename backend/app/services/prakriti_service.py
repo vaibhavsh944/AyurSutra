@@ -487,6 +487,33 @@ def predict_prakriti_nimhans(
     }
 
     try:
+        answered_count = sum(
+            1 for qid in ALLOW_LIST_PRAKRITI if str(clean_inputs.get(qid, "")).strip().upper() in {"V", "P", "K"}
+        )
+        if answered_count < 15:
+            msg = (
+                f"Uncertain — Incomplete Questionnaire ({answered_count}/21 answered; "
+                "minimum 15 required for AI classification) — Clinical Assessment Required."
+            )
+            return {
+                "leading_dosha": msg,
+                "patient_type": "Uncertain — Clinical Assessment Required",
+                "vata_prob": 0.3333,
+                "pitta_prob": 0.3333,
+                "kapha_prob": 0.3334,
+                "confidence": 0.0,
+                "is_dual_type": False,
+                "secondary_dosha": None,
+                "top_contributing_questions": [],
+                "abstention_message": msg,
+                "abstained": True,
+                "answered_count": answered_count,
+                "advisory_flag": True,
+                "model_version": "v1.0.0-nimhans",
+                "is_demo_model": False,
+                "degraded_mode": False,
+            }
+
         r = httpx.post(
             f"{ai_url}/predict",
             json={"model_name": "NIMHANS_BPI_V1", "inputs": clean_inputs},
@@ -502,6 +529,8 @@ def predict_prakriti_nimhans(
             is_dual = bool(data.get("dual_type", False))
             sec = data.get("secondary_dosha")
             abstain = data.get("abstention_message")
+            if data.get("abstained") and not abstain:
+                abstain = "Uncertain — Ambiguous Dosha Balance — Clinical Assessment Required"
             return {
                 "leading_dosha": lead if not abstain else abstain,
                 "patient_type": format_patient_type(lead, is_dual, sec, abstain),
@@ -513,28 +542,78 @@ def predict_prakriti_nimhans(
                 "secondary_dosha": sec,
                 "top_contributing_questions": list(data.get("top_3_questions") or []),
                 "abstention_message": abstain,
-                "model_version": str(data.get("version") or "v1.0.0-nimhans"),
+                "model_version": str(data.get("model_version") or data.get("version") or "v1.0.0-nimhans"),
                 "is_demo_model": False,
+                "degraded_mode": False,
             }
     except Exception:
         pass
 
-    sugg = predict_prakriti(clean_inputs, dual_type_margin=dual_type_margin, is_demo=False)
-    conf = max(sugg.vata_prob, sugg.pitta_prob, sugg.kapha_prob)
-    abstain = sugg.leading_dosha if "Not enough confidence" in sugg.leading_dosha else None
+    answered_count = sum(
+        1 for qid in ALLOW_LIST_PRAKRITI if str(clean_inputs.get(qid, "")).strip().upper() in {"V", "P", "K"}
+    )
+    if answered_count < 15:
+        msg = (
+            f"Uncertain — Incomplete Questionnaire ({answered_count}/21 answered; "
+            "minimum 15 required for AI classification) — Clinical Assessment Required."
+        )
+        return {
+            "leading_dosha": msg,
+            "patient_type": "Uncertain — Clinical Assessment Required",
+            "vata_prob": 0.3333,
+            "pitta_prob": 0.3333,
+            "kapha_prob": 0.3334,
+            "confidence": 0.0,
+            "is_dual_type": False,
+            "secondary_dosha": None,
+            "top_contributing_questions": [],
+            "abstention_message": msg,
+            "abstained": True,
+            "answered_count": answered_count,
+            "advisory_flag": True,
+            "model_version": "heuristic-fallback-offline",
+            "is_demo_model": False,
+            "degraded_mode": True,
+        }
+
+    sugg = predict_prakriti(
+        clean_inputs,
+        confidence_threshold=0.45,
+        dual_type_margin=dual_type_margin,
+        is_demo=False,
+    )
+    probs_sorted = sorted([sugg.vata_prob, sugg.pitta_prob, sugg.kapha_prob], reverse=True)
+    p1, p2 = probs_sorted[0], probs_sorted[1]
+    three_way_balanced = (p1 < 0.45) and ((p1 + p2) < 0.78)
+    abstain = (
+        sugg.leading_dosha
+        if ("Not enough confidence" in sugg.leading_dosha)
+        else (
+            "Uncertain — Balanced 3-Dosha Profile — Clinical Assessment Required"
+            if three_way_balanced
+            else None
+        )
+    )
+    lead_out = (
+        "Uncertain — Clinical Assessment Required"
+        if abstain
+        else sugg.leading_dosha
+    )
     return {
-        "leading_dosha": sugg.leading_dosha,
-        "patient_type": format_patient_type(sugg.leading_dosha, sugg.is_dual_type, sugg.secondary_dosha, abstain),
+        "leading_dosha": lead_out,
+        "patient_type": format_patient_type(sugg.leading_dosha, sugg.is_dual_type and not bool(abstain), sugg.secondary_dosha, abstain),
         "vata_prob": sugg.vata_prob,
         "pitta_prob": sugg.pitta_prob,
         "kapha_prob": sugg.kapha_prob,
-        "confidence": conf,
-        "is_dual_type": sugg.is_dual_type,
-        "secondary_dosha": sugg.secondary_dosha,
+        "confidence": p1,
+        "is_dual_type": sugg.is_dual_type and not bool(abstain),
+        "secondary_dosha": sugg.secondary_dosha if not abstain else None,
         "top_contributing_questions": sugg.top_contributing_questions,
         "abstention_message": abstain,
-        "model_version": "v1.0.0-nimhans-local",
+        "abstained": bool(abstain),
+        "model_version": "heuristic-fallback-offline",
         "is_demo_model": False,
+        "degraded_mode": True,
     }
 
 

@@ -66,20 +66,25 @@ def validate_ai_input_payload(model: ModelRegistry, payload: dict[str, Any]) -> 
 
 
 def list_models(session: Session) -> list[ModelRegistry]:
-    """List all registered models and their lifecycle status."""
-    stmt = select(ModelRegistry).order_by(ModelRegistry.name)
+    """List all active (non-voided) registered models and their lifecycle status."""
+    stmt = (
+        select(ModelRegistry)
+        .where(ModelRegistry.voided_at.is_(None))
+        .order_by(ModelRegistry.name, ModelRegistry.created_at.desc())
+    )
     return list(session.scalars(stmt).all())
 
 
 def get_model_by_name(session: Session, name: str) -> ModelRegistry | None:
-    """Retrieve model by name, preferring production NIMHANS artifact over legacy/demo versions."""
+    """Retrieve active model by name, preferring APPROVED non-demo model, then NIMHANS candidate."""
     from sqlalchemy import case
 
     stmt = (
         select(ModelRegistry)
-        .where(ModelRegistry.name == name)
+        .where(ModelRegistry.name == name, ModelRegistry.voided_at.is_(None))
         .order_by(
             case((ModelRegistry.is_demo.is_(False), 0), else_=1),
+            case((ModelRegistry.status == "APPROVED", 0), else_=1),
             case((ModelRegistry.version.ilike("%nimhans%"), 0), else_=1),
             ModelRegistry.created_at.desc(),
         )
@@ -138,7 +143,7 @@ def approve_model(
         raise ValueError(f"Model '{model_name}' not found in registry")
 
     # PRD Phase 2 Section 10 & 15: A DEMO model cannot be approved
-    if "demo" in (model.version or "").lower() or "demo" in (model.description or "").lower():
+    if getattr(model, "is_demo", False) or "demo" in (model.version or "").lower() or "demo" in (model.description or "").lower():
         raise ValueError(f"Model '{model_name}' version '{model.version}' is a DEMO model and cannot be approved.")
 
     old_status = model.status

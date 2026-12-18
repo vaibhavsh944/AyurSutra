@@ -89,6 +89,9 @@ interface TherapyOrderDraft {
   notes: string;
   contraindications_notes: string;
   needs_ground_floor: boolean;
+  preferred_slot_time?: string;
+  preferred_therapist_id?: string;
+  assign_immediately?: boolean;
   checklist_responses: Record<string, boolean>;
 }
 
@@ -330,6 +333,37 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   const [therapyOrders, setTherapyOrders] = useState<TherapyOrderDraft[]>([]);
   const [proceduresMaster, setProceduresMaster] = useState<ProcedureMasterItem[]>([]);
   const [checklistByProcedure, setChecklistByProcedure] = useState<Record<string, FitnessChecklistQuestion[]>>({});
+  const [pkAvailByOrder, setPkAvailByOrder] = useState<Record<number, any>>({});
+  const [pkAvailLoadingId, setPkAvailLoadingId] = useState<number | null>(null);
+
+  const loadOrderAvailability = async (
+    orderId: number,
+    procedureCode: string,
+    targetDate: string,
+    durationMins?: number
+  ) => {
+    setPkAvailLoadingId(orderId);
+    try {
+      const qs = new URLSearchParams({
+        procedure_code: procedureCode,
+        target_date: targetDate || new Date().toISOString().slice(0, 10),
+      });
+      if (durationMins && durationMins > 0) qs.set("duration_minutes", String(durationMins));
+      if (activePatient?.uhid) qs.set("patient_uhid", activePatient.uhid);
+      const res = await fetch(`${apiBase}/clinical/panchakarma/availability?${qs.toString()}`, {
+        headers: { ...deviceHeaders },
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPkAvailByOrder((p) => ({ ...p, [orderId]: data }));
+      }
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setPkAvailLoadingId(null);
+    }
+  };
 
   // Doctor Panchakarma Progress Dashboard
   const [panchakarmaCourses, setPanchakarmaCourses] = useState<any[]>([]);
@@ -1281,6 +1315,10 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
         medicine_or_oil_text: th.medicine_or_oil_text || null,
         special_instructions: th.notes || null,
         needs_ground_floor: Boolean(th.needs_ground_floor),
+        custom_duration_minutes: th.durationMinutes ? Number(th.durationMinutes) : null,
+        preferred_slot_time: th.preferred_slot_time || null,
+        preferred_therapist_id: th.preferred_therapist_id || null,
+        assign_immediately: Boolean(th.assign_immediately && th.preferred_slot_time),
         checklist_responses: Object.entries(th.checklist_responses || {}).map(([qid, val]) => ({
           checklist_item_id: qid,
           response_value: val,
@@ -1964,19 +2002,49 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                         const pProb = Math.round(((evalData?.pitta_prob ?? latestSugg?.pitta_prob ?? 0) * 100));
                         const kProb = Math.round(((evalData?.kapha_prob ?? latestSugg?.kapha_prob ?? 0) * 100));
                         const conf = Math.round(((evalData?.confidence ?? latestSugg?.confidence ?? 0) * 100));
+                        const abstentionMsg = evalData?.abstention_message || latestSugg?.abstention_message;
+                        const cautions: string[] = Array.isArray(evalData?.clinical_cautions)
+                          ? evalData.clinical_cautions
+                          : [];
+                        const isDegraded = Boolean(evalData?.degraded_mode ?? latestSugg?.degraded_mode);
+                        const isAbstained = Boolean(evalData?.abstained || abstentionMsg);
                         return (
-                          <div className="p-3.5 rounded-xl border border-emerald-500/40 bg-emerald-500/5 space-y-2.5">
+                          <div
+                            className={`p-3.5 rounded-xl border space-y-2.5 ${
+                              isAbstained
+                                ? "border-amber-500/50 bg-amber-500/10"
+                                : "border-emerald-500/40 bg-emerald-500/5"
+                            }`}
+                          >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-bold text-[var(--color-muted)] uppercase">Patient Type:</span>
-                                <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                                <span
+                                  className={`text-sm font-extrabold ${
+                                    isAbstained
+                                      ? "text-amber-700 dark:text-amber-300"
+                                      : "text-emerald-700 dark:text-emerald-300"
+                                  }`}
+                                >
                                   {patientType}
                                 </span>
                               </div>
                               <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold border border-amber-500/30">
-                                Advisory · AI ({conf}% confidence)
+                                {isDegraded ? "Heuristic Fallback · Verify Clinically" : `Advisory · AI (${conf}% confidence)`}
                               </span>
                             </div>
+                            {abstentionMsg && (
+                              <div className="p-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] text-amber-900 dark:text-amber-200 font-medium">
+                                <span className="font-bold">AI Abstained (Doctor Review Mandatory):</span> {abstentionMsg}
+                              </div>
+                            )}
+                            {cautions.length > 0 && (
+                              <div className="p-2.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-[11px] text-rose-800 dark:text-rose-200 space-y-1">
+                                {cautions.map((cMsg, cIdx) => (
+                                  <div key={cIdx} className="font-medium">• {cMsg}</div>
+                                ))}
+                              </div>
+                            )}
                             <div className="grid grid-cols-3 gap-2 text-[11px]">
                               <div className="p-2 rounded-lg bg-[var(--color-card)] border border-[var(--color-border)]">
                                 <div className="flex justify-between font-semibold"><span>Vata</span><span>{vProb}%</span></div>
@@ -2850,13 +2918,15 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                         };
                       void loadProcedureChecklist(defaultProc.code);
                       const todayStr = new Date().toISOString().slice(0, 10);
+                      const newOrderId = Date.now();
+                      void loadOrderAvailability(newOrderId, defaultProc.code, todayStr, defaultProc.standard_duration_minutes || 30);
                       setTherapyOrders((prev) => [
                         ...prev,
                         {
-                          id: Date.now(),
+                          id: newOrderId,
                           procedure_code: defaultProc.code,
                           procedure_name: defaultProc.name_en,
-                          durationMinutes: defaultProc.standard_duration_minutes || 45,
+                          durationMinutes: defaultProc.standard_duration_minutes || 30,
                           sittings: 7,
                           frequency: "DAILY",
                           start_date: todayStr,
@@ -2866,6 +2936,8 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                           notes: "",
                           contraindications_notes: "",
                           needs_ground_floor: false,
+                          preferred_slot_time: "",
+                          assign_immediately: false,
                           checklist_responses: {},
                         },
                       ]);
@@ -2998,7 +3070,130 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                 className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
                               />
                             </label>
+                            <label className="space-y-1">
+                              <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Therapy Time (mins)</span>
+                              <input
+                                type="number"
+                                min={10}
+                                max={120}
+                                value={th.durationMinutes || 30}
+                                onChange={(e) => {
+                                  const dMins = Math.max(10, Math.min(120, Number(e.target.value) || 30));
+                                  setTherapyOrders((prev) => prev.map((it) => (it.id === th.id ? { ...it, durationMinutes: dMins } : it)));
+                                }}
+                                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                              />
+                            </label>
                           </div>
+
+                          {/* Live 6-Room Panchakarma Scheduling Availability Box */}
+                          {(() => {
+                            const avail = pkAvailByOrder[th.id];
+                            return (
+                              <div className="p-3 rounded-2xl bg-[var(--color-card)] border border-[var(--color-border)] space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-[11px] font-bold text-[var(--color-text)] flex flex-wrap items-center gap-2">
+                                    <span>Live 6-Room Panchakarma Schedule</span>
+                                    {avail?.hospital_timings && (
+                                      <span className="text-[10px] font-normal text-[var(--color-muted)]">
+                                        Hours: {avail.hospital_timings.open_time}–{avail.hospital_timings.close_time}
+                                        {avail.hospital_timings.break_start ? ` · Break: ${avail.hospital_timings.break_start}–${avail.hospital_timings.break_end}` : ""}
+                                        {` · ${avail.summary?.open_time_windows ?? 0} open slot(s) · ${avail.summary?.booked_sessions_today ?? 0} booked today`}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={pkAvailLoadingId === th.id}
+                                    onClick={() => loadOrderAvailability(th.id, th.procedure_code, th.start_date, th.durationMinutes)}
+                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-raised)] border border-[var(--color-border)] text-[10px] font-bold cursor-pointer"
+                                  >
+                                    {pkAvailLoadingId === th.id ? "Checking..." : "Check Open Slots"}
+                                  </button>
+                                </div>
+
+                                {avail?.patient_availability && (
+                                  <div className="text-[10px] text-emerald-400 flex flex-wrap items-center gap-2">
+                                    <span>
+                                      Patient Pref: <strong>{(avail.patient_availability.available_days || []).join(", ")}</strong> ·{" "}
+                                      {avail.patient_availability.preferred_start_time}–{avail.patient_availability.preferred_end_time}
+                                    </span>
+                                    {(avail.next_matching_dates?.length ?? 0) > 0 && (
+                                      <span className="inline-flex flex-wrap items-center gap-1">
+                                        {avail.next_matching_dates.slice(0, 4).map((d: any) => (
+                                          <button
+                                            key={d.date}
+                                            type="button"
+                                            onClick={() => {
+                                              setTherapyOrders((prev) =>
+                                                prev.map((it) => (it.id === th.id ? { ...it, start_date: d.date } : it))
+                                              );
+                                              void loadOrderAvailability(th.id, th.procedure_code, d.date, th.durationMinutes);
+                                            }}
+                                            className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold cursor-pointer"
+                                          >
+                                            {d.label}
+                                          </button>
+                                        ))}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {avail?.availability_warning && (
+                                  <div className="text-[10px] text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-lg px-2 py-1">
+                                    {avail.availability_warning}
+                                  </div>
+                                )}
+
+                                {avail?.slots && avail.slots.length > 0 ? (
+                                  <div className="space-y-1.5">
+                                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                                      {avail.slots.slice(0, 18).map((sl: any) => {
+                                        const isPicked = th.preferred_slot_time === sl.start_time;
+                                        return (
+                                          <button
+                                            key={sl.start_time}
+                                            type="button"
+                                            onClick={() =>
+                                              setTherapyOrders((prev) =>
+                                                prev.map((it) =>
+                                                  it.id === th.id
+                                                    ? {
+                                                        ...it,
+                                                        preferred_slot_time: isPicked ? "" : sl.start_time,
+                                                        preferred_start_window: sl.period,
+                                                        assign_immediately: !isPicked,
+                                                      }
+                                                    : it
+                                                )
+                                              )
+                                            }
+                                            className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer ${
+                                              isPicked
+                                                ? "bg-emerald-600 text-white border-emerald-500"
+                                                : "bg-[var(--color-raised)] text-[var(--color-text)] border-[var(--color-border)] hover:border-emerald-500"
+                                            }`}
+                                          >
+                                            {sl.start_time} ({sl.available_room_count} rm)
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    {th.preferred_slot_time && (
+                                      <div className="text-[11px] text-emerald-500 font-semibold">
+                                        Selected {th.preferred_slot_time} — will auto-reserve room &amp; therapist across 6 rooms when consultation is signed!
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : avail ? (
+                                  <div className="text-[11px] text-amber-400">
+                                    No open slots match on {th.start_date}. Supervisor will propose the earliest available slot after sign-off.
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <label className="space-y-1">
@@ -3564,8 +3759,13 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                     <span className="font-mono font-bold text-[var(--color-action)]">Sitting #{s.sitting_number}</span>
                                     <span>{s.session_date} · {s.start_time}–{s.end_time}</span>
                                     <span className="text-[var(--color-muted)]">
-                                      Room: {s.room_name || "TBD"} · Therapist: {s.therapist_name || "TBD"}
+                                      Room: {s.room_name || "TBD"} · Therapist: {s.therapist_name || "TBD"} ({s.planned_duration_minutes || 30}m + {s.planned_bath_minutes ?? 10}m bath)
                                     </span>
+                                    {s.therapist_progress_notes && (
+                                      <span className="text-[11px] text-sky-400">
+                                        · Therapist ({s.progress_rating || "ON_TRACK"}): {s.therapist_progress_notes}
+                                      </span>
+                                    )}
                                     {s.patient_acknowledged && (
                                       <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 font-bold text-[10px]">
                                         Patient Confirmed

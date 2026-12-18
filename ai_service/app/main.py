@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any
 
 from ai_service.app.core.config import get_ai_settings
+from ai_service.app.rag_runtime import rag_runtime_manager
 from ai_service.app.runtime import runtime_manager, sha256_file
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.base import RequestResponseEndpoint
 
 settings = get_ai_settings()
@@ -63,8 +64,15 @@ def verify_and_load_from_env_or_db() -> None:
         root_path = Path(art_root)
         if root_path.exists() and root_path.is_dir():
             for child in sorted(root_path.iterdir()):
-                if child.is_dir() and (child / "manifest.json").exists():
-                    _load_manifest_dir(child)
+                if not child.is_dir() or not (child / "manifest.json").exists():
+                    continue
+                if "rag" in child.name.lower():
+                    try:
+                        rag_runtime_manager.load_dir(child)
+                    except Exception as exc:
+                        rag_runtime_manager.disable(reason=str(exc))
+                    continue
+                _load_manifest_dir(child)
 
     art_dir = os.environ.get("AI_ARTIFACT_DIR", "").strip()
     expected_sha = os.environ.get("AI_MODEL_SHA256", "").strip() or None
@@ -144,12 +152,6 @@ async def get_health(request: Request) -> AIHealthResponse:
 
 @app.get("/models", response_model=ModelListResponse, tags=["models"])
 async def list_models() -> ModelListResponse:
-    if not runtime_manager.bundles:
-        return ModelListResponse(
-            models=[],
-            status="no_models_enabled",
-            message="no model enabled",
-        )
     grouped: dict[tuple[str, str], dict[str, Any]] = {}
     for alias, b in runtime_manager.bundles.items():
         key = (str(b.meta.get("model_name", "prakriti_ann")), str(b.meta.get("model_version", "unknown")))
@@ -165,6 +167,25 @@ async def list_models() -> ModelListResponse:
         elif alias not in grouped[key]["aliases"]:
             grouped[key]["aliases"].append(alias)
     items = list(grouped.values())
+    if rag_runtime_manager.bundle is not None:
+        rb = rag_runtime_manager.bundle
+        items.append(
+            {
+                "name": "ayur_rag_scratch",
+                "version": rb.model_version,
+                "form_version": "VECTOR_1024",
+                "aliases": ["kle_rag_assistant", "kle_patient_faq_assistant", "ayur_rag_scratch"],
+                "status": "ACTIVE",
+                "zero_pretrained_weights": True,
+                "sha256": rb.manifest["files"]["bi_encoder_pt"]["sha256"],
+            }
+        )
+    if not items:
+        return ModelListResponse(
+            models=[],
+            status="no_models_enabled",
+            message="no model enabled",
+        )
     return ModelListResponse(models=items, status="models_loaded", message=f"{len(items)} model(s) loaded")
 
 
@@ -176,8 +197,17 @@ class KillSwitchSyncRequest(BaseModel):
 
 @app.post("/admin/kill-switch", tags=["governance"])
 async def admin_kill_switch_sync(payload: KillSwitchSyncRequest) -> dict[str, Any]:
-    """Synchronize Model 1 runtime kill-switch state within 1 request."""
+    """Synchronize Model 1 and Model 2 runtime kill-switch state within 1 request."""
     target = payload.model_name.strip()
+    is_rag_target = any(k in target.lower() for k in ("rag", "assistant", "faq"))
+    if is_rag_target:
+        if payload.disabled:
+            rag_runtime_manager.disable(reason=payload.reason)
+            return {"status": "MODEL_DISABLED", "disabled_keys": [target, "ayur_rag_scratch"]}
+        rag_runtime_manager.disabled_reason = None
+        verify_and_load_from_env_or_db()
+        return {"status": "RESTORED", "loaded_keys": ["ayur_rag_scratch"] if rag_runtime_manager.bundle else []}
+
     if payload.disabled:
         matching_bundle = runtime_manager.bundles.get(target)
         aliases_to_disable = {target}
@@ -192,6 +222,73 @@ async def admin_kill_switch_sync(payload: KillSwitchSyncRequest) -> dict[str, An
     runtime_manager.disabled_reasons.clear()
     verify_and_load_from_env_or_db()
     return {"status": "RESTORED", "loaded_keys": sorted(runtime_manager.bundles.keys())}
+
+
+class RagEmbedRequest(BaseModel):
+    texts: list[str] = Field(..., min_length=1, max_length=64)
+
+
+class RagIntentRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=600)
+
+
+class RagGenerateRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=600)
+    language: str = "en"
+    candidate_docs: list[dict[str, Any]] = Field(default_factory=list)
+    patient_mode: bool = True
+    use_generator: bool = True
+
+
+def _require_rag_bundle():
+    if rag_runtime_manager.disabled_reason:
+        return None, JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "MODEL_DISABLED", "error": rag_runtime_manager.disabled_reason},
+        )
+    if rag_runtime_manager.bundle is None:
+        return None, JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "MODEL_NOT_LOADED", "error": "From-scratch RAG artifact bundle is not loaded."},
+        )
+    return rag_runtime_manager.bundle, None
+
+
+@app.post("/rag/embed", tags=["rag"])
+async def rag_embed_endpoint(payload: RagEmbedRequest) -> JSONResponse:
+    bundle, err = _require_rag_bundle()
+    if err is not None:
+        return err
+    vecs = bundle.embed_texts(payload.texts)
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"embeddings": vecs, "dim": 1024, "model_version": bundle.model_version},
+    )
+
+
+@app.post("/rag/intent", tags=["rag"])
+async def rag_intent_endpoint(payload: RagIntentRequest) -> JSONResponse:
+    bundle, err = _require_rag_bundle()
+    if err is not None:
+        return err
+    res = bundle.classify_intent(payload.query)
+    res["model_version"] = bundle.model_version
+    return JSONResponse(status_code=status.HTTP_200_OK, content=res)
+
+
+@app.post("/rag/generate", tags=["rag"])
+async def rag_generate_endpoint(payload: RagGenerateRequest) -> JSONResponse:
+    bundle, err = _require_rag_bundle()
+    if err is not None:
+        return err
+    res = bundle.rank_and_generate(
+        query=payload.query,
+        candidate_docs=payload.candidate_docs,
+        patient_mode=payload.patient_mode,
+        use_generator=payload.use_generator,
+    )
+    res["model_version"] = bundle.model_version
+    return JSONResponse(status_code=status.HTTP_200_OK, content=res)
 
 
 @app.post("/predict", tags=["inference"])

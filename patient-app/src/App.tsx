@@ -11,6 +11,7 @@ import { LiveTokenScreen } from "./screens/LiveTokenScreen";
 import { DpdpRightsScreen } from "./screens/DpdpRightsScreen";
 import { TherapyScheduleScreen } from "./screens/TherapyScheduleScreen";
 import { CareSummaryScreen } from "./screens/CareSummaryScreen";
+import { DirectPanchakarmaBookingScreen } from "./screens/DirectPanchakarmaBookingScreen";
 import { PrakritiIntakeWizard } from "./features/prakriti/PrakritiIntakeWizard";
 import { PatientFaqDrawer } from "./features/assistant/PatientFaqDrawer";
 import { patientApi, DashboardBooking, DashboardData, FamilyMember, PreregistrationResponse } from "./services/api";
@@ -27,6 +28,7 @@ export type ScreenState =
   | "dpdp_rights"
   | "prakriti_intake"
   | "panchakarma_schedule"
+  | "direct_panchakarma"
   | "care_summary";
 
 const LAST_PASS_KEY = "ayursutra_patient_last_pass";
@@ -47,6 +49,7 @@ export function App() {
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [recentBookings, setRecentBookings] = useState<DashboardBooking[]>([]);
   const [panchakarmaSummary, setPanchakarmaSummary] = useState<DashboardData["panchakarma_summary"] | undefined>(undefined);
+  const [whatToDoNext, setWhatToDoNext] = useState<DashboardData["what_to_do_next"] | undefined>(undefined);
   const [portalUpdates, setPortalUpdates] = useState<NonNullable<DashboardData["updates"]>>([]);
   const [selectedMember, setSelectedMember] = useState<Partial<FamilyMember> | null>(null);
   const [consentSnapshot, setConsentSnapshot] = useState<any>(null);
@@ -92,6 +95,7 @@ export function App() {
       .then((dash) => {
         setRecentBookings(dash.recent_bookings || []);
         setPanchakarmaSummary(dash.panchakarma_summary);
+        setWhatToDoNext(dash.what_to_do_next);
         setPortalUpdates(dash.updates || []);
       })
       .catch(() => {});
@@ -106,6 +110,7 @@ export function App() {
           const bookings = dash?.recent_bookings || [];
           setRecentBookings(bookings);
           setPanchakarmaSummary(dash?.panchakarma_summary);
+          setWhatToDoNext(dash?.what_to_do_next);
           setPortalUpdates(dash?.updates || []);
           const savedScreen = localStorage.getItem(LAST_SCREEN_KEY) as ScreenState | null;
           if (savedScreen === "digital_pass" && currentPass) {
@@ -116,6 +121,8 @@ export function App() {
             setScreen("dpdp_rights");
           } else if (savedScreen === "panchakarma_schedule") {
             setScreen("panchakarma_schedule");
+          } else if (savedScreen === "direct_panchakarma") {
+            setScreen("direct_panchakarma");
           } else if (savedScreen === "care_summary") {
             setScreen("care_summary");
           } else {
@@ -224,10 +231,19 @@ export function App() {
             members={familyMembers}
             recentBookings={recentBookings}
             panchakarmaSummary={panchakarmaSummary}
+            whatToDoNext={whatToDoNext}
             updates={portalUpdates}
             onSelectMember={(member) => {
               setSelectedMember(member);
               navigateTo("consent");
+            }}
+            onBookDirectPanchakarma={(member) => {
+              if (member) setSelectedMember(member);
+              navigateTo("direct_panchakarma");
+            }}
+            onMarkNotificationRead={async (nid) => {
+              await patientApi.markNotificationRead(nid).catch(() => {});
+              syncPortalState();
             }}
             onOpenExistingBooking={handleOpenExistingBooking}
             onStartWellnessIntake={(member, preregId) => {
@@ -349,6 +365,31 @@ export function App() {
           <TherapyScheduleScreen
             currentLang={currentLang}
             onBack={() => navigateTo("family_hub")}
+            onBookDirectSlot={() => navigateTo("direct_panchakarma")}
+          />
+        )}
+
+        {screen === "direct_panchakarma" && (
+          <DirectPanchakarmaBookingScreen
+            currentLang={currentLang}
+            members={familyMembers}
+            initialMember={selectedMember}
+            onBack={() => {
+              syncPortalState();
+              navigateTo("family_hub");
+            }}
+            onBookedSuccess={() => {
+              syncPortalState();
+              navigateTo("panchakarma_schedule");
+            }}
+            onBookDoctorConsult={() => {
+              if (familyMembers[0]) {
+                setSelectedMember(familyMembers[0]);
+                navigateTo("consent");
+              } else {
+                navigateTo("registration");
+              }
+            }}
           />
         )}
 

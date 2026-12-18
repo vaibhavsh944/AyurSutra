@@ -11,8 +11,11 @@ interface FamilyHubScreenProps {
   members: FamilyMember[];
   recentBookings?: DashboardBooking[];
   panchakarmaSummary?: DashboardData["panchakarma_summary"];
+  whatToDoNext?: DashboardData["what_to_do_next"];
   updates?: NonNullable<DashboardData["updates"]>;
   onSelectMember: (member: FamilyMember) => void;
+  onBookDirectPanchakarma?: (member?: FamilyMember) => void;
+  onMarkNotificationRead?: (notificationId: string) => void;
   onOpenExistingBooking?: (booking: DashboardBooking, member: FamilyMember) => void;
   onStartWellnessIntake?: (member: FamilyMember, preregId?: string) => void;
   onAddNewMember: () => void;
@@ -29,8 +32,11 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
   members,
   recentBookings = [],
   panchakarmaSummary,
+  whatToDoNext,
   updates = [],
   onSelectMember,
+  onBookDirectPanchakarma,
+  onMarkNotificationRead,
   onOpenExistingBooking,
   onStartWellnessIntake,
   onAddNewMember,
@@ -122,22 +128,92 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
         <AudioPlayButton textToSpeak={audioPrompt} lang={currentLang} compact />
       </div>
 
+      {/* Prominent "What You Should Do Next" Guidance Card */}
+      {whatToDoNext && (
+        <div className="bg-white rounded-2xl p-4 border-2 border-emerald-500/40 shadow-xs space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+              {whatToDoNext.badge || "NEXT STEP"}
+            </span>
+            <span className="text-[11px] font-bold text-ayur-muted">What You Should Do Next</span>
+          </div>
+          <div className="font-bold text-sm text-ayur-dark">{whatToDoNext.title}</div>
+          <p className="text-xs text-ayur-muted leading-relaxed">{whatToDoNext.message}</p>
+          <div className="pt-1 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (whatToDoNext.action_target === "direct_panchakarma" && onBookDirectPanchakarma) {
+                  onBookDirectPanchakarma(members[0]);
+                } else if (whatToDoNext.action_target === "panchakarma_schedule" && onOpenPanchakarma) {
+                  onOpenPanchakarma();
+                } else if (whatToDoNext.action_target === "care_summary" && onOpenCareSummary) {
+                  onOpenCareSummary();
+                } else {
+                  onOpenQueue();
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-ayur-primary text-white text-xs font-bold cursor-pointer"
+            >
+              {whatToDoNext.action_label}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Dual Booking Choice: Direct Panchakarma Slot OR Doctor Consultation */}
+      {onBookDirectPanchakarma && members.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onBookDirectPanchakarma(members[0])}
+            className="p-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-left space-y-1 shadow-sm cursor-pointer transition-all"
+          >
+            <div className="flex items-center gap-2 font-extrabold text-sm">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>Book Panchakarma Slot</span>
+            </div>
+            <p className="text-[11px] text-emerald-100">
+              Pick an open therapy time directly (no doctor exam needed for wellness therapies)
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectMember(members[0])}
+            className="p-4 rounded-2xl bg-white hover:border-ayur-primary border border-ayur-border text-left space-y-1 shadow-xs cursor-pointer transition-all"
+          >
+            <div className="flex items-center gap-2 font-extrabold text-sm text-ayur-dark">
+              <Calendar className="w-4 h-4 text-ayur-primary shrink-0" />
+              <span>Book Doctor Consultation</span>
+            </div>
+            <p className="text-[11px] text-ayur-muted">
+              Meet an Ayurvedic Physician for clinical checkup &amp; specialized Shodhana plan
+            </p>
+          </button>
+        </div>
+      )}
+
       {/* Live Panchakarma & Care Updates Feed */}
       {updates.length > 0 && (
         <div className="bg-emerald-50/80 rounded-2xl p-4 border border-emerald-200 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Hospital Care Updates ({updates.length})</span>
+              <span>Hospital Care Notifications ({updates.length})</span>
             </span>
           </div>
           <div className="space-y-2">
             {updates.slice(0, 4).map((upd) => (
-              <button
+              <div
                 key={upd.id}
-                type="button"
                 onClick={() => {
-                  if (upd.action_target === "panchakarma_schedule" && onOpenPanchakarma) {
+                  if (upd.notification_id && !upd.is_read && onMarkNotificationRead) {
+                    onMarkNotificationRead(upd.notification_id);
+                  }
+                  if (upd.action_target === "direct_panchakarma" && onBookDirectPanchakarma) {
+                    onBookDirectPanchakarma(members[0]);
+                  } else if (upd.action_target === "panchakarma_schedule" && onOpenPanchakarma) {
                     onOpenPanchakarma();
                   } else if (upd.action_target === "care_summary" && onOpenCareSummary) {
                     onOpenCareSummary();
@@ -145,14 +221,19 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
                     onOpenQueue();
                   }
                 }}
-                className="w-full text-left p-3 rounded-xl bg-white border border-emerald-200/80 hover:border-emerald-400 transition-all flex items-center justify-between gap-2 cursor-pointer"
+                className={`w-full text-left p-3 rounded-xl bg-white border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                  upd.is_read === false ? "border-emerald-400 shadow-xs" : "border-emerald-200/80 hover:border-emerald-400"
+                }`}
               >
                 <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-bold text-ayur-dark truncate">{upd.title}</div>
+                  <div className="text-xs font-bold text-ayur-dark truncate flex items-center gap-1.5">
+                    {upd.is_read === false && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
+                    <span>{upd.title}</span>
+                  </div>
                   <div className="text-[11px] text-ayur-muted leading-snug">{upd.detail}</div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0" />
-              </button>
+              </div>
             ))}
           </div>
         </div>

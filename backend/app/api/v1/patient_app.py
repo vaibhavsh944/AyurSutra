@@ -1455,6 +1455,90 @@ def get_patient_dashboard(
         .limit(20)
     ).all()
 
+    hist_map = {m.linked_uhid: m for m in members if m.linked_uhid}
+    from backend.app.models.patient_app import PatientNotification
+
+    notif_rows = (
+        db.scalars(
+            select(PatientNotification)
+            .where(PatientNotification.uhid.in_(candidate_uhids), PatientNotification.voided_at.is_(None))
+            .order_by(PatientNotification.created_at.desc())
+            .limit(20)
+        ).all()
+        if candidate_uhids
+        else []
+    )
+    unread_notif_count = sum(1 for n in notif_rows if not n.is_read)
+
+    # Prepend persistent patient notifications
+    for n in notif_rows:
+        updates.insert(
+            0,
+            {
+                "id": f"notif-{n.id}",
+                "notification_id": str(n.id),
+                "kind": n.kind,
+                "title": n.title,
+                "detail": n.message,
+                "is_read": n.is_read,
+                "timestamp": n.created_at.isoformat(),
+                "action_target": n.action_target or "panchakarma_schedule",
+            },
+        )
+
+    # Compute crisp "What Should Be Done Next" card
+    what_to_do_next: dict[str, Any] = {
+        "title": "Ready to Start Panchakarma",
+        "message": "Book an available Panchakarma therapy slot directly, or book a Doctor Consultation for specialized care.",
+        "action_label": "Book Panchakarma Slot",
+        "action_target": "direct_panchakarma",
+        "badge": "OPEN SLOTS",
+    }
+    if candidate_uhids and panchakarma_summary.get("next_session"):
+        ns = panchakarma_summary["next_session"]
+        st = ns["status"]
+        if st == "WASHROOM":
+            what_to_do_next = {
+                "title": f"In Bath / Washroom · {ns['procedure_name']}",
+                "message": "Take your time carefully. Once you exit, our staff will complete 10-minute room sanitizing.",
+                "action_label": "View Live Status",
+                "action_target": "panchakarma_schedule",
+                "badge": "LIVE ON FLOOR",
+            }
+        elif st in ("IN_PROCEDURE", "ARRIVED", "CLEANING"):
+            what_to_do_next = {
+                "title": f"On Floor Now · {ns['room_name']}",
+                "message": f"Sitting #{ns['sitting_number']} of {ns['total_sittings']} ({ns['status'].replace('_', ' ')}). Follow therapist guidance.",
+                "action_label": "View Progress",
+                "action_target": "panchakarma_schedule",
+                "badge": "IN SESSION",
+            }
+        else:
+            what_to_do_next = {
+                "title": f"Next Sitting: {ns['session_date']} at {ns['start_time']}",
+                "message": f"Arrive 10 minutes early at {ns['room_name']} for {ns['procedure_name']} (#{ns['sitting_number']}/{ns['total_sittings']}) with {ns['therapist_name']}.",
+                "action_label": "View Schedule & Prep",
+                "action_target": "panchakarma_schedule",
+                "badge": "SCHEDULED",
+            }
+    elif unread_notif_count > 0:
+        top_n = next((n for n in notif_rows if not n.is_read), notif_rows[0])
+        what_to_do_next = {
+            "title": top_n.title,
+            "message": top_n.message,
+            "action_label": "Open Schedule",
+            "action_target": top_n.action_target or "panchakarma_schedule",
+            "badge": "NEXT STEP",
+        }
+    elif panchakarma_summary.get("awaiting_availability", 0) > 0:
+        what_to_do_next = {
+            "title": "Share Your Therapy Availability",
+            "message": "Your doctor ordered Panchakarma therapy. Pick your preferred days & timings so we can lock your room slot.",
+            "action_label": "Set Availability",
+            "action_target": "panchakarma_schedule",
+            "badge": "ACTION NEEDED",
+        }
+
     return {
         "family_group_id": str(account.id),
         "primary_phone": account.primary_phone,
@@ -1462,6 +1546,8 @@ def get_patient_dashboard(
         "display_name": account.display_name,
         "last_login_provider": account.last_login_provider,
         "needs_phone": not bool(account.primary_phone),
+        "unread_notifications_count": unread_notif_count,
+        "what_to_do_next": what_to_do_next,
         "email_history": [
             {
                 "id": str(h.id),
@@ -1790,8 +1876,8 @@ def ask_patient_faq_assistant(
     account: PatientFamilyAccount = Depends(get_current_patient_account),
     db: Session = Depends(get_sync_db),
 ):
-    """Patient-facing FAQ RAG assistant strictly restricted to corpus_type == 'PATIENT_FAQ'."""
-    res = answer_patient_faq_query(db=db, query=body.question, language=body.language)
+    """Patient-facing FAQ, Website Guide & Live Operations RAG assistant."""
+    res = answer_patient_faq_query(db=db, query=body.question, language=body.language, patient_account=account)
     return res.model_dump()
 
 
@@ -1882,40 +1968,75 @@ def get_patient_panchakarma_schedule(
         .order_by(RescheduleRequest.created_at.desc())
     ).all()
 
+    from backend.app.services.scheduler_service import (
+        WEEKDAY_CODES,
+        list_matching_dates_for_availability,
+        resolve_session_timings,
+        session_fits_patient_availability,
+        today_ist,
+    )
+
+    today_d = today_ist()
+    avail_conflicts_count = 0
+    courses_out = []
+    for c in courses:
+        proc_obj = procs.get(c.procedure_code)
+        c_sessions_out = []
+        for s in sess_by_course.get(c.id, []):
+            t_m, b_m, c_m = resolve_session_timings(db, proc_obj, c, s) if proc_obj else (30, 10, 10)
+            ok_avail = True
+            if avail and c.patient_uhid == avail.patient_uhid and s.status in ("PROPOSED", "SCHEDULED", "ARRIVED") and s.session_date >= today_d:
+                ok_avail, _ = session_fits_patient_availability(s.session_date, s.start_time, t_m + b_m, avail)
+                if not ok_avail:
+                    avail_conflicts_count += 1
+            c_sessions_out.append({
+                "id": str(s.id),
+                "session_id": s.session_id,
+                "sitting_number": s.sitting_number,
+                "session_date": s.session_date.isoformat(),
+                "weekday": WEEKDAY_CODES[s.session_date.weekday()],
+                "start_time": s.start_time.strftime("%H:%M"),
+                "end_time": s.end_time.strftime("%H:%M"),
+                "planned_duration_minutes": t_m,
+                "planned_bath_minutes": b_m,
+                "planned_cleaning_minutes": c_m,
+                "bath_extended_minutes": getattr(s, "bath_extended_minutes", 0) or 0,
+                "room_name": res_map.get(s.room_id, "Therapy Suite"),
+                "therapist_name": res_map.get(s.therapist_id, "Assigned Therapist"),
+                "status": s.status,
+                "progress_rating": getattr(s, "progress_rating", None),
+                "therapist_progress_notes": getattr(s, "therapist_progress_notes", None),
+                "patient_next_step": getattr(s, "patient_next_step", None),
+                "matches_patient_availability": ok_avail,
+                "is_changed": s.is_changed,
+                "patient_acknowledged": getattr(s, "patient_acknowledged", False),
+            })
+        courses_out.append({
+            "course_id": c.course_id,
+            "patient_uhid": c.patient_uhid,
+            "patient_name": pats.get(c.patient_uhid, c.patient_uhid),
+            "procedure_code": c.procedure_code,
+            "procedure_name": procs[c.procedure_code].name_en if c.procedure_code in procs else c.procedure_code,
+            "status": c.status,
+            "booking_source": getattr(c, "booking_source", "DOCTOR_ORDER") or "DOCTOR_ORDER",
+            "doctor_ordered_sittings": getattr(c, "doctor_ordered_sittings", None),
+            "availability_sync_status": getattr(c, "availability_sync_status", "SYNCED") or "SYNCED",
+            "custom_duration_minutes": getattr(c, "custom_duration_minutes", None),
+            "latest_progress_note": getattr(c, "latest_progress_note", None),
+            "next_step_summary": getattr(c, "next_step_summary", None),
+            "total_sittings": c.total_sittings,
+            "completed_sittings": c.completed_sittings,
+            "prep_instructions": c.supervisor_notes or "Wear loose cotton clothes; arrive 10 minutes early; take light warm meal unless fasting therapy is advised.",
+            "post_instructions": "Rest cleanly after therapy, avoid cold drafts/cold water, drink warm water and follow your therapist's next-step guidance.",
+            "patient_acknowledged": getattr(c, "patient_acknowledged", False),
+            "sessions": c_sessions_out,
+        })
+
     return {
         "uhids": uhids,
-        "courses": [
-            {
-                "course_id": c.course_id,
-                "patient_uhid": c.patient_uhid,
-                "patient_name": pats.get(c.patient_uhid, c.patient_uhid),
-                "procedure_code": c.procedure_code,
-                "procedure_name": procs[c.procedure_code].name_en if c.procedure_code in procs else c.procedure_code,
-                "status": c.status,
-                "total_sittings": c.total_sittings,
-                "completed_sittings": c.completed_sittings,
-                "prep_instructions": c.supervisor_notes or "Wear loose cotton clothes; arrive 15 minutes early; take light warm meal unless fasting therapy is advised.",
-                "post_instructions": "Rest cleanly after therapy, avoid cold drafts/cold water, follow prescribed Samsarjana/diet.",
-                "patient_acknowledged": getattr(c, "patient_acknowledged", False),
-                "sessions": [
-                    {
-                        "id": str(s.id),
-                        "session_id": s.session_id,
-                        "sitting_number": s.sitting_number,
-                        "session_date": s.session_date.isoformat(),
-                        "start_time": s.start_time.strftime("%H:%M"),
-                        "end_time": s.end_time.strftime("%H:%M"),
-                        "room_name": res_map.get(s.room_id, "Therapy Suite"),
-                        "therapist_name": res_map.get(s.therapist_id, "Assigned Therapist"),
-                        "status": s.status,
-                        "is_changed": s.is_changed,
-                        "patient_acknowledged": getattr(s, "patient_acknowledged", False),
-                    }
-                    for s in sess_by_course.get(c.id, [])
-                ],
-            }
-            for c in courses
-        ],
+        "courses": courses_out,
+        "availability_conflicts_count": avail_conflicts_count,
+        "matching_dates": list_matching_dates_for_availability(avail, from_date=today_d, count=8) if avail else [],
         "availability": (
             {
                 "patient_uhid": avail.patient_uhid,
@@ -1924,6 +2045,7 @@ def get_patient_panchakarma_schedule(
                 "preferred_end_time": avail.preferred_end_time.strftime("%H:%M"),
                 "blocked_dates": avail.blocked_dates,
                 "notes": avail.notes,
+                "updated_at": avail.updated_at.isoformat() if avail.updated_at else None,
             }
             if avail
             else None
@@ -1946,11 +2068,68 @@ def get_patient_panchakarma_schedule(
 
 class PatientAvailabilityPortalIn(BaseModel):
     patient_uhid: str | None = None
+    family_member_id: uuid.UUID | None = None
     available_days: list[str] = Field(default_factory=lambda: ["MON", "TUE", "WED", "THU", "FRI", "SAT"])
     preferred_start_time: str = "08:00"
     preferred_end_time: str = "16:30"
     blocked_dates: list[str] = Field(default_factory=list)
     notes: str | None = None
+
+
+def _ensure_member_uhid(
+    db: Session,
+    account: PatientFamilyAccount,
+    member: PatientFamilyMember,
+) -> str:
+    """Return an existing hospital UHID for a PatientFamilyMember or provision & link one on first use."""
+    import re
+    from backend.app.models.patient import Patient, PatientContact
+    from backend.app.services.id_service import generate_uhid
+
+    if member.linked_uhid:
+        return member.linked_uhid
+
+    uhid = generate_uhid(db)
+    clean_name = (member.transliterated_name or member.full_name or "Patient").strip()
+    pkey = re.sub(r"[^a-z0-9]", "", clean_name.lower())[:32] or "patient"
+    pat = Patient(
+        uhid=uhid,
+        name_original=member.full_name,
+        name_latin=clean_name,
+        name_latin_status="auto",
+        phonetic_key=pkey,
+        gender=(member.gender or "OTHER").upper(),
+        dob=member.date_of_birth,
+        estimated_age_years=member.age_years or 30,
+        language=account.language or "en",
+        instruction_format="TEXT",
+        status="ACTIVE",
+        is_test_placeholder=False,
+        created_by="patient_app",
+        created_device="patient_web",
+        updated_by="patient_app",
+    )
+    db.add(pat)
+    db.flush()
+    if account.primary_phone:
+        digits = re.sub(r"\D", "", account.primary_phone)
+        norm_phone = f"+91{digits[-10:]}" if len(digits) == 10 else (f"+{digits}" if digits else None)
+        if norm_phone:
+            db.add(
+                PatientContact(
+                    patient_uhid=uhid,
+                    phone=norm_phone,
+                    whose_phone="SELF",
+                    is_primary=True,
+                    valid_from=datetime.now(UTC),
+                    created_by="patient_app",
+                    created_device="patient_web",
+                    updated_by="patient_app",
+                )
+            )
+    member.linked_uhid = uhid
+    db.flush()
+    return uhid
 
 
 @router.put("/panchakarma/availability")
@@ -1959,26 +2138,65 @@ def save_patient_panchakarma_availability(
     account: PatientFamilyAccount = Depends(get_current_patient_account),
     db: Session = Depends(get_sync_db),
 ):
-    from datetime import time as dt_time
-    from backend.app.models.scheduling import PatientAvailability
+    from datetime import date as dt_date, time as dt_time
+    from backend.app.models.scheduling import Course, PatientAvailability
+    from backend.app.services.scheduler_service import get_active_patient_availability, sync_patient_availability_impact
 
     uhids = _resolve_family_uhids(db, account)
-    target_uhid = body.patient_uhid if (body.patient_uhid and body.patient_uhid in uhids) else (uhids[0] if uhids else None)
+    target_uhid = body.patient_uhid if (body.patient_uhid and body.patient_uhid in uhids) else None
+    if not target_uhid and body.family_member_id:
+        mem = db.get(PatientFamilyMember, body.family_member_id)
+        if mem and mem.family_group_id == account.id and mem.voided_at is None:
+            target_uhid = _ensure_member_uhid(db, account, mem)
+    if not target_uhid and uhids:
+        course_uhid = db.scalars(
+            select(Course.patient_uhid).where(
+                Course.patient_uhid.in_(uhids),
+                Course.status.notin_(["COMPLETED", "CANCELLED"]),
+                Course.voided_at.is_(None),
+            ).order_by(Course.created_at.desc())
+        ).first()
+        target_uhid = course_uhid or uhids[0]
     if not target_uhid:
-        raise HTTPException(status_code=400, detail="No linked patient UHID found for this account.")
+        primary_mem = db.scalars(
+            select(PatientFamilyMember)
+            .where(
+                PatientFamilyMember.family_group_id == account.id,
+                PatientFamilyMember.voided_at.is_(None),
+            )
+            .order_by(PatientFamilyMember.created_at.asc())
+        ).first()
+        if primary_mem:
+            target_uhid = _ensure_member_uhid(db, account, primary_mem)
+    if not target_uhid:
+        raise HTTPException(
+            status_code=400,
+            detail="Please add your patient profile on the Family Hub before saving availability preferences.",
+        )
+
+    clean_days = [d.upper().strip() for d in (body.available_days or []) if d and d.strip()]
+    if not clean_days:
+        raise HTTPException(status_code=400, detail="Select at least one available day of the week.")
     sh, sm = [int(x) for x in body.preferred_start_time.split(":")]
     eh, em = [int(x) for x in body.preferred_end_time.split(":")]
-    avail = db.scalars(
-        select(PatientAvailability).where(PatientAvailability.patient_uhid == target_uhid, PatientAvailability.voided_at.is_(None))
-    ).first()
+    st = dt_time(sh, sm)
+    et = dt_time(eh, em)
+    if st >= et:
+        raise HTTPException(status_code=400, detail="Preferred From time must be earlier than Preferred To time.")
+    try:
+        clean_blocked = sorted({dt_date.fromisoformat(x.strip()).isoformat() for x in (body.blocked_dates or []) if x and x.strip()})
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date in blocked dates. Please pick dates from the calendar selector.")
+
+    avail = get_active_patient_availability(db, target_uhid)
     actor = account.primary_phone or account.primary_email or str(account.id)
     if not avail:
         avail = PatientAvailability(
             patient_uhid=target_uhid,
-            available_days=body.available_days,
-            preferred_start_time=dt_time(sh, sm),
-            preferred_end_time=dt_time(eh, em),
-            blocked_dates=body.blocked_dates,
+            available_days=clean_days,
+            preferred_start_time=st,
+            preferred_end_time=et,
+            blocked_dates=clean_blocked,
             notes=body.notes,
             submitted_via="PATIENT_PORTAL",
             created_by=actor,
@@ -1987,15 +2205,25 @@ def save_patient_panchakarma_availability(
         )
         db.add(avail)
     else:
-        avail.available_days = body.available_days
-        avail.preferred_start_time = dt_time(sh, sm)
-        avail.preferred_end_time = dt_time(eh, em)
-        avail.blocked_dates = body.blocked_dates
+        avail.available_days = clean_days
+        avail.preferred_start_time = st
+        avail.preferred_end_time = et
+        avail.blocked_dates = clean_blocked
         avail.notes = body.notes
         avail.submitted_via = "PATIENT_PORTAL"
         avail.updated_by = actor
-    db.commit()
-    return {"status": "SAVED", "patient_uhid": target_uhid}
+    db.flush()
+
+    impact = sync_patient_availability_impact(
+        db=db,
+        patient_uhid=target_uhid,
+        avail=avail,
+        actor_id=actor,
+        device_id="patient_app",
+        notify_patient=True,
+        notify_supervisor=True,
+    )
+    return {"status": "SAVED", **impact}
 
 
 @router.post("/panchakarma/sessions/{session_id}/acknowledge")
@@ -2057,6 +2285,27 @@ def submit_patient_reschedule_request(
         updated_by=actor,
     )
     db.add(req_row)
+    from backend.app.services.scheduler_service import create_staff_notification
+
+    create_staff_notification(
+        db=db,
+        kind="RESCHEDULE_REQUESTED",
+        priority="HIGH",
+        title=f"Reschedule Request: Sitting #{ses.sitting_number} ({ses.course.patient_uhid})",
+        message=(
+            f"Patient {ses.course.patient_uhid} requested rescheduling Sitting #{ses.sitting_number} "
+            f"({ses.session_date.isoformat()} {ses.start_time.strftime('%H:%M')}) → "
+            f"Requested: {pref_date.isoformat() if pref_date else 'Flexible'} ({body.preferred_window or 'ANY'}). Reason: {body.reason.strip()}"
+        ),
+        target_role="SUPERVISOR",
+        patient_uhid=ses.course.patient_uhid,
+        course_id=ses.course_id,
+        session_id=ses.id,
+        room_id=ses.room_id,
+        action_type="OPEN_RESCHEDULES",
+        user_id=actor,
+        device_id="patient_app",
+    )
     db.commit()
     return {"request_id": req_row.request_id, "status": req_row.status}
 
@@ -2202,3 +2451,162 @@ def download_patient_discharge_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{ds.discharge_id}.pdf"'},
     )
+
+
+# ---------------------------------------------------------------------------
+# Direct Panchakarma Booking (No OPD Doctor Exam Required) & Notifications
+# ---------------------------------------------------------------------------
+
+
+@router.get("/panchakarma/procedures")
+def get_direct_bookable_procedures(
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """List Panchakarma procedures + hospital operating hours/break rules for patient slot booking."""
+    from backend.app.models.procedure import Procedure
+    from backend.app.services.scheduler_service import resolve_hospital_timing_config
+
+    cfg = resolve_hospital_timing_config(db)
+    procs = db.scalars(
+        select(Procedure)
+        .where(Procedure.is_active.is_(True), Procedure.voided_at.is_(None))
+        .order_by(Procedure.allow_direct_booking.desc(), Procedure.name_en.asc())
+    ).all()
+    return {
+        "hospital_timings": {
+            "open_time": cfg["open_time"].strftime("%H:%M"),
+            "break_start": cfg["break_start"].strftime("%H:%M") if cfg["break_start"] else None,
+            "break_end": cfg["break_end"].strftime("%H:%M") if cfg["break_end"] else None,
+            "close_time": cfg["close_time"].strftime("%H:%M"),
+            "default_duration_minutes": cfg["default_duration_minutes"],
+            "fixed_cleaning_minutes": cfg["fixed_cleaning_minutes"],
+            "default_bath_minutes": cfg["default_bath_minutes"],
+        },
+        "procedures": [
+            {
+                "code": p.code,
+                "name_en": p.name_en,
+                "name_kn": p.name_kn,
+                "name_hi": p.name_hi,
+                "name_mr": p.name_mr,
+                "therapy_minutes": p.standard_duration_minutes or cfg["default_duration_minutes"],
+                "bath_minutes": getattr(p, "default_bath_minutes", cfg["default_bath_minutes"]),
+                "cleaning_minutes": cfg["fixed_cleaning_minutes"],
+                "allow_direct_booking": getattr(p, "allow_direct_booking", True),
+                "requires_doctor_exam": not getattr(p, "allow_direct_booking", True),
+            }
+            for p in procs
+        ],
+    }
+
+
+@router.get("/panchakarma/slots")
+def get_patient_panchakarma_slots(
+    procedure_code: str = "ABHYANGA",
+    target_date: str | None = None,
+    duration_minutes: int | None = None,
+    therapist_gender_pref: str | None = None,
+    family_member_id: uuid.UUID | None = None,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Return real open Panchakarma slots across the 6 suites avoiding hospital break & closing times."""
+    from datetime import date as dt_date
+    from backend.app.services.scheduler_service import generate_bookable_slots, today_ist
+
+    d = dt_date.fromisoformat(target_date) if target_date else today_ist()
+    uhid = None
+    if family_member_id:
+        mem = db.get(PatientFamilyMember, family_member_id)
+        if mem and mem.family_group_id == account.id and mem.linked_uhid:
+            uhid = mem.linked_uhid
+    if not uhid:
+        uhids = _resolve_family_uhids(db, account)
+        uhid = uhids[0] if uhids else None
+
+    return generate_bookable_slots(
+        db=db,
+        target_date=d,
+        procedure_code=procedure_code,
+        duration_minutes=duration_minutes,
+        patient_uhid=uhid,
+        therapist_gender_pref=therapist_gender_pref,
+        step_minutes=10,
+    )
+
+
+class DirectPanchakarmaBookIn(BaseModel):
+    family_member_id: uuid.UUID | None = None
+    procedure_code: str
+    session_date: str  # YYYY-MM-DD
+    start_time: str  # HH:MM
+    sittings_count: int = Field(1, ge=1, le=7)
+    therapist_gender_pref: str | None = None
+    course_id: str | None = None
+    notes: str | None = None
+
+
+@router.post("/panchakarma/direct-book")
+def patient_direct_book_panchakarma(
+    body: DirectPanchakarmaBookIn,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    """Book a Panchakarma room & therapist slot directly without requiring prior OPD exam."""
+    from datetime import date as dt_date, time as dt_time
+    from backend.app.services.scheduler_service import reserve_direct_panchakarma_slot
+
+    member = None
+    if body.family_member_id:
+        member = db.get(PatientFamilyMember, body.family_member_id)
+        if not member or member.family_group_id != account.id:
+            raise HTTPException(status_code=404, detail="Family member profile not found.")
+    else:
+        member = db.scalars(
+            select(PatientFamilyMember)
+            .where(PatientFamilyMember.family_group_id == account.id, PatientFamilyMember.voided_at.is_(None))
+            .order_by(PatientFamilyMember.created_at.asc())
+        ).first()
+
+    if not member:
+        raise HTTPException(status_code=400, detail="Please add a patient profile first before booking a slot.")
+
+    uhid = _ensure_member_uhid(db, account, member)
+
+    s_date = dt_date.fromisoformat(body.session_date)
+    sh, sm = [int(x) for x in body.start_time[:5].split(":")]
+    s_time = dt_time(sh, sm)
+
+    return reserve_direct_panchakarma_slot(
+        db=db,
+        patient_uhid=uhid,
+        procedure_code=body.procedure_code,
+        session_date=s_date,
+        start_time=s_time,
+        sittings_count=body.sittings_count,
+        therapist_gender_pref=body.therapist_gender_pref,
+        course_id=body.course_id,
+        booking_source="DIRECT_PATIENT",
+        notes=body.notes,
+        user_id=account.primary_phone or account.primary_email or str(account.id),
+        device_id="patient_web",
+    )
+
+
+@router.post("/notifications/{notification_id}/read")
+def mark_patient_notification_read(
+    notification_id: uuid.UUID,
+    account: PatientFamilyAccount = Depends(get_current_patient_account),
+    db: Session = Depends(get_sync_db),
+):
+    from backend.app.models.patient_app import PatientNotification
+
+    uhids = _resolve_family_uhids(db, account)
+    n = db.get(PatientNotification, notification_id)
+    if not n or n.uhid not in uhids:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    n.is_read = True
+    n.read_at = datetime.now(UTC)
+    db.commit()
+    return {"id": str(n.id), "is_read": True}

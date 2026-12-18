@@ -68,9 +68,24 @@ TRANSLITERATION_MAP = {
     "शोधन": ["shodhana", "śodhana"],
 }
 
-# Regex to detect PII (phone number and UHID patterns)
-PHONE_REGEX = re.compile(r"(\+?91[\-\s]?)?[6-9]\d{9}|\b\d{10}\b")
-UHID_REGEX = re.compile(r"\b(AS|UHID|V|RX|CRS|SES|C)[-\d]+\b", re.IGNORECASE)
+# Regex to detect PII (phone numbers incl. spaced Indian formats, Aadhaar 12-digit, and patient/visit IDs without blocking medical terms like "C-reactive")
+PHONE_REGEX = re.compile(
+    r"(?:"
+    r"(?:\+?91[\s.-]?)?[6-9]\d{4}[\s.-]?\d{5}"
+    r"|\b\d{10}\b"
+    r"|\b\d{4}[\s-]\d{4}[\s-]\d{4}\b"
+    r")"
+)
+UHID_REGEX = re.compile(
+    r"\b(?:"
+    r"AS-\d{4,}(?:-\d+)*"
+    r"|AS-[A-Z0-9]{6,}"
+    r"|UHID[-\s:]?\d+"
+    r"|(?:CRS|SES|CONS|RX)-[A-Z0-9-]*\d[A-Z0-9-]*"
+    r"|V-\d{6,}(?:-\d+)*"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 def validate_assistant_query_pii(query: str) -> None:

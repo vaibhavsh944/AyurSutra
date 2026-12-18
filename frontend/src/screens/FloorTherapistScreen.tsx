@@ -61,6 +61,16 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
   const [holdReasonInput, setHoldReasonInput] = useState("Therapist pause / patient discomfort");
   const [actionBusy, setActionBusy] = useState(false);
 
+  // Direct walk-in arrival vitals & consent helper + Therapist Progress & Next-Step
+  const [arrivalBpSys, setArrivalBpSys] = useState<string>("120");
+  const [arrivalBpDia, setArrivalBpDia] = useState<string>("80");
+  const [arrivalPulse, setArrivalPulse] = useState<string>("76");
+  const [arrivalTempC, setArrivalTempC] = useState<string>("36.8");
+  const [autoConsent, setAutoConsent] = useState<boolean>(false);
+  const [progressRating, setProgressRating] = useState<string>("ON_TRACK");
+  const [progressNote, setProgressNote] = useState<string>("");
+  const [nextStepNote, setNextStepNote] = useState<string>("");
+
   const sessionId = activeSession?.session_id;
 
   const loadClinicalSessionData = useCallback(async () => {
@@ -129,6 +139,11 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
           identity_confirmed: true,
           last_meal_time: lastMealDt,
           last_meal_type: mealType,
+          arrival_bp_sys: arrivalBpSys ? Number(arrivalBpSys) : null,
+          arrival_bp_dia: arrivalBpDia ? Number(arrivalBpDia) : null,
+          arrival_pulse: arrivalPulse ? Number(arrivalPulse) : null,
+          arrival_temp_c: arrivalTempC ? Number(arrivalTempC) : null,
+          auto_confirm_consent: autoConsent,
           notes: "Verified on room terminal",
         }),
       });
@@ -355,6 +370,33 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
         ? "BASTI"
         : "OTHER";
 
+  const handleSaveProgressAndNextStep = async () => {
+    setActionBusy(true);
+    try {
+      const res = await fetch(`${apiBase}/floor/sessions/${sessionId}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          progress_rating: progressRating,
+          therapist_progress_notes: progressNote.trim() || null,
+          patient_next_step: nextStepNote.trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Failed" }));
+        showToast(err.detail || "Unable to save sitting progress.", "error");
+        return;
+      }
+      showToast("Progress saved & Patient 'What To Do Next' notification sent.", "success");
+      if (onSessionUpdated) onSessionUpdated();
+    } catch {
+      showToast("Network error saving progress.", "error");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in">
       {/* Header Banner (Zero-PII) */}
@@ -448,6 +490,30 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
             >
               Verify &amp; Log Precheck
             </button>
+          </div>
+        </div>
+
+        {/* Direct-Booking / Arrival Baseline Vitals & Consent Capture */}
+        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Quick Arrival Vitals (Required for Direct Panchakarma Walk-Ins without OPD consult)
+            </span>
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoConsent}
+                onChange={(e) => setAutoConsent(e.target.checked)}
+                className="rounded"
+              />
+              <span>Confirm Patient Informed Consent on Arrival</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <input type="number" placeholder="Sys BP" value={arrivalBpSys} onChange={(e) => setArrivalBpSys(e.target.value)} className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input type="number" placeholder="Dia BP" value={arrivalBpDia} onChange={(e) => setArrivalBpDia(e.target.value)} className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input type="number" placeholder="Pulse bpm" value={arrivalPulse} onChange={(e) => setArrivalPulse(e.target.value)} className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+            <input type="number" step="0.1" placeholder="Temp °C" value={arrivalTempC} onChange={(e) => setArrivalTempC(e.target.value)} className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
           </div>
         </div>
       </div>
@@ -589,6 +655,48 @@ export const FloorTherapistScreen: React.FC<FloorTherapistScreenProps> = ({
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>Adverse Event</span>
           </button>
+        </div>
+
+        {/* Therapist Progress & Next-Step Guidance */}
+        <div className="pt-3 border-t border-slate-800 space-y-2 text-xs">
+          <div className="font-bold text-slate-200">
+            Sitting Progress &amp; Patient Next-Step Update
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <select
+              value={progressRating}
+              onChange={(e) => setProgressRating(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+            >
+              <option value="ON_TRACK">Response: On Track / Good</option>
+              <option value="MILD_DISCOMFORT">Response: Mild Discomfort</option>
+              <option value="NEEDS_DOCTOR_REVIEW">Response: Needs Doctor Review</option>
+            </select>
+            <input
+              type="text"
+              value={progressNote}
+              onChange={(e) => setProgressNote(e.target.value)}
+              placeholder="Therapist session progress note..."
+              className="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+            />
+            <input
+              type="text"
+              value={nextStepNote}
+              onChange={(e) => setNextStepNote(e.target.value)}
+              placeholder="What patient should do next..."
+              className="px-3 py-2 rounded-xl border border-slate-700 bg-slate-800 text-white"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={handleSaveProgressAndNextStep}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+            >
+              Save Progress &amp; Notify Patient
+            </button>
+          </div>
         </div>
       </div>
 

@@ -65,13 +65,7 @@ services:
       AI_SERVICE_URL: ${CONTAINER_AI_SERVICE_URL:-http://ai_service:8100}
       FIREBASE_WEB_API_KEY: ${VITE_FIREBASE_API_KEY:-}
       FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
-      OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:0.6b}
-      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-gemma4:e4b}
-      OLLAMA_DISABLE_THINKING: ${OLLAMA_DISABLE_THINKING:-true}
-      OLLAMA_USE_LIVE_LLM: ${OLLAMA_USE_LIVE_LLM:-true}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      RAG_USE_AI_SERVICE: "true"
     volumes:
       - ./ai_service/artifacts:/workspace/ai_service/artifacts:ro
       - ./datasets/ready_for_ayursutra:/workspace/datasets/ready_for_ayursutra:ro

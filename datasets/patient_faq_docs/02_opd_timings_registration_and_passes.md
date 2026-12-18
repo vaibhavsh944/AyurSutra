@@ -1,7 +1,7 @@
 # AyurSutra Hospital OPD Timings, Registration & Digital Pass Guide
 
-## Hospital OPD Visiting Hours
-AyurSutra Ayurvedic Hospital Outpatient Department (OPD) operates Monday through Saturday from 9:00 AM to 4:30 PM (morning registrations 8:30 AM to 1:00 PM; afternoon sessions 2:00 PM to 4:30 PM). Emergency triage is available at Reception Desk 1. The Panchakarma Therapy Wing is located on the Ground Floor (East Corridor, Rooms 101 to 107) beside the Kayachikitsa OPD hall.
+## Hospital OPD Timings & Visiting Hours
+AyurSutra Ayurvedic Hospital Outpatient Department (OPD) timings are Monday through Saturday from 9:00 AM to 4:30 PM (morning registrations 8:30 AM to 1:00 PM; afternoon OPD sessions 2:00 PM to 4:30 PM). Emergency triage is available at Reception Desk 1. The Panchakarma Therapy Wing is located on the Ground Floor (East Corridor, Suites PK-01 to PK-06) and operates from 8:00 AM to 6:00 PM with a 1:00 PM to 2:00 PM hospital break.
 
 ## How Family Pre-Booking & Digital Passes Work
 After verifying your 10-digit mobile number via OTP, you can add yourself or family members (spouse, children, parents) under one family profile. Selecting a member lets you sign the DPDP digital consent form and book an OPD consultation date to receive a 6-character booking reference and Zero-PII QR Check-In Pass.

@@ -276,6 +276,11 @@ class PlanCreate(BaseModel):
     needs_ground_floor: bool = False
     time_window_override: bool = False
     time_window_override_reason: str | None = None
+    custom_duration_minutes: int | None = Field(default=None, ge=10, le=180)
+    preferred_slot_time: str | None = None
+    preferred_room_id: UUID | None = None
+    preferred_therapist_id: UUID | None = None
+    assign_immediately: bool = False
     checklist_responses: list[ChecklistResponseItem] = Field(default_factory=list)
 
 

@@ -1,0 +1,11 @@
+{
+  "model_name": "ayur_rag_scratch",
+  "model_version": "ayur-rag-scratch-v1.0",
+  "architecture": "AyurSubwordTokenizer + AyurBiEncoder1024 + AyurIntentRouterNet + AyurSentenceCrossEncoder + Copy-Guarded AyurPointerGeneratorLLM",
+  "zero_pretrained_weights": true,
+  "device_name": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "seed": 42,
+  "vocab_size": 8000,
+  "dataset_dir": "ai_service\\artifacts\\rag_dataset_v1",
+  "hallucination_guard": "Copy-Guard Numeric/Entity/Source Verifier + Cross-Encoder Discourse Fallback"
+}

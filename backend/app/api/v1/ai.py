@@ -121,26 +121,33 @@ def trigger_kill_switch(
             device_id=device.id,
         )
 
-        # Synchronize setting toggle for Phase 2 models
-        setting_key = f"ai.kill_switch_{'prakriti' if 'prakriti' in name.lower() else 'assistant'}"
-        st = db.scalars(select(Setting).where(Setting.key == setting_key)).first()
-        if st:
-            st.value = "true"
-            st.updated_by = str(user.id)
-        else:
-            db.add(
-                Setting(
-                    key=setting_key,
-                    value="true",
-                    default_value="false",
-                    status="USER_SET",
-                    description=f"Kill switch for {name}",
-                    created_by=str(user.id),
-                    created_device=device.id,
-                    updated_by=str(user.id),
+        # Synchronize setting toggle only for the targeted Model 1 (Prakriti) or Model 2 (RAG/Assistant)
+        name_low = name.lower()
+        setting_key: str | None = None
+        if "prakriti" in name_low:
+            setting_key = "ai.kill_switch_prakriti"
+        elif any(k in name_low for k in ("rag", "assistant", "faq")):
+            setting_key = "ai.kill_switch_assistant"
+
+        if setting_key:
+            st = db.scalars(select(Setting).where(Setting.key == setting_key)).first()
+            if st:
+                st.value = "true"
+                st.updated_by = str(user.id)
+            else:
+                db.add(
+                    Setting(
+                        key=setting_key,
+                        value="true",
+                        default_value="false",
+                        status="USER_SET",
+                        description=f"Kill switch for {name}",
+                        created_by=str(user.id),
+                        created_device=device.id,
+                        updated_by=str(user.id),
+                    )
                 )
-            )
-        db.commit()
+            db.commit()
 
         return KillSwitchResponse(
             model=model.name,
@@ -521,8 +528,16 @@ def run_assistant_eval_endpoint(
     db: Session = Depends(get_sync_db),
 ) -> dict[str, Any]:
     """Run automated evaluation test suite with in-scope and out-of-scope queries."""
-    # Ensure demo documents are seeded before evaluation
-    seed_demo_ai_documents(db, "system")
+    from backend.app.models.ai import AiDocument
+    has_kle_sop = db.scalars(
+        select(AiDocument.id).where(
+            AiDocument.title == "KLE SOP: Shirodhara Protocol",
+            AiDocument.status == "ACTIVE",
+            AiDocument.voided_at.is_(None),
+        )
+    ).first()
+    if not has_kle_sop:
+        seed_demo_ai_documents(db, "system")
     return run_assistant_eval_harness(db)
 
 

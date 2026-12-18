@@ -168,6 +168,10 @@ function MainContent() {
     });
 
     if (!currentUser) return;
+    liveChannel.setDeviceHeaders({
+      "X-Device-Id": deviceId,
+      "X-Device-Token": deviceToken,
+    });
     liveChannel.connect();
 
     return () => {

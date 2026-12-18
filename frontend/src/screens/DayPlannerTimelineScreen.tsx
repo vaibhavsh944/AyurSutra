@@ -13,6 +13,8 @@ import {
   Building2,
   PhoneCall,
   Undo2,
+  Sparkles,
+  Play,
 } from "lucide-react";
 import { useToast } from "../ui/components/Toast";
 import { formatHospitalStatus } from "../utils/statusLabels";
@@ -36,6 +38,11 @@ interface TimelineBlock {
   is_frozen: boolean;
   hold_reason?: string | null;
   delay_minutes?: number;
+  planned_duration_minutes?: number;
+  planned_bath_minutes?: number;
+  planned_cleaning_minutes?: number;
+  bath_extended_minutes?: number;
+  booking_source?: string;
 }
 
 interface TimelineRoomRow {
@@ -54,6 +61,15 @@ interface DayPlannerResponse {
   needs_decision_count: number;
   attention_needed_count: number;
   patients_to_inform_count: number;
+  hospital_timings?: {
+    open_time: string;
+    break_start: string | null;
+    break_end: string | null;
+    close_time: string;
+    default_duration_minutes: number;
+    fixed_cleaning_minutes: number;
+    default_bath_minutes: number;
+  } | null;
   rooms: TimelineRoomRow[];
 }
 
@@ -143,6 +159,19 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
   const [missedReason, setMissedReason] = useState<string>("Patient did not arrive");
   const [moveSlots, setMoveSlots] = useState<any[]>([]);
   const [moveSlotsLoading, setMoveSlotsLoading] = useState(false);
+  const [turnoverAlerts, setTurnoverAlerts] = useState<
+    Array<{
+      id: string;
+      kind: string;
+      title: string;
+      message: string;
+      room_id?: string | null;
+      is_read: boolean;
+      resolved_at?: string | null;
+      action_payload?: Record<string, any>;
+    }>
+  >([]);
+  const [queuingRoomId, setQueuingRoomId] = useState<string | null>(null);
 
   const setEmptyTimeline = useCallback((dateStr: string) => {
     setTimelineData({
@@ -155,10 +184,10 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
     });
   }, []);
 
-  const fetchTimeline = useCallback(async () => {
-    setLoading(true);
+  const fetchTimeline = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const [tlRes, ovRes, stRes] = await Promise.all([
+      const [tlRes, ovRes, stRes, nfRes] = await Promise.all([
         fetch(`${apiBase}/scheduling/timeline?planner_date=${plannerDate}`, {
           headers: { "Content-Type": "application/json", ...deviceHeaders },
           credentials: "include",
@@ -168,6 +197,10 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
           credentials: "include",
         }),
         fetch(`${apiBase}/scheduling/roster/status?roster_date=${plannerDate}`, {
+          headers: { ...deviceHeaders },
+          credentials: "include",
+        }),
+        fetch(`${apiBase}/scheduling/notifications?role=SUPERVISOR`, {
           headers: { ...deviceHeaders },
           credentials: "include",
         }),
@@ -182,7 +215,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
           patients_to_inform_count: data?.patients_to_inform_count ?? 0,
           rooms: Array.isArray(data?.rooms) ? data.rooms : [],
         });
-      } else {
+      } else if (!silent) {
         setEmptyTimeline(plannerDate);
       }
       if (ovRes.ok) {
@@ -192,13 +225,24 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
       if (stRes.ok) {
         const st = await stRes.json();
         setIsLocked(Boolean(st?.is_locked));
-      } else {
+      } else if (!silent) {
         setIsLocked(false);
       }
+      if (nfRes.ok) {
+        const nfData = await nfRes.json();
+        const rows = Array.isArray(nfData?.notifications) ? nfData.notifications : [];
+        setTurnoverAlerts(
+          rows.filter(
+            (n: any) =>
+              !n.resolved_at &&
+              (n.kind === "CLEANING_DONE_QUEUE_NEXT" || n.kind === "TREATMENT_TIME_OVER" || n.kind === "LONG_BATH_OVERRUN")
+          )
+        );
+      }
     } catch {
-      setEmptyTimeline(plannerDate);
+      if (!silent) setEmptyTimeline(plannerDate);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [apiBase, deviceHeaders, plannerDate, setEmptyTimeline]);
 
@@ -251,7 +295,47 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
 
   useEffect(() => {
     fetchTimeline();
+    const timer = window.setInterval(() => {
+      void fetchTimeline(true);
+    }, 12000);
+    return () => window.clearInterval(timer);
   }, [fetchTimeline]);
+
+  const handleQueueNextPatient = async (roomId: string, notificationId?: string) => {
+    setQueuingRoomId(roomId);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/rooms/${roomId}/queue-next`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Unable to queue next patient" }));
+        showToast(err.detail || "Unable to queue next patient.", "error");
+        return;
+      }
+      const data = await res.json();
+      if (notificationId) {
+        await fetch(`${apiBase}/scheduling/notifications/${notificationId}/resolve`, {
+          method: "POST",
+          headers: { ...deviceHeaders },
+          credentials: "include",
+        }).catch(() => {});
+      }
+      showToast(
+        data?.queued_patient
+          ? `Queued ${data.queued_patient.patient_name} (${data.queued_patient.patient_uhid}) into ${data.room_name}!`
+          : `${data?.room_name || "Room"} cleaning finalized & suite is now open.`,
+        "success"
+      );
+      await fetchTimeline(true);
+    } catch {
+      showToast("Network error queueing next patient.", "error");
+    } finally {
+      setQueuingRoomId(null);
+    }
+  };
 
   useEffect(() => {
     fetchReferenceResources();
@@ -437,7 +521,12 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         showToast(err.detail || "Failed to approve delay proposal.", "error");
         return;
       }
-      showToast(`Approved +${ov.suggested_delay_minutes}m shift for ${ov.room_name}.`, "success");
+      const resData = await res.json();
+      const movedCount = Array.isArray(resData.affected_downstream) ? resData.affected_downstream.length : 0;
+      showToast(
+        `Extended ${ov.room_name} (+${ov.suggested_delay_minutes}m, 10m cleaning preserved)${movedCount > 0 ? `. ${movedCount} downstream sitting(s) adjusted & patients notified.` : "."}`,
+        "success"
+      );
       await fetchTimeline();
     } catch {
       showToast("Network error approving delay.", "error");
@@ -562,7 +651,7 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
 
           <button
             type="button"
-            onClick={fetchTimeline}
+            onClick={() => void fetchTimeline(false)}
             disabled={loading}
             className="p-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-slate-300 transition-all cursor-pointer"
             title="Refresh Timeline"
@@ -623,6 +712,51 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
         </div>
       )}
 
+      {/* Live Automated Room Turnover Alerts (Treatment Done / Cleaning Done -> Queue Next) */}
+      {turnoverAlerts.map((alert) => (
+        <div
+          key={alert.id}
+          className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs shadow-md ${
+            alert.kind === "CLEANING_DONE_QUEUE_NEXT"
+              ? "bg-emerald-950/75 border-emerald-500 text-emerald-100"
+              : "bg-amber-950/75 border-amber-500 text-amber-100"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+            <div>
+              <strong>{alert.title}:</strong> {alert.message}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {alert.kind === "CLEANING_DONE_QUEUE_NEXT" && alert.room_id && (
+              <button
+                type="button"
+                disabled={queuingRoomId === alert.room_id}
+                onClick={() => handleQueueNextPatient(alert.room_id!, alert.id)}
+                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg flex items-center gap-1 cursor-pointer"
+              >
+                <Play className="w-3 h-3" />
+                <span>{queuingRoomId === alert.room_id ? "Queueing..." : "Queue Next Patient Available"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                fetch(`${apiBase}/scheduling/notifications/${alert.id}/resolve`, {
+                  method: "POST",
+                  headers: { ...deviceHeaders },
+                  credentials: "include",
+                }).then(() => fetchTimeline(true))
+              }
+              className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-lg cursor-pointer"
+            >
+              Resolve
+            </button>
+          </div>
+        </div>
+      ))}
+
       {/* Real Overrun Delay Proposal Alerts */}
       {overruns.map((ov) => (
         <div
@@ -650,14 +784,28 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3 space-y-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-slate-500" />
                 <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
-                  Room Schedules ({plannerDate})
+                  Room Schedules ({plannerDate}) · {rooms.length} Rooms Active
                 </h3>
               </div>
-              <span className="text-xs text-slate-400">Click any sitting block to reassign or mark missed</span>
+              {timelineData?.hospital_timings && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-bold">
+                    Open {timelineData.hospital_timings.open_time}–{timelineData.hospital_timings.close_time}
+                  </span>
+                  {timelineData.hospital_timings.break_start && timelineData.hospital_timings.break_end && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-bold">
+                      Break Window: {timelineData.hospital_timings.break_start}–{timelineData.hospital_timings.break_end}
+                    </span>
+                  )}
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-300 font-bold">
+                    Base {timelineData.hospital_timings.default_duration_minutes}m + {timelineData.hospital_timings.fixed_cleaning_minutes}m Fixed Clean
+                  </span>
+                </div>
+              )}
             </div>
 
             {rooms.length === 0 ? (
@@ -734,6 +882,14 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
                                 <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
                                   {block.start_time} - {block.end_time}
                                 </span>
+                                <span className="text-[10px] font-mono text-slate-400">
+                                  ({block.planned_duration_minutes ?? 30}m + {block.planned_bath_minutes ?? 10}m bath{(block.bath_extended_minutes ?? 0) > 0 ? `+${block.bath_extended_minutes}m` : ""} + {block.planned_cleaning_minutes ?? 10}m clean)
+                                </span>
+                                {block.booking_source === "DIRECT_PATIENT" && (
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-600/20 text-sky-500">
+                                    DIRECT SLOT
+                                  </span>
+                                )}
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
                                   {formatHospitalStatus(block.status)}
                                 </span>

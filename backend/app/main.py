@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 import os
 import secrets
 import uuid
@@ -79,7 +80,36 @@ async def lifespan(app: FastAPI):
     finally:
         session.close()
 
-    yield
+    stop_event = asyncio.Event()
+    sweep_task: asyncio.Task | None = None
+
+    async def _floor_lifecycle_worker():
+        from backend.app.services.floor_service import evaluate_floor_lifecycle_notifications
+
+        while not stop_event.is_set():
+            try:
+                await asyncio.sleep(30)
+                if stop_event.is_set():
+                    break
+                with SyncSessionLocal() as sw_db:
+                    evaluate_floor_lifecycle_notifications(sw_db)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                print(f"[FLOOR SWEEP WARN] {exc}")
+
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        sweep_task = asyncio.create_task(_floor_lifecycle_worker())
+        from backend.app.services.assistant_service import prewarm_ai_rag_models
+
+        asyncio.create_task(asyncio.to_thread(prewarm_ai_rag_models))
+
+    try:
+        yield
+    finally:
+        stop_event.set()
+        if sweep_task is not None:
+            sweep_task.cancel()
 
 
 app = FastAPI(

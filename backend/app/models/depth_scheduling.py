@@ -271,3 +271,36 @@ class IntegrityCheckLog(Base, StandardModelMixin):
     issues: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="CLEAN", nullable=False)  # CLEAN, ISSUES_FOUND
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class StaffNotification(Base, StandardModelMixin):
+    """Persistent operational notifications for Panchakarma Supervisor, Therapists & Doctors."""
+
+    __tablename__ = "staff_notification"
+
+    target_role: Mapped[str] = mapped_column(String(32), default="SUPERVISOR", nullable=False, index=True)
+    target_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    priority: Mapped[str] = mapped_column(String(16), default="NORMAL", nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(String(1000), nullable=False)
+    patient_uhid: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    course_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("course.id", ondelete="SET NULL"), nullable=True
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("session.id", ondelete="SET NULL"), nullable=True
+    )
+    room_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("resource.id", ondelete="SET NULL"), nullable=True
+    )
+    next_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("session.id", ondelete="SET NULL"), nullable=True
+    )
+    action_type: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    action_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False)
+    dedup_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    read_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(64), nullable=True)

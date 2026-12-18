@@ -212,11 +212,18 @@ def build_master_hub_payload(db: Session) -> dict[str, Any]:
             continue
         seen_versions.add(reg.version)
         eval_file = art_root / reg.version / "evaluation_report.json"
-        eval_data = (
-            json.loads(eval_file.read_text(encoding="utf-8"))
-            if eval_file.exists()
-            else (tr.metrics if tr else {})
-        )
+        if eval_file.exists():
+            eval_data = json.loads(eval_file.read_text(encoding="utf-8"))
+        else:
+            raw_m = (tr.metrics if tr else {}) or {}
+            eval_data = dict(raw_m)
+            if "ann_calibrated" not in eval_data and ("macro_f1" in eval_data or "accuracy" in eval_data):
+                eval_data["ann_calibrated"] = {
+                    "accuracy": eval_data.get("accuracy"),
+                    "macro_f1": eval_data.get("macro_f1"),
+                    "ece": eval_data.get("calibration_error"),
+                    "confusion_matrix": eval_data.get("confusion_matrix", []),
+                }
         live_entry = live_by_ver.get(reg.version)
         models_out.append(
             {
@@ -290,6 +297,12 @@ def build_master_hub_payload(db: Session) -> dict[str, Any]:
         if ccras_eval_path.exists()
         else None
     )
+    scratch_eval_path = art_root / "rag_from_scratch_v1" / "evaluation_report.json"
+    scratch_eval = (
+        json.loads(scratch_eval_path.read_text(encoding="utf-8"))
+        if scratch_eval_path.exists()
+        else None
+    )
 
     # 5. Safety controls & latest events
     latest_drill = db.scalars(
@@ -309,8 +322,11 @@ def build_master_hub_payload(db: Session) -> dict[str, Any]:
         m["dataset_record_count"] or 0 for m in models_out if m.get("dataset_record_count")
     )
     primary_model = next(
-        (m for m in models_out if "nimhans" in m["version"].lower()),
-        models_out[0] if models_out else None,
+        (m for m in models_out if "nimhans" in m["version"].lower() and m.get("ann_calibrated")),
+        next(
+            (m for m in models_out if m.get("ann_calibrated")),
+            models_out[0] if models_out else None,
+        ),
     )
 
     return {
@@ -343,11 +359,12 @@ def build_master_hub_payload(db: Session) -> dict[str, Any]:
             "documents": rag_docs,
             "total_chunks": sum(d["chunk_count"] for d in rag_docs),
             "embedding_dim": 1024,
-            "embed_model": settings_map.get("ai.rag_embed_model", "qwen3-embedding:0.6b"),
-            "chat_model": settings_map.get("ai.rag_chat_model", "gemma4:e4b"),
-            "disable_thinking": settings_map.get("ai.rag_disable_thinking", "true") == "true",
+            "embed_model": "AyurBiEncoder1024 (Trained from Scratch, Zero Pre-Trained Weights)",
+            "chat_model": "AyurIntentRouterNet + AyurSentenceCrossEncoder + AyurPointerGeneratorLLM",
+            "disable_thinking": False,
             "use_live_llm": settings_map.get("ai.rag_use_live_llm", "true") == "true",
             "eval_summary": (ccras_eval or {}).get("summary"),
+            "scratch_eval": scratch_eval,
             "eval_in_scope_sample": ((ccras_eval or {}).get("in_scope_results") or [])[:8],
             "eval_adversarial": (ccras_eval or {}).get("adversarial_results") or [],
         },
@@ -385,10 +402,10 @@ def build_master_hub_payload(db: Session) -> dict[str, Any]:
             },
             "model2": {
                 "vector_db": "PostgreSQL 16 + pgvector (1024 dimensions)",
-                "embed_model": settings_map.get("ai.rag_embed_model", "qwen3-embedding:0.6b"),
-                "chat_model": f"{settings_map.get('ai.rag_chat_model', 'gemma4:e4b')} (Thinking mode disabled)",
-                "search": "Hybrid Cosine Similarity + PostgreSQL tsvector Keyword Overlap",
-                "guardrails": "Pre-retrieval PII blocker (HTTP 422) + strict active-doc citation check",
+                "embed_model": "AyurBiEncoder1024 (from scratch, 1024-dim)",
+                "chat_model": "AyurIntentRouterNet + CrossEncoder + PointerGeneratorLLM (zero pre-trained)",
+                "search": "Hybrid Cosine Similarity (AyurBiEncoder1024) + IDF Keyword Overlap + Live DB Router",
+                "guardrails": "Pre-retrieval PII blocker (HTTP 422) + Copy-Guard verifier + Intent Router",
                 "fallback": "Not covered in KLE's approved guidelines — consult the duty physician.",
             },
         },

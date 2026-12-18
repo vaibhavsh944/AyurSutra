@@ -79,6 +79,10 @@ from backend.app.services.scheduler_service import (
     _build_tsrange_str,
     _to_ist_datetime,
     check_session_constraints,
+    create_patient_notification,
+    resolve_hospital_timing_config,
+    resolve_session_timings,
+    room_supports_procedure,
 )
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, func, or_, select
@@ -242,12 +246,13 @@ def calculate_session_segments(
     """
     proc = db.scalars(select(Procedure).where(Procedure.code == procedure_code)).first()
     room = db.get(Resource, room_id)
+    ses_obj = db.get(SchedSession, session_id)
     if not proc or not room:
         return []
 
-    therapy_mins = proc.standard_duration_minutes or 45
-    washroom_mins = int(get_setting_value(db, "washroom_duration_minutes", 15))
-    cleaning_mins = int(get_setting_value(db, "cleaning_duration_minutes", 10))
+    therapy_mins, washroom_mins, cleaning_mins = resolve_session_timings(
+        db=db, proc=proc, course=(ses_obj.course if ses_obj else None), session=ses_obj
+    )
     buffer_mins = int(get_setting_value(db, "transfer_buffer_minutes", 5))
 
     base_date = datetime.date.today()
@@ -428,9 +433,9 @@ def create_and_apply_change_set(
         # Re-create reservations at new slot
         start_dt = _to_ist_datetime(new_date, new_start)
         proc = db.scalars(select(Procedure).where(Procedure.code == ses.course.procedure_code)).first()
-        duration_mins = proc.standard_duration_minutes if proc else 45
-        wash_buf = int(get_setting_value(db, "washroom_duration_minutes", 15))
-        clean_buf = int(get_setting_value(db, "cleaning_duration_minutes", 10))
+        duration_mins, wash_buf, clean_buf = (
+            resolve_session_timings(db, proc, ses.course, ses) if proc else (30, 10, 10)
+        )
         room_end_dt = start_dt + datetime.timedelta(minutes=duration_mins + wash_buf + clean_buf)
         ther_end_dt = start_dt + datetime.timedelta(minutes=duration_mins)
 
@@ -555,9 +560,9 @@ def revert_schedule_change_set(
         # Re-create old reservations
         start_dt = _to_ist_datetime(item.old_date, item.old_start_time)
         proc = db.scalars(select(Procedure).where(Procedure.code == ses.course.procedure_code)).first()
-        duration_mins = proc.standard_duration_minutes if proc else 45
-        wash_buf = int(get_setting_value(db, "washroom_duration_minutes", 15))
-        clean_buf = int(get_setting_value(db, "cleaning_duration_minutes", 10))
+        duration_mins, wash_buf, clean_buf = (
+            resolve_session_timings(db, proc, ses.course, ses) if proc else (30, 10, 10)
+        )
         room_end_dt = start_dt + datetime.timedelta(minutes=duration_mins + wash_buf + clean_buf)
         ther_end_dt = start_dt + datetime.timedelta(minutes=duration_mins)
 
@@ -1150,6 +1155,7 @@ def get_day_planner_timeline(db: Session, planner_date: datetime.date) -> DayPla
                 for sg in segs
             ]
 
+            t_dur, b_dur, c_dur = resolve_session_timings(db, proc, s.course, s) if proc else (30, 10, 10)
             blocks.append(
                 TimelineBlock(
                     session_id=s.id,
@@ -1167,6 +1173,11 @@ def get_day_planner_timeline(db: Session, planner_date: datetime.date) -> DayPla
                     is_frozen=frozen,
                     hold_reason=s.hold_reason,
                     delay_minutes=s.delay_minutes,
+                    planned_duration_minutes=t_dur,
+                    planned_bath_minutes=b_dur,
+                    planned_cleaning_minutes=c_dur,
+                    bath_extended_minutes=getattr(s, "bath_extended_minutes", 0) or 0,
+                    booking_source=getattr(s.course, "booking_source", "DOCTOR_ORDER") or "DOCTOR_ORDER",
                     therapist_id=s.therapist_id,
                     therapist_name=s.therapist.name if s.therapist else "Therapist",
                     room_id=s.room_id,
@@ -1203,6 +1214,7 @@ def get_day_planner_timeline(db: Session, planner_date: datetime.date) -> DayPla
         )
     ) or 0
 
+    cfg = resolve_hospital_timing_config(db)
     return DayPlannerResponse(
         planner_date=planner_date,
         rooms=room_rows,
@@ -1210,6 +1222,15 @@ def get_day_planner_timeline(db: Session, planner_date: datetime.date) -> DayPla
         needs_decision_count=alerts,
         attention_needed_count=alerts,
         patients_to_inform_count=inform_tasks,
+        hospital_timings={
+            "open_time": cfg["open_time"].strftime("%H:%M"),
+            "break_start": cfg["break_start"].strftime("%H:%M") if cfg["break_start"] else None,
+            "break_end": cfg["break_end"].strftime("%H:%M") if cfg["break_end"] else None,
+            "close_time": cfg["close_time"].strftime("%H:%M"),
+            "default_duration_minutes": cfg["default_duration_minutes"],
+            "fixed_cleaning_minutes": cfg["fixed_cleaning_minutes"],
+            "default_bath_minutes": cfg["default_bath_minutes"],
+        },
     )
 
 
@@ -1242,9 +1263,11 @@ def detect_overrunning_sessions(db: Session) -> list[OverrunTileItem]:
         elapsed_mins = max(0, int((now - st_time).total_seconds() / 60.0))
 
         proc = db.scalars(select(Procedure).where(Procedure.code == s.course.procedure_code)).first()
-        planned_dur = proc.standard_duration_minutes if proc else 45
+        t_dur, b_dur, _c_dur = resolve_session_timings(db, proc, s.course, s) if proc else (30, 10, 10)
+        eff_grace = 2 if s.status == "WASHROOM" else grace_mins
+        planned_dur = (t_dur + b_dur) if s.status == "WASHROOM" else (t_dur + b_dur + 10 if s.status == "CLEANING" else t_dur)
 
-        if elapsed_mins > planned_dur + grace_mins:
+        if elapsed_mins > planned_dur + eff_grace:
             overrun_val = elapsed_mins - planned_dur
 
             # Downstream unstarted sessions on same room today
@@ -1269,7 +1292,9 @@ def detect_overrunning_sessions(db: Session) -> list[OverrunTileItem]:
                     room_name=s.room.name,
                     therapist_name=s.therapist.name if s.therapist else "Therapist",
                     patient_first_name=p_name,
-                    procedure_name=proc.name_en if proc else s.course.procedure_code,
+                    procedure_name=(
+                        f"{proc.name_en} (Long Bath)" if s.status == "WASHROOM" else (proc.name_en if proc else s.course.procedure_code)
+                    ),
                     planned_end_time=s.end_time.strftime("%H:%M"),
                     overrun_minutes=overrun_val,
                     suggested_delay_minutes=overrun_val,
@@ -1278,6 +1303,235 @@ def detect_overrunning_sessions(db: Session) -> list[OverrunTileItem]:
             )
 
     return overruns
+
+
+def cascade_room_overrun(
+    db: Session,
+    session_id: uuid.UUID,
+    extra_minutes: int,
+    reason: str = "Extended bath / treatment overrun",
+    is_bath_overrun: bool = False,
+    apply_downstream: bool = True,
+    user_id: str = "system",
+    device_id: str = "supervisor_console",
+) -> dict[str, Any]:
+    """Extend a live session (e.g., long patient bath), protect 10m cleaning, and shift/transfer colliding slots."""
+    ses = db.get(SchedSession, session_id)
+    if not ses:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    if extra_minutes <= 0:
+        raise HTTPException(status_code=400, detail="Extension minutes must be positive.")
+
+    proc = db.scalars(select(Procedure).where(Procedure.code == ses.course.procedure_code)).first()
+    cfg = resolve_hospital_timing_config(db)
+
+    if is_bath_overrun or ses.status == "WASHROOM":
+        ses.bath_extended_minutes = (getattr(ses, "bath_extended_minutes", 0) or 0) + extra_minutes
+    ses.delay_minutes += extra_minutes
+    ses.actual_delay_proposed = True
+    ses.updated_by = user_id
+
+    t_mins, b_mins, c_mins = resolve_session_timings(db, proc, ses.course, ses) if proc else (30, 10 + extra_minutes, 10)
+    ses_start_dt = _to_ist_datetime(ses.session_date, ses.start_time)
+    ses_ther_end_dt = ses_start_dt + datetime.timedelta(minutes=t_mins)
+    ses_room_end_dt = ses_start_dt + datetime.timedelta(minutes=t_mins + b_mins + c_mins)
+
+    downstream = db.scalars(
+        select(SchedSession).where(
+            SchedSession.room_id == ses.room_id,
+            SchedSession.session_date == ses.session_date,
+            SchedSession.start_time > ses.start_time,
+            SchedSession.status.in_(["PROPOSED", "SCHEDULED"]),
+            SchedSession.voided_at.is_(None),
+        ).order_by(SchedSession.start_time.asc())
+    ).all()
+
+    affected_summary: list[dict[str, Any]] = []
+    break_start = cfg["break_start"]
+    break_end = cfg["break_end"]
+    close_t = cfg["close_time"]
+
+    # Determine which downstream sessions actually collide with extended occupancy (or subsequent cascade)
+    cursor_free_dt = ses_room_end_dt
+    colliding: list[SchedSession] = []
+    if apply_downstream:
+        for ds in downstream:
+            ds_start_dt = _to_ist_datetime(ds.session_date, ds.start_time)
+            ds_proc = db.scalars(select(Procedure).where(Procedure.code == ds.course.procedure_code)).first()
+            ds_t, ds_b, ds_c = resolve_session_timings(db, ds_proc, ds.course, ds) if ds_proc else (30, 10, 10)
+            if ds_start_dt < cursor_free_dt:
+                colliding.append(ds)
+                # Proactively compute cursor if shifted; if reassigned later, cursor shrinks cleanly
+                cursor_free_dt = max(cursor_free_dt, ds_start_dt + datetime.timedelta(minutes=ds_t + ds_b + ds_c))
+            else:
+                break
+
+    # Remove reservations for extended session + colliding downstream sessions FIRST to prevent intermediate GiST conflict
+    clear_ids = [ses.id] + [c.id for c in colliding]
+    db.execute(delete(Reservation).where(Reservation.session_id.in_(clear_ids)))
+    db.flush()
+
+    # Re-create reservations for the overrunning session with updated room occupancy window (preserving 10m cleaning)
+    if ses.status != "PROPOSED":
+        db.add(Reservation(
+            session_id=ses.id, resource_id=ses.room_id, time_range=_build_tsrange_str(ses_start_dt, ses_room_end_dt),
+            reservation_type="ROOM", is_demo=ses.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+        ))
+        db.add(Reservation(
+            session_id=ses.id, resource_id=ses.therapist_id, time_range=_build_tsrange_str(ses_start_dt, ses_ther_end_dt),
+            reservation_type="THERAPIST", is_demo=ses.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+        ))
+        db.add(Reservation(
+            session_id=ses.id, resource_id=None, patient_uhid=ses.course.patient_uhid,
+            time_range=_build_tsrange_str(ses_start_dt, ses_ther_end_dt),
+            reservation_type="PATIENT", is_demo=ses.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+        ))
+        db.flush()
+
+    all_rooms = db.scalars(
+        select(Resource).where(Resource.type == "ROOM", Resource.voided_at.is_(None)).order_by(Resource.code)
+    ).all()
+
+    prev_room_free_dt = ses_room_end_dt
+    for ds in colliding:
+        ds_proc = db.scalars(select(Procedure).where(Procedure.code == ds.course.procedure_code)).first()
+        ds_t, ds_b, ds_c = resolve_session_timings(db, ds_proc, ds.course, ds) if ds_proc else (30, 10, 10)
+        ds_block = ds_t + ds_b + ds_c
+        old_start_str = ds.start_time.strftime("%H:%M")
+        old_room_name = ds.room.name if ds.room else "Room"
+
+        # Option A: Try moving downstream session to a compatible spare room at the SAME original time!
+        spare_room = None
+        for cand_r in all_rooms:
+            if cand_r.id == ses.room_id:
+                continue
+            if ds_proc and not room_supports_procedure(cand_r, ds_proc):
+                continue
+            chk, _ = check_session_constraints(
+                db=db,
+                patient_uhid=ds.course.patient_uhid,
+                procedure_code=ds.course.procedure_code,
+                session_date=ds.session_date,
+                start_time=ds.start_time,
+                room_id=cand_r.id,
+                therapist_id=ds.therapist_id,
+                exclude_session_id=ds.id,
+                duration_minutes_override=ds_t,
+                bath_minutes_override=ds_b,
+                ignore_patient_pref_window=True,
+            )
+            if chk.all_passed:
+                spare_room = cand_r
+                break
+
+        if spare_room:
+            ds.room_id = spare_room.id
+            ds.is_changed = True
+            ds.version += 1
+            ds.updated_by = user_id
+            n_start_dt = _to_ist_datetime(ds.session_date, ds.start_time)
+            n_ther_end = n_start_dt + datetime.timedelta(minutes=ds_t)
+            n_room_end = n_start_dt + datetime.timedelta(minutes=ds_block)
+            msg = f"Room updated from {old_room_name} to {spare_room.name} at {old_start_str} so your session starts on time ({reason})."
+            action_taken = "TRANSFERRED_ROOM"
+        else:
+            # Option B: Shift start time forward after prev_room_free_dt, respecting Break & Closing!
+            cand_dt = prev_room_free_dt
+            if break_start and break_end and break_start < break_end:
+                bs_dt = _to_ist_datetime(ds.session_date, break_start)
+                be_dt = _to_ist_datetime(ds.session_date, break_end)
+                if cand_dt < be_dt and (cand_dt + datetime.timedelta(minutes=ds_block)) > bs_dt:
+                    cand_dt = be_dt
+            close_dt = _to_ist_datetime(ds.session_date, close_t)
+            if (cand_dt + datetime.timedelta(minutes=ds_block)) > close_dt:
+                raise SchedulingConstraintError(
+                    f"Extending room by {extra_minutes}m pushes Sitting #{ds.sitting_number} ({old_start_str}) past closing time ({close_t.strftime('%H:%M')}). Manual reschedule needed."
+                )
+
+            old_dt = _to_ist_datetime(ds.session_date, ds.start_time)
+            shift_mins = max(0, int((cand_dt - old_dt).total_seconds() // 60))
+            ds.start_time = cand_dt.time()
+            ds.end_time = (cand_dt + datetime.timedelta(minutes=ds_t)).time()
+            ds.delay_minutes += shift_mins
+            ds.actual_delay_proposed = True
+            ds.is_changed = True
+            ds.version += 1
+            ds.updated_by = user_id
+            n_start_dt = cand_dt
+            n_ther_end = cand_dt + datetime.timedelta(minutes=ds_t)
+            n_room_end = cand_dt + datetime.timedelta(minutes=ds_block)
+            prev_room_free_dt = n_room_end
+            msg = f"Timing shifted from {old_start_str} to {ds.start_time.strftime('%H:%M')} (+{shift_mins}m) in {old_room_name} due to earlier extended session ({reason})."
+            action_taken = "SHIFTED_TIME"
+
+        ds.patient_next_step = msg
+        if ds.status != "PROPOSED":
+            db.add(Reservation(
+                session_id=ds.id, resource_id=ds.room_id, time_range=_build_tsrange_str(n_start_dt, n_room_end),
+                reservation_type="ROOM", is_demo=ds.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+            ))
+            db.add(Reservation(
+                session_id=ds.id, resource_id=ds.therapist_id, time_range=_build_tsrange_str(n_start_dt, n_ther_end),
+                reservation_type="THERAPIST", is_demo=ds.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+            ))
+            db.add(Reservation(
+                session_id=ds.id, resource_id=None, patient_uhid=ds.course.patient_uhid,
+                time_range=_build_tsrange_str(n_start_dt, n_ther_end),
+                reservation_type="PATIENT", is_demo=ds.is_demo, created_by=user_id, created_device=device_id, updated_by=user_id,
+            ))
+
+        ds_pat = db.scalars(select(Patient).where(Patient.uhid == ds.course.patient_uhid)).first()
+        phone_val = "0000000000"
+        if ds_pat and hasattr(ds_pat, "contacts") and ds_pat.contacts:
+            phone_val = getattr(ds_pat.contacts[0], "phone", None) or "0000000000"
+        db.add(PatientInformTask(
+            session_id=ds.id,
+            patient_uhid=ds.course.patient_uhid,
+            reason_type="DELAY",
+            old_time_desc=f"{ds.session_date.strftime('%d-%b')} {old_start_str} ({old_room_name})",
+            new_time_desc=f"{ds.session_date.strftime('%d-%b')} {ds.start_time.strftime('%H:%M')} ({spare_room.name if spare_room else old_room_name})",
+            explanation=msg,
+            phone_number=phone_val,
+            patient_name=(ds_pat.full_name if ds_pat else ds.course.patient_uhid),
+            primary_language=(ds_pat.language if ds_pat and ds_pat.language else "en"),
+            status="TO_CALL",
+            due_by=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30),
+            is_demo=ds.is_demo,
+            created_by=user_id,
+            created_device=device_id,
+            updated_by=user_id,
+        ))
+        create_patient_notification(
+            db=db,
+            uhid=ds.course.patient_uhid,
+            kind="SCHEDULE_DELAYED",
+            title=f"Schedule Update · {ds_proc.name_en if ds_proc else ds.course.procedure_code}",
+            message=msg,
+            course_id=ds.course_id,
+            session_id=ds.id,
+            user_id=user_id,
+            device_id=device_id,
+        )
+        affected_summary.append({
+            "session_id": str(ds.id),
+            "patient_uhid": ds.course.patient_uhid,
+            "action": action_taken,
+            "old_start": old_start_str,
+            "new_start": ds.start_time.strftime("%H:%M"),
+            "room_id": str(ds.room_id),
+            "message": msg,
+        })
+
+    db.commit()
+    return {
+        "status": "SUCCESS",
+        "session_id": str(ses.id),
+        "delay_minutes": ses.delay_minutes,
+        "bath_extended_minutes": getattr(ses, "bath_extended_minutes", 0) or 0,
+        "new_room_occupied_until": ses_room_end_dt.strftime("%H:%M"),
+        "cleaning_preserved_minutes": c_mins,
+        "affected_downstream": affected_summary,
+    }
 
 
 # ==============================================================================

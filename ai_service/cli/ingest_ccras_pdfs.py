@@ -36,28 +36,32 @@ CCRAS_DOCS = [
 ]
 
 
-def verify_ollama_embeddings_ready() -> None:
-    """Refuse real PDF ingestion if local 1024-dim Ollama embeddings are unreachable."""
-    ollama_url = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-    embed_model = os.environ.get("OLLAMA_EMBED_MODEL", "qwen3-embedding:0.6b")
+def verify_ai_service_embeddings_ready() -> None:
+    """Refuse real PDF ingestion if self-trained 1024-dim PyTorch BiEncoder in ai_service is unreachable."""
+    ai_url = os.environ.get("AI_SERVICE_URL", "http://127.0.0.1:8100").rstrip("/")
     try:
         r = httpx.post(
-            f"{ollama_url}/api/embeddings",
-            json={"model": embed_model, "prompt": "AyurSutra embedding readiness check"},
-            timeout=5.0,
+            f"{ai_url}/rag/embed",
+            json={"texts": ["AyurSutra from-scratch embedding readiness check"]},
+            timeout=15.0,
         )
         if r.status_code != 200:
-            raise RuntimeError(f"Ollama returned HTTP {r.status_code}: {r.text[:200]}")
-        vec = r.json().get("embedding") or []
+            raise RuntimeError(f"ai_service returned HTTP {r.status_code}: {r.text[:200]}")
+        vecs = r.json().get("embeddings") or []
+        vec = vecs[0] if vecs else []
         if len(vec) != EMBEDDING_DIM:
             raise RuntimeError(
-                f"Embedding model '{embed_model}' returned dim={len(vec)}, expected {EMBEDDING_DIM}."
+                f"ai_service /rag/embed returned dim={len(vec)}, expected {EMBEDDING_DIM}."
             )
     except Exception as exc:
         raise RuntimeError(
-            f"Real PDF ingestion refused: local Ollama ({ollama_url}, model={embed_model}) is unreachable or invalid ({exc}). "
-            "Start Ollama and pull qwen3-embedding:0.6b, or pass --allow-hash-fallback for automated tests only."
+            f"Real PDF ingestion refused: ai_service ({ai_url}/rag/embed) is unreachable or invalid ({exc}). "
+            "Start ayursutra-ai (port 8100) with trained rag_from_scratch_v1 bundle, or pass --allow-hash-fallback for tests."
         ) from exc
+
+
+# Backwards-compatible alias
+verify_ollama_embeddings_ready = verify_ai_service_embeddings_ready
 
 
 def ingest_ccras_directory(
@@ -193,7 +197,11 @@ def ingest_faq_directory(
         if not text:
             continue
         first_line = next((ln.lstrip("# ").strip() for ln in text.splitlines() if ln.strip()), faq_path.stem)
-        title = f"Patient Guide: {first_line}"[:180]
+        title = (
+            first_line[:180]
+            if first_line.lower().startswith("patient guide")
+            else f"Patient Guide: {first_line}"[:180]
+        )
         if status_target == "ACTIVE":
             existing_ai = db.scalars(
                 select(AiDocument).where(
@@ -248,7 +256,7 @@ def ingest_faq_directory(
                 language="en",
                 version="1.0",
                 approved_by=approved_by or user_id,
-                section_title=first_line[:120],
+                section_title=None,
                 is_demo=False,
                 user_id=user_id,
                 device_id=device_id,
@@ -273,17 +281,29 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs or Patient FAQ docs into AyurSutra Model 2 (1024-dim)")
     parser.add_argument("--pdf-dir", default=Path("datasets/model2_rag_docs"), type=Path)
     parser.add_argument("--faq-dir", default=Path("datasets/patient_faq_docs"), type=Path)
-    parser.add_argument("--corpus-type", choices=["CLINICAL", "PATIENT_FAQ"], default="CLINICAL")
+    parser.add_argument("--corpus-type", choices=["CLINICAL", "PATIENT_FAQ", "WEBSITE_GUIDE"], default="CLINICAL")
     parser.add_argument("--approved-by", default=None, help="Approver staff ID; if omitted, stages as DRAFT")
     parser.add_argument(
         "--allow-hash-fallback",
         action="store_true",
-        help="Allow deterministic hash fallback when Ollama is unreachable (for automated tests only)",
+        help="Allow deterministic hash fallback when ai_service is unreachable (for automated tests only)",
     )
     args = parser.parse_args()
 
     with SyncSessionLocal() as db:
         try:
+            if args.corpus_type == "WEBSITE_GUIDE":
+                from backend.app.services.hospital_knowledge_sync import sync_website_knowledge_document
+
+                if not args.allow_hash_fallback:
+                    verify_ai_service_embeddings_ready()
+                doc = sync_website_knowledge_document(
+                    db,
+                    approved_by=args.approved_by or "admin",
+                    use_model_embeddings=not args.allow_hash_fallback,
+                )
+                print(f"WEBSITE_GUIDE synced: id={doc.id} title={doc.title!r} chunks={len(doc.chunks)}")
+                return 0
             if args.corpus_type == "PATIENT_FAQ":
                 res = ingest_faq_directory(
                     db,

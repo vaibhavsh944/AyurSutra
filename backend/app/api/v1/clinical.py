@@ -7,6 +7,7 @@ PRD Section 5.1, Section 5.2 & Section 11:
 - Phone masking helper exposes full phone only to roles with patient:view_full_phone (RECEPTION).
 """
 
+from datetime import date
 from typing import Annotated, Any
 
 from backend.app.api.deps import get_sync_db, require_permission
@@ -641,6 +642,8 @@ def get_consultation_endpoint(
                 "medicine_or_oil_text": pl.medicine_or_oil_text,
                 "special_instructions": pl.special_instructions,
                 "needs_ground_floor": pl.needs_ground_floor,
+                "custom_duration_minutes": getattr(pl, "custom_duration_minutes", None),
+                "preferred_slot_time": pl.preferred_slot_time.strftime("%H:%M") if getattr(pl, "preferred_slot_time", None) else None,
                 "status": pl.status,
             }
             for pl in consult.plans
@@ -1355,7 +1358,7 @@ def evaluate_consultation_prakriti(
     missing_count = max(0, 21 - answered_known)
 
     if model_status == "SHADOW":
-        pred_dosha = str(result.get("leading_dosha") or "VATA").upper()[:32]
+        pred_dosha = str(result.get("leading_dosha") or "UNCERTAIN").upper()[:32]
         shadow = ShadowResult(
             model_name=model.name if model else "prakriti_ann",
             model_version=model_version,
@@ -1462,6 +1465,24 @@ def evaluate_consultation_prakriti(
             "trait": {"V": "Vata", "P": "Pitta", "K": "Kapha"}.get(code, "Not Answered"),
         })
 
+    clinical_cautions: list[str] = []
+    if payload.acute_illness:
+        clinical_cautions.append(
+            "Acute illness flagged at intake: responses may reflect acute Vikriti (imbalance) rather than baseline Janma Prakriti. Physician examination is mandatory."
+        )
+    if payload.who_answered != "PATIENT":
+        clinical_cautions.append(
+            f"Questionnaire completed by {payload.who_answered} rather than directly by the patient; verify subjective habits clinically."
+        )
+    if answered_known < 15:
+        clinical_cautions.append(
+            f"Incomplete questionnaire ({answered_known}/21 answered; minimum 15 required for reliable AI classification)."
+        )
+    if result.get("degraded_mode"):
+        clinical_cautions.append(
+            "Neural network service was offline; heuristic fallback output is conservative advisory only."
+        )
+
     return {
         "assessment_id": assessment_id,
         "visit_id": str(visit.id),
@@ -1481,10 +1502,36 @@ def evaluate_consultation_prakriti(
         "kapha_prob": result.get("kapha_prob", 0.0),
         "top_contributing_questions": result.get("top_contributing_questions", []),
         "abstention_message": result.get("abstention_message"),
+        "abstained": bool(result.get("abstained") or result.get("abstention_message")),
+        "answered_count": answered_known,
+        "degraded_mode": bool(result.get("degraded_mode", False)),
+        "clinical_cautions": clinical_cautions,
         "trait_counts": trait_counts,
         "question_breakdown": breakdown,
         "doctor_first": doctor_first,
     }
+
+
+@router.get("/panchakarma/availability", summary="Live 6-room Panchakarma capacity, timings & open slots for Doctor assignment")
+def get_doctor_panchakarma_availability(
+    procedure_code: str = "ABHYANGA",
+    target_date: date | None = None,
+    duration_minutes: int | None = None,
+    patient_uhid: str | None = None,
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("clinical:view", "course:view")),
+    db: Session = Depends(get_sync_db),
+) -> dict[str, Any]:
+    from backend.app.services.scheduler_service import generate_bookable_slots
+
+    t_date = target_date or date.today()
+    return generate_bookable_slots(
+        db=db,
+        target_date=t_date,
+        procedure_code=procedure_code,
+        duration_minutes=duration_minutes,
+        patient_uhid=patient_uhid,
+        step_minutes=10,
+    )
 
 
 @router.get("/panchakarma/courses", summary="List Panchakarma therapy courses and sitting progress for Doctor Progress Dashboard")

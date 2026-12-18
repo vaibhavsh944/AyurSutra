@@ -21,20 +21,24 @@ from backend.app.schemas.floor import (
     BoardTileItem,
     CloseoutCheckResponse,
     CloseoutSubmitRequest,
+    ExtendBathRequest,
     OfflineSyncBatch,
     PrecheckRequest,
     PrecheckResponse,
     ProcedureConsentCreate,
     SessionEventCreate,
+    TherapistProgressUpdateRequest,
 )
 from backend.app.services.floor_service import (
     commit_closeout,
     doctor_review_adverse_event,
+    evaluate_floor_lifecycle_notifications,
     get_live_board_tiles,
     perform_precheck,
     raise_adverse_event,
     record_procedure_consent,
     record_session_tap,
+    record_therapist_session_progress,
     run_closeout_check,
 )
 from backend.app.services.print_service import execute_print
@@ -66,6 +70,11 @@ def precheck_session(
         notes=req.notes,
         user_id=user.user_id,
         device_id=device.id or x_device_id,
+        arrival_bp_sys=req.arrival_bp_sys,
+        arrival_bp_dia=req.arrival_bp_dia,
+        arrival_pulse=req.arrival_pulse,
+        arrival_temp_c=req.arrival_temp_c,
+        auto_confirm_consent=req.auto_confirm_consent,
     )
 
 
@@ -124,6 +133,54 @@ def session_tap(
         "session_status": updated_session.status,
         "event_type": req.event_type,
     }
+
+
+@router.post("/sessions/{session_id}/extend-bath")
+def extend_session_bath(
+    session_id: uuid.UUID,
+    req: ExtendBathRequest,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    """Therapist reports patient taking extended bath; preserves 10m cleaning & shifts/transfers colliding downstream slots."""
+    from backend.app.services.depth_scheduler_service import cascade_room_overrun
+
+    user, device, _ = auth
+    dev_id = device.id if device else x_device_id
+    return cascade_room_overrun(
+        db=db,
+        session_id=session_id,
+        extra_minutes=req.extra_minutes,
+        reason=req.reason,
+        is_bath_overrun=True,
+        apply_downstream=True,
+        user_id=user.user_id,
+        device_id=dev_id,
+    )
+
+
+@router.post("/sessions/{session_id}/progress")
+def update_session_progress(
+    session_id: uuid.UUID,
+    req: TherapistProgressUpdateRequest,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    """Therapist records sitting progress notes and patient 'What To Do Next' guidance."""
+    user, device, _ = auth
+    dev_id = device.id if device else x_device_id
+    return record_therapist_session_progress(
+        db=db,
+        session_id=session_id,
+        progress_rating=req.progress_rating,
+        therapist_progress_notes=req.therapist_progress_notes,
+        patient_next_step=req.patient_next_step,
+        actual_bath_minutes=req.actual_bath_minutes,
+        user_id=user.user_id,
+        device_id=dev_id,
+    )
 
 
 @router.post("/sessions/{session_id}/adverse-events", response_model=AdverseEventResponse)
@@ -204,6 +261,7 @@ def get_board(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("board:view")),
 ) -> list[BoardTileItem]:
     """Read-only wall screen board at /board. Zero-PII: Token and first name only (PRD Section 9.4)."""
+    evaluate_floor_lifecycle_notifications(db)
     return get_live_board_tiles(db)
 
 

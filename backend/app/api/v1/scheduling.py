@@ -7,6 +7,7 @@ import uuid
 from typing import Any
 
 from backend.app.api.deps import get_sync_db, require_permission
+from backend.app.models.depth_scheduling import DoctorAlert, StaffNotification
 from backend.app.models.device import Device
 from backend.app.models.login_session import LoginSession
 from backend.app.models.patient import Patient
@@ -14,6 +15,7 @@ from backend.app.models.procedure import Plan, Procedure
 from backend.app.models.scheduling import (
     Course,
     PatientAvailability,
+    Reservation,
     RescheduleRequest,
     Resource,
     RoomMaintenance,
@@ -22,25 +24,47 @@ from backend.app.models.scheduling import (
 )
 from backend.app.models.user import AppUser
 from backend.app.services.audit import sync_log_event
+from backend.app.services.floor_service import (
+    evaluate_floor_lifecycle_notifications,
+    queue_next_patient_for_room,
+)
 from backend.app.services.scheduler_service import _to_ist_datetime, check_session_constraints
 from pydantic import BaseModel, Field
 from backend.app.schemas.scheduling import (
     AcceptCourseRequest,
+    CourseDurationUpdate,
+    CoursePlanConfigUpdate,
     CourseProposalResponse,
     EditSessionRequest,
     FeasibleSlotItem,
+    HospitalTimingsConfig,
+    HospitalTimingsUpdate,
     NeedsSchedulingItem,
     ProposedSessionItem,
+    QueueNextPatientRequest,
+    SessionDurationUpdate,
+    StaffNotificationItem,
 )
 from backend.app.services.print_service import execute_print
 from backend.app.services.scheduler_service import (
+    _build_tsrange_str,
     accept_course_and_reserve,
     create_or_get_course_proposal,
+    create_patient_notification,
     edit_single_session,
+    get_active_patient_availability,
     get_feasible_slots_for_session,
+    list_matching_dates_for_availability,
+    realign_course_sessions_to_availability,
+    resolve_hospital_timing_config,
+    resolve_session_timings,
+    serialize_patient_availability,
+    session_fits_patient_availability,
+    sync_patient_availability_impact,
+    today_ist,
 )
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/scheduling", tags=["scheduling"])
@@ -62,24 +86,21 @@ def list_needs_scheduling(
     ).all()
 
     docs = {u.user_id: u.name for u in db.scalars(select(AppUser)).all()}
+    today_d = today_ist()
     items: list[NeedsSchedulingItem] = []
     for c in courses:
         pat = db.scalars(select(Patient).where(Patient.uhid == c.patient_uhid)).first()
         proc = db.scalars(select(Procedure).where(Procedure.code == c.procedure_code)).first()
-        avail = db.scalars(
-            select(PatientAvailability)
-            .where(PatientAvailability.patient_uhid == c.patient_uhid, PatientAvailability.voided_at.is_(None))
-            .order_by(PatientAvailability.created_at.desc())
-        ).first()
-        avail_dict = None
-        if avail:
-            avail_dict = {
-                "available_days": avail.available_days,
-                "preferred_start_time": avail.preferred_start_time.strftime("%H:%M"),
-                "preferred_end_time": avail.preferred_end_time.strftime("%H:%M"),
-                "blocked_dates": avail.blocked_dates,
-                "notes": avail.notes,
-            }
+        avail = get_active_patient_availability(db, c.patient_uhid)
+        avail_dict = serialize_patient_availability(avail)
+        matching_preview = list_matching_dates_for_availability(avail, from_date=today_d, count=6) if avail else []
+        t_dur, b_dur, _ = resolve_session_timings(db, proc, c) if proc else (30, 10, 10)
+        conflicts_cnt = 0
+        for s in c.sessions:
+            if s.status in ("PROPOSED", "SCHEDULED") and s.session_date >= today_d and s.voided_at is None:
+                ok_fit, _ = session_fits_patient_availability(s.session_date, s.start_time, t_dur + b_dur, avail)
+                if not ok_fit:
+                    conflicts_cnt += 1
         items.append(
             NeedsSchedulingItem(
                 course_id=c.course_id,
@@ -90,6 +111,7 @@ def list_needs_scheduling(
                 procedure_code=c.procedure_code,
                 procedure_name=proc.name_en if proc else c.procedure_code,
                 total_sittings=c.total_sittings,
+                doctor_ordered_sittings=getattr(c, "doctor_ordered_sittings", None),
                 created_at=c.created_at,
                 doctor_name=docs.get(c.doctor_id, c.doctor_id) if getattr(c, "doctor_id", None) else None,
                 priority=getattr(c, "priority", "ROUTINE") or "ROUTINE",
@@ -103,10 +125,270 @@ def list_needs_scheduling(
                 scheduling_mode=getattr(c, "scheduling_mode", "EARLIEST_COMPATIBLE") or "EARLIEST_COMPATIBLE",
                 preferred_therapist_id=getattr(c, "preferred_therapist_id", None),
                 depends_on_course_id=getattr(c, "depends_on_course_id", None),
+                booking_source=getattr(c, "booking_source", "DOCTOR_ORDER") or "DOCTOR_ORDER",
+                custom_duration_minutes=getattr(c, "custom_duration_minutes", None),
+                custom_bath_minutes=getattr(c, "custom_bath_minutes", None),
+                effective_duration_minutes=t_dur,
+                availability_sync_status=getattr(c, "availability_sync_status", "SYNCED") or "SYNCED",
+                availability_synced_at=getattr(c, "availability_synced_at", None),
+                conflicting_scheduled_count=conflicts_cnt,
+                matching_dates_preview=matching_preview,
                 patient_availability=avail_dict,
             )
         )
     return items
+
+
+@router.get("/hospital-timings", response_model=HospitalTimingsConfig, summary="Get hospital operating hours, break & default therapy/cleaning durations")
+def get_hospital_timings_endpoint(
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> HospitalTimingsConfig:
+    cfg = resolve_hospital_timing_config(db)
+    return HospitalTimingsConfig(
+        open_time=cfg["open_time"].strftime("%H:%M"),
+        break_start=cfg["break_start"].strftime("%H:%M") if cfg["break_start"] else "NONE",
+        break_end=cfg["break_end"].strftime("%H:%M") if cfg["break_end"] else "NONE",
+        close_time=cfg["close_time"].strftime("%H:%M"),
+        default_duration_minutes=cfg["default_duration_minutes"],
+        fixed_cleaning_minutes=cfg["fixed_cleaning_minutes"],
+        default_bath_minutes=cfg["default_bath_minutes"],
+    )
+
+
+@router.put("/hospital-timings", response_model=HospitalTimingsConfig, summary="Supervisor updates hospital open/break/close timings & base therapy duration")
+def update_hospital_timings_endpoint(
+    payload: HospitalTimingsUpdate,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:edit", "roster:manage")),
+) -> HospitalTimingsConfig:
+    from backend.app.models.setting import Setting
+
+    user, device, _ = auth
+    cfg = resolve_hospital_timing_config(db)
+
+    def _parse_time_field(raw: str | None, name: str) -> datetime.time | None:
+        if raw is None:
+            return None
+        s = raw.strip()
+        if s.upper() in ("NONE", "OFF", ""):
+            return None
+        try:
+            parts = s.split(":")
+            return datetime.time(int(parts[0]), int(parts[1]))
+        except Exception:
+            raise HTTPException(status_code=400, detail=f"Invalid {name} time '{raw}'. Use HH:MM format.")
+
+    new_open = _parse_time_field(payload.open_time, "open_time") if payload.open_time is not None else cfg["open_time"]
+    new_close = _parse_time_field(payload.close_time, "close_time") if payload.close_time is not None else cfg["close_time"]
+    if payload.break_start is not None:
+        new_bs = _parse_time_field(payload.break_start, "break_start")
+    else:
+        new_bs = cfg["break_start"]
+    if payload.break_end is not None:
+        new_be = _parse_time_field(payload.break_end, "break_end")
+    else:
+        new_be = cfg["break_end"]
+
+    if not new_open or not new_close or new_open >= new_close:
+        raise HTTPException(status_code=400, detail="Hospital opening time must be before closing time.")
+    if new_bs and new_be:
+        if new_bs >= new_be:
+            raise HTTPException(status_code=400, detail="Break start time must be before break end time.")
+        if new_bs <= new_open or new_be >= new_close:
+            raise HTTPException(status_code=400, detail="Break window must fall inside hospital operating hours.")
+
+    updates: dict[str, str] = {}
+    if payload.open_time is not None:
+        updates["hospital.open_time"] = new_open.strftime("%H:%M")
+    if payload.close_time is not None:
+        updates["hospital.close_time"] = new_close.strftime("%H:%M")
+    if payload.break_start is not None:
+        updates["hospital.break_start"] = new_bs.strftime("%H:%M") if new_bs else "NONE"
+    if payload.break_end is not None:
+        updates["hospital.break_end"] = new_be.strftime("%H:%M") if new_be else "NONE"
+    if payload.default_duration_minutes is not None:
+        updates["panchakarma.default_duration_minutes"] = str(payload.default_duration_minutes)
+    if payload.default_bath_minutes is not None:
+        updates["panchakarma.default_bath_minutes"] = str(payload.default_bath_minutes)
+
+    for k, v in updates.items():
+        row = db.scalars(select(Setting).where(Setting.key == k)).first()
+        if row:
+            row.value = v
+            row.status = "USER_SET"
+            row.updated_by = user.user_id
+        else:
+            db.add(Setting(key=k, value=v, default_value=v, status="USER_SET", created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+
+    sync_log_event(
+        session=db,
+        entity_type="setting",
+        entity_id="hospital_timings",
+        action="SUPERVISOR_TIMINGS_UPDATED",
+        user_id=user.user_id,
+        device_id=device.id,
+        new_value=updates,
+        source="live",
+    )
+    db.commit()
+    return get_hospital_timings_endpoint(db=db, auth=auth)
+
+
+@router.put("/courses/{course_id}/duration", summary="Supervisor manually sets therapy/bath duration for a course")
+def update_course_duration(
+    course_id: str,
+    payload: CourseDurationUpdate,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:edit")),
+) -> dict[str, Any]:
+    from sqlalchemy import delete
+    from backend.app.models.scheduling import Reservation
+
+    user, device, _ = auth
+    course = db.scalars(select(Course).where(Course.course_id == course_id, Course.voided_at.is_(None))).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found.")
+    proc = db.scalars(select(Procedure).where(Procedure.code == course.procedure_code)).first()
+    if not proc:
+        raise HTTPException(status_code=404, detail="Procedure not found.")
+
+    course.custom_duration_minutes = payload.custom_duration_minutes
+    if payload.custom_bath_minutes is not None:
+        course.custom_bath_minutes = payload.custom_bath_minutes
+    if payload.notes:
+        course.supervisor_notes = payload.notes
+    course.updated_by = user.user_id
+
+    updated_sessions: list[str] = []
+    skipped_conflicts: list[str] = []
+
+    for ses in course.sessions:
+        if ses.status not in ("PROPOSED", "SCHEDULED") or ses.voided_at is not None:
+            continue
+        t_mins, b_mins, c_mins = resolve_session_timings(
+            db, proc, course, None, duration_override=payload.custom_duration_minutes, bath_override=payload.custom_bath_minutes
+        )
+        checks, new_end_t = check_session_constraints(
+            db=db,
+            patient_uhid=course.patient_uhid,
+            procedure_code=course.procedure_code,
+            session_date=ses.session_date,
+            start_time=ses.start_time,
+            room_id=ses.room_id,
+            therapist_id=ses.therapist_id,
+            equipment_id=ses.equipment_id,
+            exclude_session_id=ses.id,
+            duration_minutes_override=t_mins,
+            bath_minutes_override=b_mins,
+            ignore_patient_pref_window=True,
+        )
+        if not checks.all_passed:
+            skipped_conflicts.append(f"Sitting #{ses.sitting_number}: {'; '.join(checks.reasons)}")
+            continue
+
+        ses.planned_duration_minutes = t_mins
+        ses.planned_bath_minutes = b_mins
+        ses.planned_cleaning_minutes = c_mins
+        ses.end_time = new_end_t
+        ses.is_changed = True
+        ses.version += 1
+        ses.updated_by = user.user_id
+
+        if ses.status == "SCHEDULED":
+            db.execute(delete(Reservation).where(Reservation.session_id == ses.id))
+            db.flush()
+            start_dt = _to_ist_datetime(ses.session_date, ses.start_time)
+            end_dt = start_dt + datetime.timedelta(minutes=t_mins)
+            room = db.get(Resource, ses.room_id)
+            eff_clean = max(c_mins, getattr(room, "cleaning_buffer_minutes", c_mins) or c_mins)
+            room_end_dt = start_dt + datetime.timedelta(minutes=t_mins + b_mins + eff_clean)
+            db.add(Reservation(session_id=ses.id, resource_id=ses.room_id, time_range=_build_tsrange_str(start_dt, room_end_dt), reservation_type="ROOM", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+            db.add(Reservation(session_id=ses.id, resource_id=ses.therapist_id, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="THERAPIST", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+            db.add(Reservation(session_id=ses.id, patient_uhid=course.patient_uhid, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="PATIENT", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+        updated_sessions.append(str(ses.id))
+
+    if skipped_conflicts and not updated_sessions and any(s.status == "SCHEDULED" for s in course.sessions):
+        db.rollback()
+        raise HTTPException(status_code=409, detail="; ".join(skipped_conflicts))
+
+    db.commit()
+    return {
+        "course_id": course.course_id,
+        "custom_duration_minutes": course.custom_duration_minutes,
+        "updated_sessions": updated_sessions,
+        "conflicts": skipped_conflicts,
+    }
+
+
+@router.patch("/sessions/{session_id}/duration", summary="Supervisor manually adjusts one sitting's duration")
+def update_single_session_duration(
+    session_id: uuid.UUID,
+    payload: SessionDurationUpdate,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:edit")),
+) -> dict[str, Any]:
+    from sqlalchemy import delete
+    from backend.app.models.scheduling import Reservation
+
+    user, device, _ = auth
+    ses = db.get(SchedSession, session_id)
+    if not ses or ses.voided_at is not None:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    if ses.status not in ("PROPOSED", "SCHEDULED", "ARRIVED"):
+        raise HTTPException(status_code=400, detail=f"Cannot change planned duration in status '{ses.status}'.")
+
+    course = ses.course
+    proc = db.scalars(select(Procedure).where(Procedure.code == course.procedure_code)).first()
+    t_mins, b_mins, c_mins = resolve_session_timings(
+        db, proc, course, ses, duration_override=payload.planned_duration_minutes, bath_override=payload.planned_bath_minutes
+    )
+    checks, new_end_t = check_session_constraints(
+        db=db,
+        patient_uhid=course.patient_uhid,
+        procedure_code=course.procedure_code,
+        session_date=ses.session_date,
+        start_time=ses.start_time,
+        room_id=ses.room_id,
+        therapist_id=ses.therapist_id,
+        equipment_id=ses.equipment_id,
+        exclude_session_id=ses.id,
+        duration_minutes_override=t_mins,
+        bath_minutes_override=b_mins,
+        ignore_patient_pref_window=True,
+    )
+    if not checks.all_passed:
+        raise HTTPException(status_code=409, detail="; ".join(checks.reasons))
+
+    ses.planned_duration_minutes = t_mins
+    ses.planned_bath_minutes = b_mins
+    ses.planned_cleaning_minutes = c_mins
+    ses.end_time = new_end_t
+    ses.is_changed = True
+    ses.version += 1
+    ses.updated_by = user.user_id
+
+    if ses.status != "PROPOSED":
+        db.execute(delete(Reservation).where(Reservation.session_id == ses.id))
+        db.flush()
+        start_dt = _to_ist_datetime(ses.session_date, ses.start_time)
+        end_dt = start_dt + datetime.timedelta(minutes=t_mins)
+        room = db.get(Resource, ses.room_id)
+        eff_clean = max(c_mins, getattr(room, "cleaning_buffer_minutes", c_mins) or c_mins)
+        room_end_dt = start_dt + datetime.timedelta(minutes=t_mins + b_mins + eff_clean)
+        db.add(Reservation(session_id=ses.id, resource_id=ses.room_id, time_range=_build_tsrange_str(start_dt, room_end_dt), reservation_type="ROOM", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+        db.add(Reservation(session_id=ses.id, resource_id=ses.therapist_id, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="THERAPIST", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+        db.add(Reservation(session_id=ses.id, patient_uhid=course.patient_uhid, time_range=_build_tsrange_str(start_dt, end_dt), reservation_type="PATIENT", is_demo=ses.is_demo, created_by=user.user_id, created_device=device.id, updated_by=user.user_id))
+
+    db.commit()
+    return {
+        "session_id": str(ses.id),
+        "planned_duration_minutes": ses.planned_duration_minutes,
+        "planned_bath_minutes": ses.planned_bath_minutes,
+        "planned_cleaning_minutes": ses.planned_cleaning_minutes,
+        "start_time": ses.start_time.strftime("%H:%M"),
+        "end_time": ses.end_time.strftime("%H:%M"),
+    }
 
 
 @router.get("/procedures", summary="List Panchakarma procedure master specifications")
@@ -121,6 +403,8 @@ def list_panchakarma_procedures(
             "name_en": p.name_en,
             "room_type_needed": p.room_type_needed,
             "standard_duration_minutes": p.standard_duration_minutes,
+            "default_bath_minutes": getattr(p, "default_bath_minutes", 10),
+            "allow_direct_booking": getattr(p, "allow_direct_booking", True),
             "prep_buffer_minutes": getattr(p, "prep_buffer_minutes", 10),
             "requires_attached_washroom": getattr(p, "requires_attached_washroom", False),
             "depends_on_procedure_code": getattr(p, "depends_on_procedure_code", None),
@@ -203,10 +487,11 @@ def create_direct_course(
 @router.get("/courses/{course_id}/proposal", response_model=CourseProposalResponse)
 def get_course_proposal(
     course_id: str,
+    force_regenerate: bool = Query(False),
     db: Session = Depends(get_sync_db),
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
 ) -> CourseProposalResponse:
-    """Retrieve proposal for a course with six constraint check marks for each sitting (PRD Section 8.3 #3)."""
+    """Retrieve proposal for a course with six constraint check marks, auto-refreshing if availability changed."""
     user, device, _ = auth
     course = db.scalars(select(Course).where(Course.course_id == course_id)).first()
     if not course:
@@ -222,7 +507,167 @@ def get_course_proposal(
         user_id=user.user_id,
         device_id=device.id,
         course_id=course.course_id,
+        force_regenerate=force_regenerate,
+        raise_on_empty=False,
     )
+
+
+@router.put("/courses/{course_id}/plan-config", response_model=CourseProposalResponse, summary="Supervisor decides sittings, cadence, start date & duration based on patient availability")
+def update_course_plan_config(
+    course_id: str,
+    payload: CoursePlanConfigUpdate,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:edit")),
+) -> CourseProposalResponse:
+    user, device, _ = auth
+    course = db.scalars(select(Course).where(Course.course_id == course_id, Course.voided_at.is_(None))).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found.")
+    if course.status in ("COMPLETED", "CANCELLED"):
+        raise HTTPException(status_code=400, detail=f"Cannot adjust course plan in status '{course.status}'.")
+
+    old_sittings = course.total_sittings
+    if payload.total_sittings is not None and payload.total_sittings != old_sittings:
+        if getattr(course, "doctor_ordered_sittings", None) is None:
+            course.doctor_ordered_sittings = old_sittings
+        course.total_sittings = payload.total_sittings
+        if course.doctor_id:
+            db.add(
+                DoctorAlert(
+                    doctor_id=course.doctor_id,
+                    patient_uhid=course.patient_uhid,
+                    course_id=course.id,
+                    alert_type="PLAN_MODIFIED_BY_SUPERVISOR",
+                    message=(
+                        f"Panchakarma Supervisor adjusted {course.course_id} ({course.procedure_code}) sittings "
+                        f"from {old_sittings} to {payload.total_sittings} based on patient availability."
+                    ),
+                    status="OPEN",
+                    is_demo=course.is_demo,
+                    created_by=user.user_id,
+                    created_device=device.id,
+                    updated_by=user.user_id,
+                )
+            )
+    if payload.frequency is not None:
+        freq_u = payload.frequency.strip().upper()
+        if freq_u not in ("DAILY", "ALTERNATE_DAY", "WEEKLY", "AVAILABLE_DAYS"):
+            raise HTTPException(status_code=400, detail="Frequency must be DAILY, ALTERNATE_DAY, WEEKLY, or AVAILABLE_DAYS.")
+        course.frequency = freq_u
+    if payload.preferred_start_date is not None:
+        course.preferred_start_date = payload.preferred_start_date
+    if payload.preferred_window is not None:
+        course.preferred_window = payload.preferred_window.strip().upper()
+    if payload.custom_duration_minutes is not None:
+        course.custom_duration_minutes = payload.custom_duration_minutes
+    if payload.custom_bath_minutes is not None:
+        course.custom_bath_minutes = payload.custom_bath_minutes
+    if payload.preferred_therapist_id is not None:
+        course.preferred_therapist_id = payload.preferred_therapist_id
+    if payload.supervisor_notes is not None:
+        course.supervisor_notes = payload.supervisor_notes.strip() or None
+    course.updated_by = user.user_id
+
+    # Wipe unreserved PROPOSED sessions so new sittings & cadence take effect strictly
+    proposed_ids = [s.id for s in course.sessions if s.status == "PROPOSED" and s.voided_at is None]
+    if proposed_ids:
+        db.execute(delete(Reservation).where(Reservation.session_id.in_(proposed_ids)))
+        for s in list(course.sessions):
+            if s.id in proposed_ids:
+                db.delete(s)
+        db.flush()
+        db.expire(course, ["sessions"])
+
+    sync_log_event(
+        session=db,
+        entity_type="course",
+        entity_id=course.course_id,
+        action="SUPERVISOR_COURSE_PLAN_CONFIGURED",
+        user_id=user.user_id,
+        device_id=device.id,
+        new_value={
+            "total_sittings": course.total_sittings,
+            "frequency": course.frequency,
+            "preferred_start_date": course.preferred_start_date.isoformat() if course.preferred_start_date else None,
+            "custom_duration_minutes": course.custom_duration_minutes,
+        },
+        source="live",
+    )
+    db.commit()
+
+    proposal = create_or_get_course_proposal(
+        db=db,
+        patient_uhid=course.patient_uhid,
+        procedure_code=course.procedure_code,
+        total_sittings=course.total_sittings,
+        consultation_id=course.consultation_id,
+        plan_id=course.plan_id,
+        user_id=user.user_id,
+        device_id=device.id,
+        course_id=course.course_id,
+        force_regenerate=True,
+        raise_on_empty=False,
+    )
+
+    if proposal.sessions:
+        dates_preview = ", ".join(f"{s.session_date.isoformat()} ({s.weekday})" for s in proposal.sessions[:3])
+        create_patient_notification(
+            db=db,
+            uhid=course.patient_uhid,
+            kind="PROPOSAL_UPDATED",
+            title=f"Sitting Plan Updated ({len(proposal.sessions)}/{course.total_sittings} Sittings)",
+            message=(
+                f"Supervisor scheduled {proposal.procedure_name} across your available dates: {dates_preview}"
+                + ("…" if len(proposal.sessions) > 3 else ".")
+            ),
+            course_id=course.id,
+            user_id=user.user_id,
+            device_id=device.id,
+        )
+        db.commit()
+
+    return proposal
+
+
+@router.post("/courses/{course_id}/realign-availability", summary="Realign future conflicting SCHEDULED sittings to updated patient availability")
+def realign_course_availability_endpoint(
+    course_id: str,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:move", "schedule:edit")),
+    x_device_id: str = Header("supervisor_console", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    user, device, _ = auth
+    return realign_course_sessions_to_availability(
+        db=db,
+        course_id=course_id,
+        user_id=user.user_id,
+        device_id=device.id or x_device_id,
+    )
+
+
+@router.get("/patients/{uhid}/matching-dates", summary="Return patient availability & upcoming matching dates for Supervisor slot picker")
+def get_patient_matching_dates(
+    uhid: str,
+    target_date: datetime.date | None = None,
+    count: int = Query(10, ge=1, le=20),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> dict[str, Any]:
+    from backend.app.services.scheduler_service import date_matches_patient_availability
+
+    avail = get_active_patient_availability(db, uhid)
+    matching = list_matching_dates_for_availability(avail, from_date=today_ist(), count=count)
+    date_ok = True
+    mismatch_reason = None
+    if target_date and avail:
+        date_ok, mismatch_reason = date_matches_patient_availability(target_date, avail)
+    return {
+        "patient_uhid": uhid,
+        "availability": serialize_patient_availability(avail),
+        "matching_dates": matching,
+        "target_date_ok": date_ok,
+        "mismatch_reason": mismatch_reason,
+    }
 
 
 @router.post("/sessions/{session_id}/feasible-slots", response_model=list[FeasibleSlotItem])
@@ -436,14 +881,14 @@ def supervisor_cancel_course(
 
 @router.get("/rooms", summary="List Panchakarma therapy rooms with capabilities & maintenance")
 def list_rooms(
+    include_archived: bool = False,
     db: Session = Depends(get_sync_db),
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
 ) -> list[dict[str, Any]]:
-    rooms = db.scalars(
-        select(Resource)
-        .where(Resource.type == "ROOM", Resource.voided_at.is_(None))
-        .order_by(Resource.code)
-    ).all()
+    stmt = select(Resource).where(Resource.type == "ROOM", Resource.voided_at.is_(None))
+    if not include_archived:
+        stmt = stmt.where(Resource.status != "ARCHIVED")
+    rooms = db.scalars(stmt.order_by(Resource.code)).all()
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     maint_rows = db.scalars(
         select(RoomMaintenance).where(
@@ -895,7 +1340,7 @@ def get_patient_availability(
     }
 
 
-@router.put("/patients/{uhid}/availability", summary="Save patient Panchakarma availability preferences")
+@router.put("/patients/{uhid}/availability", summary="Save patient Panchakarma availability preferences & sync courses")
 def upsert_patient_availability(
     uhid: str,
     payload: PatientAvailabilityUpsert,
@@ -903,21 +1348,24 @@ def upsert_patient_availability(
     auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("availability:manage", "schedule:edit")),
 ) -> dict[str, Any]:
     user, device, _ = auth
-    avail = db.scalars(
-        select(PatientAvailability)
-        .where(PatientAvailability.patient_uhid == uhid, PatientAvailability.voided_at.is_(None))
-        .order_by(PatientAvailability.created_at.desc())
-    ).first()
+    clean_days = [d.upper().strip() for d in (payload.available_days or []) if d and d.strip()]
+    if not clean_days:
+        raise HTTPException(status_code=400, detail="Select at least one available day.")
     st = datetime.datetime.strptime(payload.preferred_start_time, "%H:%M").time()
     et = datetime.datetime.strptime(payload.preferred_end_time, "%H:%M").time()
+    if st >= et:
+        raise HTTPException(status_code=400, detail="Preferred Start time must be earlier than Preferred End time.")
+    clean_blocked = sorted({datetime.date.fromisoformat(x.strip()).isoformat() for x in (payload.blocked_dates or []) if x and x.strip()})
+
+    avail = get_active_patient_availability(db, uhid)
     if not avail:
         avail = PatientAvailability(
             patient_uhid=uhid,
             course_id=payload.course_id,
-            available_days=payload.available_days,
+            available_days=clean_days,
             preferred_start_time=st,
             preferred_end_time=et,
-            blocked_dates=payload.blocked_dates,
+            blocked_dates=clean_blocked,
             notes=payload.notes,
             submitted_via="STAFF",
             created_by=user.user_id,
@@ -926,14 +1374,23 @@ def upsert_patient_availability(
         )
         db.add(avail)
     else:
-        avail.available_days = payload.available_days
+        avail.available_days = clean_days
         avail.preferred_start_time = st
         avail.preferred_end_time = et
-        avail.blocked_dates = payload.blocked_dates
+        avail.blocked_dates = clean_blocked
         avail.notes = payload.notes
         avail.updated_by = user.user_id
-    db.commit()
-    return {"patient_uhid": uhid, "status": "SAVED"}
+    db.flush()
+    impact = sync_patient_availability_impact(
+        db=db,
+        patient_uhid=uhid,
+        avail=avail,
+        actor_id=user.user_id,
+        device_id=device.id,
+        notify_patient=True,
+        notify_supervisor=False,
+    )
+    return {"patient_uhid": uhid, "status": "SAVED", **impact}
 
 
 @router.get("/reschedule-requests", summary="List Panchakarma session reschedule requests for Supervisor review")
@@ -1062,5 +1519,171 @@ def review_reschedule_request(
     req_row.reviewed_at = now_utc
     req_row.review_notes = payload.review_notes
     req_row.updated_by = user.user_id
+    create_patient_notification(
+        db=db,
+        uhid=req_row.patient_uhid,
+        kind="RESCHEDULE_DECISION",
+        title=f"Reschedule Approved · Sitting #{ses.sitting_number}",
+        message=f"Sitting #{ses.sitting_number} moved to {new_date.isoformat()} at {new_st.strftime('%H:%M')}.",
+        course_id=ses.course_id,
+        session_id=ses.id,
+        user_id=user.user_id,
+        device_id=device.id,
+    )
+    open_rsch = db.scalars(
+        select(StaffNotification).where(
+            StaffNotification.session_id == ses.id,
+            StaffNotification.kind == "RESCHEDULE_REQUESTED",
+            StaffNotification.resolved_at.is_(None),
+            StaffNotification.voided_at.is_(None),
+        )
+    ).all()
+    for n in open_rsch:
+        n.resolved_at = now_utc
+        n.resolved_by = user.user_id
+        n.is_read = True
     db.commit()
     return {"request_id": req_row.request_id, "status": "APPROVED", "new_date": new_date.isoformat(), "new_start_time": new_st.strftime("%H:%M")}
+
+
+# ==============================================================================
+# Live Supervisor / Staff Notifications & Cleaning Turnover Queue-Next Control
+# ==============================================================================
+
+
+@router.get("/notifications", summary="Run idempotent floor timer sweep & list Staff notifications")
+def list_staff_notifications(
+    role: str = Query("SUPERVISOR"),
+    include_resolved: bool = Query(False),
+    limit: int = Query(40, ge=1, le=100),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> dict[str, Any]:
+    evaluate_floor_lifecycle_notifications(db)
+    role_u = role.strip().upper()
+    stmt = select(StaffNotification).where(
+        StaffNotification.target_role.in_([role_u, "ALL_PANCHAKARMA"]),
+        StaffNotification.voided_at.is_(None),
+    )
+    if not include_resolved:
+        stmt = stmt.where(StaffNotification.resolved_at.is_(None))
+    rows = db.scalars(stmt.order_by(StaffNotification.created_at.desc()).limit(limit)).all()
+
+    course_ids = list({r.course_id for r in rows if r.course_id})
+    room_ids = list({r.room_id for r in rows if r.room_id})
+    courses_map = (
+        {c.id: c.course_id for c in db.scalars(select(Course).where(Course.id.in_(course_ids))).all()}
+        if course_ids
+        else {}
+    )
+    rooms_map = (
+        {rm.id: rm.name for rm in db.scalars(select(Resource).where(Resource.id.in_(room_ids))).all()}
+        if room_ids
+        else {}
+    )
+
+    items = [
+        StaffNotificationItem(
+            id=r.id,
+            target_role=r.target_role,
+            kind=r.kind,
+            priority=r.priority,
+            title=r.title,
+            message=r.message,
+            patient_uhid=r.patient_uhid,
+            course_code=courses_map.get(r.course_id) if r.course_id else r.action_payload.get("course_id"),
+            room_id=r.room_id,
+            room_name=rooms_map.get(r.room_id) if r.room_id else None,
+            session_id=r.session_id,
+            next_session_id=r.next_session_id,
+            action_type=r.action_type,
+            action_payload=r.action_payload or {},
+            is_read=r.is_read,
+            resolved_at=r.resolved_at,
+            created_at=r.created_at,
+        ).model_dump(mode="json")
+        for r in rows
+    ]
+    unread_count = sum(1 for r in rows if not r.is_read)
+    open_count = sum(1 for r in rows if r.resolved_at is None)
+    return {
+        "unread_count": unread_count,
+        "open_count": open_count,
+        "notifications": items,
+    }
+
+
+@router.post("/notifications/{notification_id}/read", summary="Mark staff notification as read")
+def mark_staff_notification_read(
+    notification_id: uuid.UUID,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> dict[str, Any]:
+    notif = db.get(StaffNotification, notification_id)
+    if not notif or notif.voided_at is not None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    notif.is_read = True
+    notif.read_at = notif.read_at or datetime.datetime.now(datetime.timezone.utc)
+    db.commit()
+    return {"id": str(notif.id), "is_read": True}
+
+
+@router.post("/notifications/{notification_id}/resolve", summary="Resolve / dismiss a supervisor notification")
+def resolve_staff_notification(
+    notification_id: uuid.UUID,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> dict[str, Any]:
+    user, _, _ = auth
+    notif = db.get(StaffNotification, notification_id)
+    if not notif or notif.voided_at is not None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    notif.is_read = True
+    notif.read_at = notif.read_at or now_utc
+    notif.resolved_at = now_utc
+    notif.resolved_by = user.user_id
+    db.commit()
+    return {"id": str(notif.id), "resolved": True}
+
+
+@router.post("/notifications/read-all", summary="Mark all unread supervisor notifications read")
+def mark_all_staff_notifications_read(
+    role: str = Query("SUPERVISOR"),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view")),
+) -> dict[str, Any]:
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    rows = db.scalars(
+        select(StaffNotification).where(
+            StaffNotification.target_role.in_([role.upper(), "ALL_PANCHAKARMA"]),
+            StaffNotification.is_read.is_(False),
+            StaffNotification.voided_at.is_(None),
+        )
+    ).all()
+    for r in rows:
+        r.is_read = True
+        r.read_at = now_utc
+    db.commit()
+    return {"marked_read": len(rows)}
+
+
+@router.post("/rooms/{room_id}/queue-next", summary="Finalize room cleaning and queue the next available patient into the suite")
+def queue_next_patient_endpoint(
+    room_id: uuid.UUID,
+    payload: QueueNextPatientRequest | None = None,
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("schedule:view", "session:tap")),
+    x_device_id: str = Header("supervisor_console", alias="X-Device-Id"),
+) -> dict[str, Any]:
+    user, device, _ = auth
+    req = payload or QueueNextPatientRequest()
+    return queue_next_patient_for_room(
+        db=db,
+        room_id=room_id,
+        completed_session_id=req.completed_session_id,
+        next_session_id=req.next_session_id,
+        notes=req.notes,
+        user_id=user.user_id,
+        device_id=device.id if device else x_device_id,
+    )

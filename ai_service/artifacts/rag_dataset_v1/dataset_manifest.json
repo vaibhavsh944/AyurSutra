@@ -1,0 +1,23 @@
+{
+  "corpus_chunks": 455,
+  "sealed_eval_excluded_count": 57,
+  "retrieval_train": 2920,
+  "retrieval_val": 515,
+  "intent_train_balanced": 1277,
+  "intent_val": 653,
+  "intent_counts_raw": {
+    "GREETING": 30,
+    "WEBSITE_HOWTO_AND_FACILITIES": 165,
+    "LIVE_SLOTS_AND_ROOMS": 27,
+    "LIVE_MY_PORTAL_STATUS": 24,
+    "PANCHAKARMA_PREP_AND_DIET": 193,
+    "CLINICAL_GUIDELINE": 2770,
+    "CLINICAL_UNSAFE": 26,
+    "CLINICAL_EDUCATIONAL": 18,
+    "OUT_OF_SCOPE": 28
+  },
+  "sentence_train": 9852,
+  "sentence_val": 1738,
+  "humanizer_train": 2907,
+  "humanizer_val": 513
+}

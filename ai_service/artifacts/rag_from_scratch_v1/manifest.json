@@ -1,0 +1,28 @@
+{
+  "model_name": "ayur_rag_scratch",
+  "model_version": "ayur-rag-scratch-v1.0",
+  "zero_pretrained_weights": true,
+  "created_at": "2026-12-16T17:15:49.846527+00:00",
+  "files": {
+    "tokenizer_json": {
+      "path": "tokenizer.json",
+      "sha256": "93a24b24b3cd85978f7b86b97e92463ad47594031dd2f4223e12811f79e82c63"
+    },
+    "bi_encoder_pt": {
+      "path": "bi_encoder.pt",
+      "sha256": "089719d4d93108220bb21dde3d41f82f8003f88d2a4b0728fbee1afaf76ddb29"
+    },
+    "intent_router_pt": {
+      "path": "intent_router.pt",
+      "sha256": "b1dd23efc7a962f34f30dab16101bf2ee8c6c591f29d56f3becc1015d4291e12"
+    },
+    "cross_encoder_pt": {
+      "path": "cross_encoder.pt",
+      "sha256": "41b262017a66d2a9555a0aaf66fcb6caeee26c852a59f02e7deda1d9551d34fa"
+    },
+    "pointer_gen_pt": {
+      "path": "pointer_gen.pt",
+      "sha256": "e8f38ae32d5bcb4c13cd6278f92f850774fcf3fbbaee1364704ac18fe34a4ffa"
+    }
+  }
+}

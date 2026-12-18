@@ -48,6 +48,8 @@ class Procedure(Base, StandardColumnsMixin):
     prep_buffer_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     depends_on_procedure_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     requires_attached_washroom: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    default_bath_minutes: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    allow_direct_booking: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     is_fitness_checked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -104,6 +106,10 @@ class Plan(Base, StandardModelMixin):
     needs_ground_floor: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     time_window_override: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     time_window_override_reason: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    custom_duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    preferred_slot_time: Mapped[datetime.time | None] = mapped_column(nullable=True)
+    preferred_room_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    preferred_therapist_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="PLANNED", nullable=False)  # PLANNED, APPROVED, SCHEDULED, COMPLETED, CANCELLED
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 

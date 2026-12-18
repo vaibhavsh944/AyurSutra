@@ -110,13 +110,88 @@ export interface DashboardData {
       patient_acknowledged: boolean;
     } | null;
   };
+  unread_notifications_count?: number;
+  what_to_do_next?: {
+    title: string;
+    message: string;
+    action_label: string;
+    action_target: string;
+    badge: string;
+  } | null;
   updates?: Array<{
     id: string;
+    notification_id?: string;
     kind: string;
     title: string;
     detail: string;
+    is_read?: boolean;
     timestamp: string;
-    action_target: "panchakarma_schedule" | "care_summary" | "live_token";
+    action_target: "panchakarma_schedule" | "care_summary" | "live_token" | "direct_panchakarma";
+  }>;
+}
+
+export interface DirectProcedureItem {
+  code: string;
+  name_en: string;
+  name_kn?: string;
+  name_hi?: string;
+  name_mr?: string;
+  therapy_minutes: number;
+  bath_minutes: number;
+  cleaning_minutes: number;
+  allow_direct_booking: boolean;
+  requires_doctor_exam: boolean;
+}
+
+export interface DirectSlotsResponse {
+  date: string;
+  date_matches_patient_availability?: boolean;
+  availability_warning?: string | null;
+  patient_availability?: {
+    patient_uhid: string;
+    available_days: string[];
+    preferred_start_time: string;
+    preferred_end_time: string;
+    blocked_dates: string[];
+    notes?: string | null;
+  } | null;
+  next_matching_dates?: Array<{ date: string; weekday: string; label: string }>;
+  hospital_timings: {
+    open_time: string;
+    break_start: string | null;
+    break_end: string | null;
+    close_time: string;
+    default_duration_minutes: number;
+    fixed_cleaning_minutes: number;
+    default_bath_minutes: number;
+  };
+  procedure: {
+    code: string;
+    name_en: string;
+    allow_direct_booking: boolean;
+    therapy_minutes: number;
+    bath_minutes: number;
+    cleaning_minutes: number;
+    total_room_block_minutes: number;
+  };
+  summary: {
+    total_rooms: number;
+    compatible_rooms: number;
+    theoretical_daily_capacity: number;
+    booked_sessions_today: number;
+    open_time_windows: number;
+  };
+  slots: Array<{
+    start_time: string;
+    end_time: string;
+    room_block_end_time: string;
+    period: "MORNING" | "AFTERNOON";
+    matches_patient_pref?: boolean;
+    available_room_count: number;
+    available_therapist_count: number;
+    sample_room_id: string;
+    sample_room_name: string;
+    sample_therapist_name: string;
   }>;
 }
 
@@ -546,6 +621,8 @@ class PatientApiService {
 
   async getPanchakarmaSchedule(): Promise<{
     uhids: string[];
+    availability_conflicts_count?: number;
+    matching_dates?: Array<{ date: string; weekday: string; label: string }>;
     courses: Array<{
       course_id: string;
       patient_uhid: string;
@@ -553,6 +630,12 @@ class PatientApiService {
       procedure_code: string;
       procedure_name: string;
       status: string;
+      booking_source?: string;
+      doctor_ordered_sittings?: number | null;
+      availability_sync_status?: string;
+      custom_duration_minutes?: number | null;
+      latest_progress_note?: string | null;
+      next_step_summary?: string | null;
       total_sittings: number;
       completed_sittings: number;
       prep_instructions: string;
@@ -563,11 +646,20 @@ class PatientApiService {
         session_id: string;
         sitting_number: number;
         session_date: string;
+        weekday?: string;
         start_time: string;
         end_time: string;
+        planned_duration_minutes?: number;
+        planned_bath_minutes?: number;
+        planned_cleaning_minutes?: number;
+        bath_extended_minutes?: number;
         room_name: string;
         therapist_name: string;
         status: string;
+        progress_rating?: string | null;
+        therapist_progress_notes?: string | null;
+        patient_next_step?: string | null;
+        matches_patient_availability?: boolean;
         is_changed: boolean;
         patient_acknowledged: boolean;
       }>;
@@ -579,6 +671,7 @@ class PatientApiService {
       preferred_end_time: string;
       blocked_dates: string[];
       notes?: string | null;
+      updated_at?: string | null;
     } | null;
     reschedule_requests: Array<{
       request_id: string;
@@ -693,6 +786,52 @@ class PatientApiService {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async getDirectProcedures(): Promise<{
+    hospital_timings: DirectSlotsResponse["hospital_timings"];
+    procedures: DirectProcedureItem[];
+  }> {
+    return this.fetchWithAuth("/panchakarma/procedures");
+  }
+
+  async getDirectSlots(params: {
+    procedure_code: string;
+    target_date: string;
+    duration_minutes?: number;
+    therapist_gender_pref?: string;
+    family_member_id?: string;
+  }): Promise<DirectSlotsResponse> {
+    const qs = new URLSearchParams({
+      procedure_code: params.procedure_code,
+      target_date: params.target_date,
+    });
+    if (params.duration_minutes) qs.set("duration_minutes", String(params.duration_minutes));
+    if (params.therapist_gender_pref) qs.set("therapist_gender_pref", params.therapist_gender_pref);
+    if (params.family_member_id) qs.set("family_member_id", params.family_member_id);
+    return this.fetchWithAuth(`/panchakarma/slots?${qs.toString()}`);
+  }
+
+  async bookDirectPanchakarma(payload: {
+    family_member_id?: string;
+    procedure_code: string;
+    session_date: string;
+    start_time: string;
+    sittings_count: number;
+    therapist_gender_pref?: string;
+    course_id?: string;
+    notes?: string;
+  }): Promise<any> {
+    return this.fetchWithAuth("/panchakarma/direct-book", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async markNotificationRead(notificationId: string): Promise<any> {
+    return this.fetchWithAuth(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+      method: "POST",
+    });
   }
 }
 

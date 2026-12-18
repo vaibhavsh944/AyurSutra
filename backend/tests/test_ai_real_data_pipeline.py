@@ -151,15 +151,19 @@ def test_4_kill_switch_disables_model1_and_model2_within_one_request(db: Session
     db.add(reg)
     db.commit()
 
-    updated = kill_switch(db, unique_name, admin_user_id="admin", device_id="DEV-ADMIN-01")
-    assert updated.status == "DISABLED"
+    try:
+        updated = kill_switch(db, unique_name, admin_user_id="admin", device_id="DEV-ADMIN-01")
+        assert updated.status == "DISABLED"
 
-    runtime_manager.disable_model(unique_name, "MODEL_DISABLED by administrator kill switch")
-    client = TestClient(ai_app)
-    res = client.post("/predict", json={"model_name": unique_name, "inputs": {"q001": "V"}})
-    assert res.status_code == 503
-    assert res.json()["status"] == "MODEL_DISABLED"
-    runtime_manager.disabled_reasons.pop(unique_name, None)
+        runtime_manager.disable_model(unique_name, "MODEL_DISABLED by administrator kill switch")
+        client = TestClient(ai_app)
+        res = client.post("/predict", json={"model_name": unique_name, "inputs": {"q001": "V"}})
+        assert res.status_code == 503
+        assert res.json()["status"] == "MODEL_DISABLED"
+        runtime_manager.disabled_reasons.pop(unique_name, None)
+    finally:
+        reg.voided_at = datetime.now(timezone.utc)
+        db.commit()
 
     # Model 2 kill switch
     setting = db.scalars(select(Setting).where(Setting.key == "ai.kill_switch_assistant")).first()
@@ -179,17 +183,14 @@ def test_4_kill_switch_disables_model1_and_model2_within_one_request(db: Session
         setting.value = "true"
     db.commit()
 
-    from fastapi import HTTPException
-    with pytest.raises(HTTPException) as exc_info:
-        answer_assistant_query(db, "What is Samyak Snigdha Lakshana?")
-    assert exc_info.value.status_code == 503
-
-    # Restore setting
-    if old_val is None:
-        setting.value = "false"
-    else:
-        setting.value = old_val
-    db.commit()
+    try:
+        from fastapi import HTTPException
+        with pytest.raises(HTTPException) as exc_info:
+            answer_assistant_query(db, "What is Samyak Snigdha Lakshana?")
+        assert exc_info.value.status_code == 503
+    finally:
+        setting.value = "false" if old_val is None else old_val
+        db.commit()
 
 
 def test_5_model2_pii_fallback_retired_docs_and_ollama_degradation(db: Session):
@@ -361,7 +362,9 @@ def test_7_csir_147_candidate_honest_baseline_and_ollama_ingestion_guard(db: Ses
 
     import os
     old_ollama = os.environ.get("OLLAMA_URL")
+    old_ai = os.environ.get("AI_SERVICE_URL")
     os.environ["OLLAMA_URL"] = "http://127.0.0.1:59999"  # guaranteed closed port
+    os.environ["AI_SERVICE_URL"] = "http://127.0.0.1:59999"  # guaranteed closed port
     try:
         with pytest.raises(RuntimeError, match="Real PDF ingestion refused"):
             ingest_ccras_directory(db, PDF_DIR, allow_hash_fallback=False)
@@ -370,6 +373,10 @@ def test_7_csir_147_candidate_honest_baseline_and_ollama_ingestion_guard(db: Ses
             os.environ.pop("OLLAMA_URL", None)
         else:
             os.environ["OLLAMA_URL"] = old_ollama
+        if old_ai is None:
+            os.environ.pop("AI_SERVICE_URL", None)
+        else:
+            os.environ["AI_SERVICE_URL"] = old_ai
         if created_gov:
             created_gov.voided_at = datetime.now(timezone.utc)
             db.commit()

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BookOpen, Bot, ChevronDown, ChevronUp, Loader2, Send, ShieldAlert, X } from "lucide-react";
 import { FaqResponse, patientApi } from "../../services/api";
 
@@ -10,27 +10,28 @@ interface PatientFaqDrawerProps {
 
 const SAMPLE_QUESTIONS: Record<string, string[]> = {
   en: [
-    "What should I bring for Panchakarma therapy?",
     "What are the OPD timings and how does the check-in pass work?",
-    "Can an attendant stay with the patient during admission?",
-    "How do I request data privacy rights or raise a grievance?",
+    "How many Panchakarma rooms are there and what therapies can I book directly?",
+    "Which Panchakarma slots are open today for Shirodhara?",
+    "What should I eat before Panchakarma?",
+    "What is Samsarjana Krama?",
   ],
   hi: [
-    "पंचकर्म चिकित्सा के लिए मुझे क्या तैयारी और कपड़े लाने चाहिए?",
     "ओपीडी का समय क्या है और चेक-इन पास कैसे काम करता है?",
-    "क्या रोगी के साथ एक सहायक या परिजन रुक सकते हैं?",
+    "पंचकर्म के कितने कमरे हैं और कौन सी थेरेपी सीधे बुक कर सकते हैं?",
+    "पंचकर्म चिकित्सा के लिए मुझे क्या तैयारी और कपड़े लाने चाहिए?",
     "मैं डेटा गोपनीयता या शिकायत कैसे दर्ज कर सकता हूँ?",
   ],
   kn: [
-    "ಪಂಚಕರ್ಮ ಚಿಕಿತ್ಸೆಗೆ ನಾನು ಏನು ಸಿದ್ಧತೆ ಮತ್ತು ಬಟ್ಟೆ ತರಬೇಕು?",
     "ಒಪಿಡಿ ಸಮಯ ಮತ್ತು ಡಿಜಿಟಲ್ ಚೆಕ್-ಇನ್ ಪಾಸ್ ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ?",
-    "ರೋಗಿಯೊಂದಿಗೆ ಒಬ್ಬ ಸಹಾಯಕರು ಉಳಿಯಬಹುದೇ?",
+    "ಎಷ್ಟು ಪಂಚಕರ್ಮ ಕೊಠಡಿಗಳಿವೆ ಮತ್ತು ನೇರವಾಗಿ ಯಾವ ಚಿಕಿತ್ಸೆ ಬುಕ್ ಮಾಡಬಹುದು?",
+    "ಪಂಚಕರ್ಮ ಚಿಕಿತ್ಸೆಗೆ ನಾನು ಏನು ಸಿದ್ಧತೆ ಮತ್ತು ಬಟ್ಟೆ ತರಬೇಕು?",
     "ಡೇಟಾ ಗೌಪ್ಯತೆ ಅಥವಾ ದೂರು ಸಲ್ಲಿಸುವುದು ಹೇಗೆ?",
   ],
   mr: [
-    "पंचकर्म उपचारासाठी मी कोणती तयारी आणि कपडे आणावेत?",
     "ओपीडीच्या वेळा कोणत्या आहेत आणि चेक-इन पास कसा वापरतात?",
-    "रुग्णासोबत एक नातेवाईक किंवा मदतनीस राहू शकतो का?",
+    "पंचकर्मचे किती कक्ष आहेत आणि थेट कोणते उपचार बुक करता येतात?",
+    "पंचकर्म उपचारासाठी मी कोणती तयारी आणि कपडे आणावेत?",
     "माझ्या डेटा हक्कांसाठी किंवा तक्रारीसाठी कसा अर्ज करावा?",
   ],
 };
@@ -45,6 +46,16 @@ interface ChatEntry {
 export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onClose, currentLang }) => {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowNotice(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowNotice(true), 3500);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [error, setError] = useState("");
   const [selectedCitationKey, setSelectedCitationKey] = useState<string | null>(null);
@@ -79,7 +90,7 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
             <Bot className="w-5 h-5" />
             <div>
               <h3 className="font-bold text-sm">AyurSutra Patient Guide</h3>
-              <p className="text-[11px] text-white/80">Hospital logistics, Panchakarma prep & OPD FAQs</p>
+              <p className="text-[11px] text-white/80">Hospital timings, 6 suites, live slots &amp; prep FAQs</p>
             </div>
           </div>
           <button
@@ -130,48 +141,68 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
                 }`}
               >
                 <div className="whitespace-pre-wrap">{m.text}</div>
+                {m.data?.degraded_mode && (
+                  <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900">
+                    Offline Passages Mode: showing verified hospital guide excerpts directly.
+                  </div>
+                )}
                 {m.data && m.data.citations && m.data.citations.length > 0 && (
                   <div className="mt-2 pt-2 border-t border-ayur-border/60 space-y-1.5">
                     <div className="flex flex-col gap-1.5">
-                      {m.data.citations.map((c, idx) => {
-                        const citKey = `${m.id}:${c.chunk_id || idx}`;
-                        const isExpanded = selectedCitationKey === citKey;
-                        return (
-                          <div key={citKey} className="space-y-1">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedCitationKey(isExpanded ? null : citKey)}
-                              aria-expanded={isExpanded}
-                              className={`w-full text-left inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold transition-all cursor-pointer ${
-                                isExpanded
-                                  ? "bg-emerald-100 text-emerald-950 border-emerald-400 shadow-xs"
-                                  : "bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 border-emerald-200"
-                              }`}
-                            >
-                              <span className="inline-flex items-center gap-1.5 min-w-0">
-                                <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
-                                <span className="truncate">{c.document_title}</span>
-                              </span>
-                              {isExpanded ? (
-                                <ChevronUp className="w-3.5 h-3.5 flex-shrink-0" />
-                              ) : (
-                                <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" />
-                              )}
-                            </button>
-                            {isExpanded && (
-                              <div className="p-2.5 rounded-lg bg-[#f7f9f6] border border-emerald-200 text-[11px] text-ayur-dark space-y-1.5">
-                                <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-emerald-800">
-                                  <span>{c.section || c.document_title}</span>
-                                  {c.version && <span className="font-mono text-ayur-muted">v{c.version}</span>}
+                      {m.data.citations
+                        .filter(
+                          (c, idx, arr) =>
+                            arr.findIndex(
+                              (other) => other.document_title.trim().toLowerCase() === c.document_title.trim().toLowerCase()
+                            ) === idx
+                        )
+                        .map((c, idx) => {
+                          const citKey = `${m.id}:${c.chunk_id || idx}`;
+                          const isExpanded = selectedCitationKey === citKey;
+                          const cleanSection =
+                            c.section && c.section.trim().toLowerCase() !== c.document_title.trim().toLowerCase()
+                              ? c.section
+                              : c.document_title;
+                          const cleanPassage = (c.passage_text || "")
+                            .replace(/^#{1,6}\s+/gm, "")
+                            .replace(/\n{3,}/g, "\n\n")
+                            .trim();
+                          return (
+                            <div key={citKey} className="space-y-1">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedCitationKey(isExpanded ? null : citKey)}
+                                aria-expanded={isExpanded}
+                                className={`w-full text-left inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold transition-all cursor-pointer ${
+                                  isExpanded
+                                    ? "bg-emerald-100 text-emerald-950 border-emerald-400 shadow-xs"
+                                    : "bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 border-emerald-200"
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-1.5 min-w-0">
+                                  <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
+                                  <span className="truncate">{c.document_title}</span>
+                                </span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3.5 h-3.5 flex-shrink-0" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5 flex-shrink-0" />
+                                )}
+                              </button>
+                              {isExpanded && (
+                                <div className="p-2.5 rounded-lg bg-[#f7f9f6] border border-emerald-200 text-[11px] text-ayur-dark space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-emerald-800">
+                                    <span>{cleanSection}</span>
+                                    {c.version && <span className="font-mono text-ayur-muted">v{c.version}</span>}
+                                  </div>
+                                  <p className="text-[11px] leading-relaxed text-ayur-dark/90 whitespace-pre-wrap">
+                                    {cleanPassage}
+                                  </p>
                                 </div>
-                                <p className="text-[11px] leading-relaxed text-ayur-dark/90 whitespace-pre-wrap">
-                                  {c.passage_text}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                              )}
+                            </div>
+                          );
+                        })}
                     </div>
                   </div>
                 )}
@@ -182,7 +213,7 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
           {loading && (
             <div className="flex items-center gap-2 text-xs text-ayur-muted px-2">
               <Loader2 className="w-4 h-4 animate-spin text-ayur-primary" />
-              <span>Checking approved hospital guides...</span>
+              <span>{slowNotice ? "Preparing hospital guide response..." : "Checking approved hospital guides..."}</span>
             </div>
           )}
 

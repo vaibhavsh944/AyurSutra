@@ -194,39 +194,41 @@ def test_kill_switch_immediate_effect(db: Session) -> None:
     assert res_before.json()["shown_to_doctor"] is True
     assert res_before.json()["advisory_flag"] is True
 
-    # 2. ADMIN fires Kill Switch
-    kill_res = backend_client.post(
-        "/api/v1/ai/models/dosha_recommender/kill-switch",
-        cookies={COOKIE_NAME: admin_cookie},
-        headers=_headers(),
-    )
-    assert kill_res.status_code == 200
-    assert kill_res.json()["status"] == "DISABLED"
-    assert "disabled at once" in kill_res.json()["message"]
+    # 2. ADMIN fires Kill Switch and verifies immediate MODEL_DISABLED, then restores
+    try:
+        kill_res = backend_client.post(
+            "/api/v1/ai/models/dosha_recommender/kill-switch",
+            cookies={COOKIE_NAME: admin_cookie},
+            headers=_headers(),
+        )
+        assert kill_res.status_code == 200
+        assert kill_res.json()["status"] == "DISABLED"
+        assert "disabled at once" in kill_res.json()["message"]
 
-    # Verify AI_KILL_SWITCH event in audit log
-    # Expire the test session so it re-reads committed data from the HTTP handler
-    db.expire_all()
-    event = db.scalars(
-        select(EventLog)
-        .where(EventLog.action == "AI_KILL_SWITCH")
-        .order_by(EventLog.sequence_num.desc())
-    ).first()
-    assert event is not None, "AI_KILL_SWITCH event should be recorded in event_log"
-    assert event.entity_type == "model_registry"
+        # Verify AI_KILL_SWITCH event in audit log
+        db.expire_all()
+        event = db.scalars(
+            select(EventLog)
+            .where(EventLog.action == "AI_KILL_SWITCH")
+            .order_by(EventLog.sequence_num.desc())
+        ).first()
+        assert event is not None, "AI_KILL_SWITCH event should be recorded in event_log"
+        assert event.entity_type == "model_registry"
 
-    # 3. Next request → MODEL_DISABLED within ONE request
-    res_after = backend_client.post(
-        "/api/v1/ai/predict",
-        json=valid_payload,
-        cookies={COOKIE_NAME: doctor_cookie},
-        headers=_headers(),
-    )
-    assert res_after.status_code == 200
-    data_after = res_after.json()
-    assert data_after["status"] == "MODEL_DISABLED"
-    assert data_after["fallback_to_rules"] is True
-    assert data_after["shown_to_doctor"] is False
+        # 3. Next request -> MODEL_DISABLED within ONE request
+        res_after = backend_client.post(
+            "/api/v1/ai/predict",
+            json=valid_payload,
+            cookies={COOKIE_NAME: doctor_cookie},
+            headers=_headers(),
+        )
+        assert res_after.status_code == 200
+        data_after = res_after.json()
+        assert data_after["status"] == "MODEL_DISABLED"
+        assert data_after["fallback_to_rules"] is True
+        assert data_after["shown_to_doctor"] is False
+    finally:
+        _set_model_status(db, "dosha_recommender", "APPROVED")
 
 
 # ─── 4. SHADOW Mode (P0-AI-2) ───────────────────────────────────────────────

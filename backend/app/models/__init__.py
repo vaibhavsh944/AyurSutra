@@ -65,6 +65,7 @@ from backend.app.models.depth_scheduling import (
     ScheduleChangeSet,
     ScheduleChangeSetItem,
     SessionSegment,
+    StaffNotification,
 )
 from backend.app.models.device import Device
 from backend.app.models.event_log import EventAnchor, EventLog
@@ -86,6 +87,7 @@ from backend.app.models.patient_app import (
     PatientEmailHistory,
     PatientFamilyAccount,
     PatientFamilyMember,
+    PatientNotification,
     PatientPrakritiIntake,
     PatientPreregistration,
 )
@@ -246,6 +248,7 @@ __all__ = [
     "PatientFamilyMember",
     "PatientInformTask",
     "PatientMergeLog",
+    "PatientNotification",
     "PatientPrakritiIntake",
     "PatientPreregistration",
     "PaymentCategory",
@@ -281,6 +284,7 @@ __all__ = [
     "SessionSegment",
     "Setting",
     "ShadowResult",
+    "StaffNotification",
     "StatusDefinition",
     "SyncConflict",
     "TherapistProfile",

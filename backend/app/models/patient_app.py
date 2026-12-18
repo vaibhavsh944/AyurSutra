@@ -415,3 +415,33 @@ class PatientPrakritiIntake(Base, StandardModelMixin):
         String(64),
         nullable=True,
     )
+
+
+class PatientNotification(Base, StandardModelMixin):
+    """Persistent patient-facing progress, next-step & schedule change notifications."""
+    __tablename__ = "patient_notification"
+
+    uhid: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("patient.uhid", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    course_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("course.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("session.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="NEXT_STEP")
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    message: Mapped[str] = mapped_column(String(1000), nullable=False)
+    action_target: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

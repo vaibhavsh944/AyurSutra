@@ -32,13 +32,13 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-echo [2/3] Starting AyurSutra containers (Database, Backend, AI, Frontend)...
+echo [2/3] Starting AyurSutra containers (Database, Backend, AI, Frontend, Patient App)...
 docker compose up -d
 
-echo [3/3] Waiting for AyurSutra Web Services to be ready...
+echo [3/3] Waiting for AyurSutra Web & From-Scratch AI Services to be ready...
 :WAIT_LOOP
 ping 127.0.0.1 -n 2 >nul
-powershell -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:5179' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>&1
+powershell -Command "try { $r0 = Invoke-WebRequest -Uri 'http://127.0.0.1:8100/health' -UseBasicParsing -TimeoutSec 2; $r1 = Invoke-WebRequest -Uri 'http://127.0.0.1:4100/health' -UseBasicParsing -TimeoutSec 2; $r2 = Invoke-WebRequest -Uri 'http://127.0.0.1:5179' -UseBasicParsing -TimeoutSec 2; $r3 = Invoke-WebRequest -Uri 'http://127.0.0.1:5180' -UseBasicParsing -TimeoutSec 2; exit 0 } catch { exit 1 }" >nul 2>&1
 if %errorlevel% neq 0 (
     echo       Services are starting up... please wait...
     goto WAIT_LOOP

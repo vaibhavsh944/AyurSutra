@@ -2,18 +2,31 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Monitor, Clock, ShieldCheck, DoorOpen, RefreshCw, AlertTriangle } from "lucide-react";
 
 interface BoardTile {
+  room_id?: string;
   room_code: string;
   room_name: string;
   status: string;
   elapsed_minutes?: number | null;
+  therapy_remaining_seconds?: number | null;
+  cleaning_remaining_seconds?: number | null;
   current_token?: number | null;
   current_patient_first_name?: string | null;
   procedure_name?: string | null;
   therapist_name?: string | null;
   has_adverse_event: boolean;
+  next_session_id?: string | null;
   next_patient_token?: number | null;
   next_patient_first_name?: string | null;
+  next_patient_time?: string | null;
 }
+
+const formatCountdown = (seconds?: number | null): string | null => {
+  if (seconds == null) return null;
+  const s = Math.max(0, Math.round(seconds));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${String(rem).padStart(2, "0")}s`;
+};
 
 interface WallBoardScreenProps {
   apiBase?: string;
@@ -172,10 +185,49 @@ export const WallBoardScreen: React.FC<WallBoardScreenProps> = ({
                           <span>Elapsed: {tile.elapsed_minutes}m</span>
                         </div>
                       )}
+                      {tile.therapy_remaining_seconds != null && tile.status === "IN_PROCEDURE" && (
+                        <div
+                          className={`text-xs font-mono font-bold mt-1 ${
+                            tile.therapy_remaining_seconds === 0 ? "text-amber-300" : "text-emerald-300"
+                          }`}
+                        >
+                          {tile.therapy_remaining_seconds === 0
+                            ? "Therapy Time Done — Transition Pending"
+                            : `Therapy Remaining: ${formatCountdown(tile.therapy_remaining_seconds)}`}
+                        </div>
+                      )}
+                      {tile.cleaning_remaining_seconds != null && tile.status === "CLEANING" && (
+                        <div
+                          className={`text-xs font-mono font-bold mt-1 ${
+                            tile.cleaning_remaining_seconds === 0 ? "text-emerald-300" : "text-amber-300"
+                          }`}
+                        >
+                          {tile.cleaning_remaining_seconds === 0
+                            ? "10m Cleaning Complete — Queue Next Patient!"
+                            : `Sanitization Countdown: ${formatCountdown(tile.cleaning_remaining_seconds)}`}
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <div className="py-4 text-xs text-slate-400 italic">
-                      Room open — awaiting next scheduled patient
+                    <div className="py-4 text-xs space-y-1">
+                      <div className="text-slate-400 italic">
+                        {tile.status === "READY"
+                          ? "Room sanitized & READY for next patient"
+                          : tile.status === "CLEANING"
+                            ? "Sanitization in progress..."
+                            : "Room open — awaiting next scheduled patient"}
+                      </div>
+                      {tile.cleaning_remaining_seconds != null && tile.status === "CLEANING" && (
+                        <div
+                          className={`font-mono font-bold ${
+                            tile.cleaning_remaining_seconds === 0 ? "text-emerald-300" : "text-amber-300"
+                          }`}
+                        >
+                          {tile.cleaning_remaining_seconds === 0
+                            ? "10m Cleaning Complete — Ready to Queue Next!"
+                            : `Sanitization: ${formatCountdown(tile.cleaning_remaining_seconds)} left`}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -190,7 +242,8 @@ export const WallBoardScreen: React.FC<WallBoardScreenProps> = ({
                   <span>{tile.room_code}</span>
                   {tile.next_patient_first_name || tile.next_patient_token != null ? (
                     <span className="font-mono text-sky-400">
-                      Next: {tile.next_patient_token != null ? `#${tile.next_patient_token} ` : ""}
+                      Next{tile.next_patient_time ? ` (${tile.next_patient_time})` : ""}:{" "}
+                      {tile.next_patient_token != null ? `#${tile.next_patient_token} ` : ""}
                       {tile.next_patient_first_name || ""}
                     </span>
                   ) : (

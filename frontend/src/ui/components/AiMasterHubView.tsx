@@ -70,6 +70,13 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
       }
       const data = await res.json();
       setHubData(data);
+      const loadedModels: any[] = data?.models || [];
+      const nimIdx = loadedModels.findIndex((m: any) =>
+        String(m?.version || "").toLowerCase().includes("nimhans") && m?.baselines
+      );
+      if (nimIdx >= 0) {
+        setSelectedModelIdx(nimIdx);
+      }
     } catch (err: any) {
       setErrorMsg(err?.message || "Unable to load live AI Master Hub metrics.");
     } finally {
@@ -197,7 +204,7 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
               Model 1: PyTorch MLP ({models.length || 2} SHADOW Candidates)
             </span>
             <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-900 border border-slate-700 text-indigo-300">
-              Model 2: RAG + {rag.chat_model || "gemma4:e4b"} / {rag.embed_model || "qwen3-embedding:0.6b"}
+              Model 2: From-Scratch PyTorch RAG (Zero Pre-Trained Weights)
             </span>
             <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-950/60 border border-amber-700/80 text-amber-300">
               Status: {selectedModel?.status || "SHADOW"} (Zero Cloud / Local First)
@@ -444,9 +451,9 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
             {/* Model 2 Spec Card */}
             <div className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-4">
               <div>
-                <h3 className="text-base font-bold text-white">Model 2 Architecture (CCRAS RAG)</h3>
+                <h3 className="text-base font-bold text-white">Model 2 Architecture (From-Scratch PyTorch RAG)</h3>
                 <p className="text-xs text-slate-400 mt-1">
-                  Local-first Retrieval-Augmented Generation over PostgreSQL pgvector and local Ollama.
+                  100% trained-from-scratch PyTorch neural stack (Bi-Encoder, Intent Router, Cross-Encoder &amp; Pointer-Generator) over PostgreSQL pgvector.
                 </p>
               </div>
               <dl className="space-y-2 text-xs">
@@ -683,6 +690,46 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
               </table>
             </div>
           </div>
+
+          {/* From-Scratch PyTorch Neural Eval Metrics */}
+          {rag.scratch_eval && (
+            <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-800/60 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-emerald-300">
+                  Trained-From-Scratch PyTorch Neural Stack ({rag.scratch_eval.model_version})
+                </span>
+                <span className="font-mono text-[11px] text-slate-300">
+                  Zero Pre-Trained Weights: {String(rag.scratch_eval.zero_pretrained_weights)} · {rag.scratch_eval.device_name}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-slate-400 block">Bi-Encoder R@1 / R@5</span>
+                  <span className="text-base font-bold font-mono text-sky-400">
+                    {((rag.scratch_eval.retrieval?.bi_encoder_1024?.recall_at_1 ?? 0) * 100).toFixed(1)}% / {((rag.scratch_eval.retrieval?.bi_encoder_1024?.recall_at_5 ?? 0) * 100).toFixed(1)}%
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-slate-400 block">Intent Router Acc / Macro-F1</span>
+                  <span className="text-base font-bold font-mono text-emerald-400">
+                    {((rag.scratch_eval.intent_router?.neural_router?.accuracy ?? 0) * 100).toFixed(1)}% / {((rag.scratch_eval.intent_router?.neural_router?.macro_f1 ?? 0) * 100).toFixed(1)}%
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-slate-400 block">Cross-Encoder ROC-AUC</span>
+                  <span className="text-base font-bold font-mono text-sky-400">
+                    {Number(rag.scratch_eval.cross_encoder?.val_auc ?? rag.scratch_eval.cross_encoder?.neural_cross_encoder?.roc_auc ?? 0).toFixed(4)}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-slate-400 block">Pointer-Gen Val PPL</span>
+                  <span className="text-base font-bold font-mono text-emerald-400">
+                    {Number(rag.scratch_eval.pointer_generator?.val_perplexity ?? 0).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Eval Metrics */}
           {rag.eval_summary && (

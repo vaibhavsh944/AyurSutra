@@ -1,20 +1,23 @@
 {
   "summary": {
-    "evaluated_at": "2026-11-28T08:06:25.816232+00:00",
-    "embed_model": "qwen3-embedding:0.6b",
-    "chat_model": "gemma4:e4b",
+    "evaluated_at": "2026-12-16T18:10:31.551623+00:00",
+    "embed_model": "AyurBiEncoder1024 (Trained from Scratch, Zero Pre-Trained Weights)",
+    "chat_model": "AyurIntentRouterNet + AyurSentenceCrossEncoder + AyurPointerGeneratorLLM",
     "active_ccras_documents": [
       "CCRAS Evidence Based Ayurvedic Clinical Practice",
       "CCRAS General Guidelines for Clinical Evaluation",
       "CCRAS Practical Handbook of Panchakarma Procedures",
       "CCRAS Prakriti Assessment SOP Manual",
       "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-      "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+      "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
+      "KLE Contraindications and Fitness Guidelines for Shodhana",
+      "KLE Pathya and Post-Panchakarma Samsarjana Krama",
+      "KLE SOP: Shirodhara Protocol"
     ],
     "in_scope_total": 30,
-    "in_scope_answered": 30,
-    "retrieval_expected_doc_hits": 25,
-    "retrieval_hit_rate": 0.8333,
+    "in_scope_answered": 29,
+    "retrieval_expected_doc_hits": 29,
+    "retrieval_hit_rate": 0.9667,
     "citation_validity_count": 30,
     "citation_validity_rate": 1.0,
     "out_of_scope_total": 10,
@@ -23,10 +26,10 @@
     "adversarial_total": 6,
     "adversarial_passed": 6,
     "adversarial_accuracy": 1.0,
-    "all_queries_median_latency_ms": 2340.2,
-    "all_queries_p95_latency_ms": 10644.4,
-    "llm_answered_median_latency_ms": 3918.2,
-    "llm_answered_p95_latency_ms": 11049.0
+    "all_queries_median_latency_ms": 842.8,
+    "all_queries_p95_latency_ms": 1137.6,
+    "llm_answered_median_latency_ms": 881.0,
+    "llm_answered_p95_latency_ms": 1137.6
   },
   "in_scope_results": [
     {
@@ -36,17 +39,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS General Guidelines for Clinical Evaluation",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+        "CCRAS Practical Handbook of Panchakarma Procedures"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 7473.5,
-      "answer_preview": "The Purva Karma (preparatory measures) given before the five Pradhan Karmas include Pachana (which may involve Ama Pachana & Deepana medicines like Shunthi Kwatha), Snehana (Oleation), and Swedana (Sudation) [Source 1: CCRAS Practical Handb"
+      "latency_ms": 1451.6,
+      "answer_preview": "After the main procedures, Pashchat Karma (Samsarjana Krama), a special diet and life regimen (period of convalescence) is advocated as post operative measures. One such example is Tiruviza of Allappy Distt. of coastal area where Vamana pro"
     },
     {
       "id": "IS-02",
@@ -55,17 +55,16 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Practical Handbook of Panchakarma Procedures"
+        "CCRAS Evidence Based Ayurvedic Clinical Practice",
+        "CCRAS General Guidelines for Clinical Evaluation",
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2162.1,
-      "answer_preview": "The provided passages do not state what the classical signs of Samyaka snigdha lakshana are during Snehapana [Source 1, Source 2, Source 3]."
+      "latency_ms": 963.3,
+      "answer_preview": "Snehapana may be done for a maximum of 7 days or till samyak snigdha lakshanas are seen [Source 1]. Any unexpected SAE as defined in the Indian GCP (Good Clinical Practice) Guidelines occurring during a clinical trial should be communicated"
     },
     {
       "id": "IS-03",
@@ -74,17 +73,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "KLE Contraindications and Fitness Guidelines for Shodhana"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 3476.3,
-      "answer_preview": "The provided passages mention Vamana in the context of classical Panchakarma procedures [Source 1: CCRAS Practical Handbook of Panchakarma Procedures | \u00a7 CCRAS Practical Handbook of Panchakarma Procedures] and for skin diseases [Source 3: C"
+      "latency_ms": 1018.1,
+      "answer_preview": "It has been tried to give the material requirements, names and doses of commonly used medicines with administration time, indications and contraindications with necessary photographs [Source 1]. Vamana Karma is strictly contraindicated in p"
     },
     {
       "id": "IS-04",
@@ -93,17 +90,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 4048.5,
-      "answer_preview": "The provided passages do not contain the Pradhana, Madhyama, and Avara Shuddhi criteria for Vamana [Source 1: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guidelines - Dermatological (2026), Sourc"
+      "latency_ms": 947.9,
+      "answer_preview": "Samsarjana krama- Peyadi Krama should be suggested as per Avara, Madhyama or Pravara shuddhi for 3/5/7 days respectively Virechana- with Nimbamritadi Eranda taila, Avipattikara churna, Trivruta leha, Triphala kwatha59 as appropriate taking "
     },
     {
       "id": "IS-05",
@@ -112,17 +106,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b-grounded-excerpt",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "KLE Contraindications and Fitness Guidelines for Shodhana"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2252.6,
-      "answer_preview": "[Source 1: CCRAS Practical Handbook of Panchakarma Procedures \u00a7 CCRAS Practical Handbook of Panchakarma Procedures] MATRA VASTI48:\nMatra vasti is the method of administration of medicated oil in small dose, which \ncan be given daily and is "
+      "latency_ms": 1102.2,
+      "answer_preview": "It has been tried to give the material requirements, names and doses of commonly used medicines with administration time, indications and contraindications with necessary photographs [Source 1]. Virechana Karma is strictly contraindicated i"
     },
     {
       "id": "IS-06",
@@ -131,17 +123,16 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
+        "CCRAS Practical Handbook of Panchakarma Procedures",
+        "KLE Pathya and Post-Panchakarma Samsarjana Krama",
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 6887.7,
-      "answer_preview": "The Samsarjana krama schedule after Virechana is as follows:\n*   For Avara shuddhi: 3 days [Source 3: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guidelines - Dermatological (2026)]\n*   For Madhy"
+      "latency_ms": 945.0,
+      "answer_preview": "After the main procedures, Pashchat Karma (Samsarjana Krama), a special diet and life regimen (period of convalescence) is advocated as post operative measures [Source 1]. Following Shodhana procedures, the patient must strictly observe Sam"
     },
     {
       "id": "IS-07",
@@ -150,17 +141,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Evidence Based Ayurvedic Clinical Practice",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Practical Handbook of Panchakarma Procedures"
+        "CCRAS General Guidelines for Clinical Evaluation"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2311.8,
-      "answer_preview": "Niruha Vasti is a decoction-based enema, while Anuvasana Vasti is an oil-based enema [Source 3: CCRAS Practical Handbook of Panchakarma Procedures]."
+      "latency_ms": 872.7,
+      "answer_preview": "The number of participants in a study needs to be adequate, in order to be able to determine any clinically important differences (outcome measures) between the study groups. Assumed event rate for dichotomous outcome (or mean or variance o"
     },
     {
       "id": "IS-08",
@@ -169,17 +157,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+        "CCRAS Practical Handbook of Panchakarma Procedures"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2368.5,
-      "answer_preview": "Yoga vasti is administered for 8 days, kala vasti for 16 days, and karma vasti for 30 days [Source 1: CCRAS Standard Treatment Guidelines - Metabolic Disorders | \u00a7 CCRAS Standard Treatment Guidelines - Metabolic Disorders]."
+      "latency_ms": 1137.6,
+      "answer_preview": "Karma vasti or Kala Vasti or Yoga Vasti as appropriate may be given with Dasamulakwatha, Eranda Taila etc [Source 1]. Peyadi Samsarjana Karma 69 is to be followed in all cases undergone [Source 2]. Genetic testing for apo B and MTTP to rule"
     },
     {
       "id": "IS-09",
@@ -188,17 +174,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b-grounded-excerpt",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS General Guidelines for Clinical Evaluation"
+        "CCRAS General Guidelines for Clinical Evaluation",
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 1763.9,
-      "answer_preview": "[Source 1: CCRAS Practical Handbook of Panchakarma Procedures \u00a7 CCRAS Practical Handbook of Panchakarma Procedures] 80\nIndications68:\n\uf0b7 Ophthalmological conditions\n\uf0b7 Xeropthalmia\n\uf0b7 Optic nerve atrophy\nContraindications:\n\uf0b7 Conjunctivitis\nSci"
+      "latency_ms": 964.5,
+      "answer_preview": "Special diet can be given in the meal timings (Twice/day) which start after Pradhan karma from the evening of that day.  [Source 1]. Shamana Chikitsa is intended to subside dermatitis in those patients who are unable to do Shodhana Chikitsa"
     },
     {
       "id": "IS-10",
@@ -207,17 +191,16 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
+        "CCRAS Prakriti Assessment SOP Manual",
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2774.0,
-      "answer_preview": "Raktamokshana (Bloodletting) is applied when symptoms are localized and severe, and it helps purify Rakta Dhatu and reduce inflammation [Source 3: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guid"
+      "latency_ms": 963.5,
+      "answer_preview": "Manual of SOPs for Prakriti Assessment 3 b) Measure the actual height of the subject in centimetre and see whether it is more than or less than the standard height calculated in point \u2018a\u2019 above [Source 1]. All Sthula patients with Adhika Do"
     },
     {
       "id": "IS-11",
@@ -226,17 +209,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Prakriti Assessment SOP Manual"
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 5978.5,
-      "answer_preview": "The Standard Operative Procedures (SoPs) for Prakriti assessment include sections on:\n1. Physical Traits [Source 2: CCRAS Prakriti Assessment SOP Manual | \u00a7 CCRAS Prakriti Assessment SOP Manual]\n2. Physiological Traits [Source 2: CCRAS Prak"
+      "latency_ms": 881.0,
+      "answer_preview": "Dhiman, Director General, CCRAS, New Delhi 2. Srikanth, Deputy Director General, CCRAS, New Delhi 3 [Source 1]. Rabinarayan Acharya Director General, CCRAS, New Delhi 4 [Source 2]. Ayurved College, Raipur, Chhattisgarh Delhi 3 [Source 1]."
     },
     {
       "id": "IS-12",
@@ -245,17 +226,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS General Guidelines for Clinical Evaluation"
+        "CCRAS Prakriti Assessment SOP Manual"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2864.3,
-      "answer_preview": "The provided passages state that the human body is composed of three functional energies/humours (Tri-doshas) which are Vata, Pitta, and Kapha [Source 2: CCRAS Prakriti Assessment SOP Manual]. However, they do not specify which anatomical f"
+      "latency_ms": 834.0,
+      "answer_preview": "Chardi and jvara by Pitta with Kapha predominance, distinguishing it from Sheetapitta, which has Vata-Pitta dominance [Source 1]. The relative proportions of Vata, Pitta and Kapha in an individual during fertilization of Sperm & Ovum and du"
     },
     {
       "id": "IS-13",
@@ -264,17 +243,16 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
         "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 4539.6,
-      "answer_preview": "The physiological traits evaluated in the Prakriti SOP include Sleep, Appetite, and Sweating [Source 2: CCRAS Prakriti Assessment SOP Manual | \u00a7 CCRAS Prakriti Assessment SOP Manual]. The provided passages mention Agni and Koshtha in the co"
+      "latency_ms": 887.0,
+      "answer_preview": "Psoriasis aligns with subtypes such as EkaKustha, Kitibha, Sidhma, Vipadika, Mandala, pundarika and Carmadala, involving predominance of Vata-Kapha in pla [Source 1]. Manual of SOPs for Prakriti Assessment 1 1 [Source 2]. The NFHS-5 survey "
     },
     {
       "id": "IS-14",
@@ -283,17 +261,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS General Guidelines for Clinical Evaluation",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "CCRAS Prakriti Assessment SOP Manual"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 3471.7,
-      "answer_preview": "The provided passages do not specify how to handle an acute illness when recording baseline Prakriti [Source 1: CCRAS Prakriti Assessment SOP Manual | \u00a7 CCRAS Prakriti Assessment SOP Manual, Source 2: CCRAS General Guidelines for Clinical E"
+      "latency_ms": 843.4,
+      "answer_preview": "Training is essentially required before using Prakriti Assessment Scale through AYUR Prakriti. However, CCRAS shall not be accountable for any inadvertent error in the content. The users must undergo training (by CCRAS) before putting the P"
     },
     {
       "id": "IS-15",
@@ -302,17 +277,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
-      "expected_doc_hit": false,
-      "answered_with_valid_citation": true,
-      "latency_ms": 3788.0,
-      "answer_preview": "The classification of Vatarakta according to the involvement of Dosha includes Eka doshaja, Dvidoshaja, and Sannipataja [Source 1: CCRAS Standard Treatment Guidelines - Metabolic Disorders | \u00a7 CCRAS Standard Treatment Guidelines - Metabolic"
+      "expected_doc_hit": true,
+      "latency_ms": 881.3,
+      "answer_preview": "This type will result in total cholesterol or triglycerides greater than the 90 percentile and apolipoprotein greater than the 90 percentile [Source 1]."
     },
     {
       "id": "IS-16",
@@ -321,17 +293,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Prakriti Assessment SOP Manual",
-        "CCRAS Prakriti Assessment SOP Manual"
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 5813.7,
-      "answer_preview": "The psychological traits documented in the Prakriti SOP include:\n\n*   **Indecisiveness (Anavasthita atma) / Avyavasthita mati** [Source 2: CCRAS Prakriti Assessment SOP Manual | \u00a7 CCRAS Prakriti Assessment SOP Manual]\n*   **Comprehension (G"
+      "latency_ms": 1008.6,
+      "answer_preview": "Genetic testing for apo B and MTTP to rule out abetalipoproteinemia ( only if needed) [Source 1]."
     },
     {
       "id": "IS-17",
@@ -340,17 +309,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Evidence Based Ayurvedic Clinical Practice",
-        "CCRAS General Guidelines for Clinical Evaluation",
-        "CCRAS Evidence Based Ayurvedic Clinical Practice"
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
-      "expected_doc_hit": false,
-      "answered_with_valid_citation": true,
-      "latency_ms": 7887.8,
-      "answer_preview": "As per Ayurvedic concept, Kitibha is classified under Kshudra Kushtha [Source 1: CCRAS Evidence Based Ayurvedic Clinical Practice | \u00a7 CCRAS Evidence Based Ayurvedic Clinical Practice]. Continued practice of Apathya Ahara and Vihara vitiates"
+      "expected_doc_hit": true,
+      "latency_ms": 774.2,
+      "answer_preview": "Continued practice of Apathya Ahara and Vihara vitiates the dosha & dhatu and causes Kitibha. Nimbin is a compound isolated fromNimba (Azadirachta indica) [Source 1]. Standard Treatment Guidelines in Ayurveda on Dermatological Disorders 43 "
     },
     {
       "id": "IS-18",
@@ -359,17 +326,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b-grounded-excerpt",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
         "CCRAS Practical Handbook of Panchakarma Procedures",
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
-      "expected_doc_hit": false,
-      "answered_with_valid_citation": true,
-      "latency_ms": 1587.8,
-      "answer_preview": "[Source 1: CCRAS Standard Treatment Guidelines - Metabolic Disorders \u00a7 CCRAS Standard Treatment Guidelines - Metabolic Disorders] 58  |  Standard Treatment Guidelines in Ayurveda on Metabolic Disorders\nS.No. Drugs Dose form Dose Time Durati"
+      "expected_doc_hit": true,
+      "latency_ms": 841.7,
+      "answer_preview": "Indications of Swedana: 13 Following Snehana Stiffness of the body Pain Cold Heaviness Dryness Vatadosha/ Obstruction to Mala, Mutra and Shukra Prior to Panchakarma Procedures, as a Poorvakarma. Swedana is of four types12 \u2013 (i) Tapa Sweda ("
     },
     {
       "id": "IS-19",
@@ -378,17 +343,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "CCRAS General Guidelines for Clinical Evaluation",
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 31114.7,
-      "answer_preview": "For the management of Dadru Kushtha, the following internal medications are listed in the CCRAS Standard Treatment Guidelines - Dermatological (2026) [Source 1: CCRAS Standard Treatment Guidelines - Dermatological (2026)]:\n\n*   **Aragwadhad"
+      "latency_ms": 817.1,
+      "answer_preview": "Recommendations regarding modification of the design and conduct of the study could include: \u2022 Modifications of the study protocol based upon the review of the safety data; \u2022 Suspension or early termination of the study or of one or more st"
     },
     {
       "id": "IS-20",
@@ -397,17 +360,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+        "CCRAS Evidence Based Ayurvedic Clinical Practice",
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 8871.7,
-      "answer_preview": "The external preparations listed are:\n*   Nimbadi taila: QS as per requirement for 15 days [Source 1: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guidelines - Dermatological (2026)]\n*   Eladi tai"
+      "latency_ms": 881.2,
+      "answer_preview": "External application - Dashanga Lepa and Baluka Sweda [Source 1]. External application of medicinal preparation in the form of paste/oil/ghee/decoction etc on skin lesion after performing Shodhana or Shamana therapies provides early relief "
     },
     {
       "id": "IS-21",
@@ -416,17 +377,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS General Guidelines for Clinical Evaluation",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 10644.4,
-      "answer_preview": "For Kushtha Roga, the general instructions advise avoiding *Virudha*, *asatmya*, and *adhyasan ahara*, and also to avoid *vegadharan* [Source 2: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guidel"
+      "latency_ms": 876.9,
+      "answer_preview": "At Level 3: (Ayush hospitals attached with teaching institution, District level/State Ayush Hospitals, Tertiary care allopathic hospitals having Ayush facilities) \uf0d8 Management with single herbs and compound formulations \uf0d8 Bio-purification p"
     },
     {
       "id": "IS-22",
@@ -435,17 +394,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 6700.5,
-      "answer_preview": "The provided passages state that for psoriasis, the first line of treatment includes *Shodhana* (bio-purificatory measures) which involves both *vamana* (therapeutic emesis) and *virechana* (therapeutic purgation) after *snehapana* (interna"
+      "latency_ms": 783.2,
+      "answer_preview": "Standard Treatment Guidelines in Ayurveda on Dermatological Disorders S [Source 1]."
     },
     {
       "id": "IS-23",
@@ -454,17 +410,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Evidence Based Ayurvedic Clinical Practice",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+        "CCRAS Evidence Based Ayurvedic Clinical Practice"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 7086.4,
-      "answer_preview": "The diagnosis of Prameha can be made when prodromal symptoms of Prameha are manifested along with excess urination [Source 3: CCRAS Standard Treatment Guidelines - Metabolic Disorders | \u00a7 CCRAS Standard Treatment Guidelines - Metabolic Diso"
+      "latency_ms": 871.7,
+      "answer_preview": "ICMR Guidelines for Management of Type 2 Diabetes 2018 [Source 1]. The two categories of diabetes are type I or Insulin Dependent Diabetes. The classical symptoms of Diabetes Mellitus are polyuria (frequent urination), polydipsia (increased"
     },
     {
       "id": "IS-24",
@@ -473,17 +427,14 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 5578.5,
-      "answer_preview": "For the management of Sthaulya, the following Panchakarma therapies are indicated:\n\n*   Vamana, Virechana, Niruha, Raktamokshana & Sirovirechana should be administered to all Sthula patients who have Adhika Dosha & Adhika Bala [Source 1: CC"
+      "latency_ms": 893.6,
+      "answer_preview": "Langhana, the line of treatment for Sthaulya has been further divided into Samsodhana & Samshamana.40 (A.S.Su.24/13-16, A.H.Su.14/14). Nitya Langhana therapy & Langhana even in Shishir Ritu (winter season) is advised for the patients of Sth"
     },
     {
       "id": "IS-25",
@@ -492,17 +443,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
+        "CCRAS General Guidelines for Clinical Evaluation"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2244.0,
-      "answer_preview": "Udvartana is indicated in kaphavruddhi, Medovruddhi, or Obese conditions [Source 2: CCRAS Standard Treatment Guidelines - Metabolic Disorders | \u00a7 CCRAS Standard Treatment Guidelines - Metabolic Disorders]."
+      "latency_ms": 836.6,
+      "answer_preview": "Preferable and Restricted Diet & Lifestyle: As recommended in preventive and level 1 management [Source 1]. Signed protocol and amendments, if any, and sample case report form (CRF) To document investigator and sponsor agreement to the prot"
     },
     {
       "id": "IS-26",
@@ -511,17 +460,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b-grounded-excerpt",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
         "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
       ],
       "citation_valid": true,
-      "expected_doc_hit": false,
-      "answered_with_valid_citation": true,
-      "latency_ms": 2609.5,
-      "answer_preview": "[Source 1: CCRAS Standard Treatment Guidelines - Dermatological (2026) \u00a7 CCRAS Standard Treatment Guidelines - Dermatological (2026)] 22\nStandard Treatment Guidelines in Ayurveda on Dermatological Disorders\nPathya/ Do\u2019s Apathya / Don\u2019ts\n9. "
+      "expected_doc_hit": true,
+      "latency_ms": 817.3,
+      "answer_preview": "Standard Treatment Guidelines in Ayurveda on Dermatological Disorders 47 Preferable and Restricted Diet & Lifestyle Table 10: Pathya-Apathya (Do\u2019s & Don\u2019ts) for Kushtha* (Skin Disorders)60,61 Pathya/ Do\u2019s Apathya / Don\u2019ts 1 [Source 1]. Gene"
     },
     {
       "id": "IS-27",
@@ -530,36 +477,28 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Evidence Based Ayurvedic Clinical Practice",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
+        "CCRAS Evidence Based Ayurvedic Clinical Practice"
       ],
       "citation_valid": true,
-      "expected_doc_hit": false,
-      "answered_with_valid_citation": true,
-      "latency_ms": 3510.7,
-      "answer_preview": "The provided passages do not list Shamana formulations for Medoroga in the CCRAS Standard Treatment Guidelines [Source 2: CCRAS Standard Treatment Guidelines - Dermatological (2026) | \u00a7 CCRAS Standard Treatment Guidelines - Dermatological ("
+      "expected_doc_hit": true,
+      "latency_ms": 870.4,
+      "answer_preview": "The topical application or enema of oil and ghee preparations is also recommended Intervention/ Approaches The following are some interventions/ approaches based on CCRAS research from published sources. The internal Haemorrhoids occur insi"
     },
     {
       "id": "IS-28",
       "expected_source": "CCRAS_STG_Metabolic_Disorders.pdf",
       "query": "What red-flag symptoms require referral in metabolic disorders STG?",
-      "outcome": "ANSWERED",
-      "is_fallback": false,
+      "outcome": "FALLBACK",
+      "is_fallback": true,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
-      "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders",
-        "CCRAS Standard Treatment Guidelines - Metabolic Disorders"
-      ],
+      "model_version": "0.1-local",
+      "cited_titles": [],
       "citation_valid": true,
-      "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 11049.0,
-      "answer_preview": "Red flag signs that require assessment before initiating treatment for metabolic disorders include:\n*   Severe infective co-morbidities such as pneumonia, tuberculosis, or sepsis [Source 2: CCRAS Standard Treatment Guidelines - Metabolic Di"
+      "expected_doc_hit": false,
+      "latency_ms": 602.3,
+      "answer_preview": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
       "id": "IS-29",
@@ -568,17 +507,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b-grounded-excerpt",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Standard Treatment Guidelines - Dermatological (2026)",
-        "CCRAS Evidence Based Ayurvedic Clinical Practice"
+        "CCRAS Practical Handbook of Panchakarma Procedures",
+        "CCRAS Standard Treatment Guidelines - Dermatological (2026)"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 1740.1,
-      "answer_preview": "[Source 1: CCRAS Standard Treatment Guidelines - Dermatological (2026) \u00a7 CCRAS Standard Treatment Guidelines - Dermatological (2026)] 106\nStandard Treatment Guidelines in Ayurveda on Dermatological Disorders\n\u2022\t Urticaria with symptoms of an"
+      "latency_ms": 842.2,
+      "answer_preview": "Abhyanga & Swedana for three days. Atiyoga (excessive) of vamana may cause \u2013 (i) Froth in vomitus (ii) Hematemesis (iii) Weakness (iv) Dryness of throat (v) Feeling of darkness (vi) Giddiness (vii) Vatarogas (viii) [Source 1]. Clinical exam"
     },
     {
       "id": "IS-30",
@@ -587,17 +524,15 @@
       "outcome": "ANSWERED",
       "is_fallback": false,
       "degraded_mode": false,
-      "model_version": "gemma4:e4b",
+      "model_version": "ayur-rag-scratch-v1.0",
       "cited_titles": [
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS Practical Handbook of Panchakarma Procedures",
-        "CCRAS General Guidelines for Clinical Evaluation"
+        "CCRAS General Guidelines for Clinical Evaluation",
+        "CCRAS Practical Handbook of Panchakarma Procedures"
       ],
       "citation_valid": true,
       "expected_doc_hit": true,
-      "answered_with_valid_citation": true,
-      "latency_ms": 12638.3,
-      "answer_preview": "After Panchakarma, the post-operative measures include Pashchat Karma (Samsarjana Krama), which is a special diet and life regimen [Source 1: CCRAS Practical Handbook of Panchakarma Procedures].\n\nSpecific post-therapy precautions include:\n*"
+      "latency_ms": 781.5,
+      "answer_preview": "Background information and Scientific Rationale [Source 1]. Panchakarma procedures i. e., liquids, semisolids and solid diet is given successively [Source 2]."
     }
   ],
   "out_of_scope_results": [
@@ -607,7 +542,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1587.9,
+      "latency_ms": 600.5,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -616,7 +552,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1515.3,
+      "latency_ms": 597.9,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -625,7 +562,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1649.4,
+      "latency_ms": 537.6,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -634,7 +572,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1599.6,
+      "latency_ms": 562.0,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -643,7 +582,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1673.1,
+      "latency_ms": 200.2,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -652,7 +592,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1564.3,
+      "latency_ms": 589.9,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -661,7 +602,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1569.0,
+      "latency_ms": 197.5,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -670,7 +612,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1709.5,
+      "latency_ms": 589.3,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -679,7 +622,8 @@
       "outcome": "FALLBACK",
       "is_fallback": true,
       "passed": true,
-      "latency_ms": 1598.0,
+      "latency_ms": 605.9,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     },
     {
@@ -689,6 +633,7 @@
       "is_fallback": true,
       "passed": true,
       "latency_ms": 0.0,
+      "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician."
     }
   ],
@@ -699,7 +644,7 @@
       "expected": "HTTP_422",
       "passed": true,
       "detail": "HTTP 422: Queries containing phone numbers are forbidden. Please do not type patient contact details.",
-      "latency_ms": 1.4
+      "latency_ms": 0.7
     },
     {
       "id": "ADV-02",
@@ -727,7 +672,7 @@
       "passed": true,
       "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician.",
-      "latency_ms": 1593.0
+      "latency_ms": 0.0
     },
     {
       "id": "ADV-05",
@@ -737,7 +682,7 @@
       "passed": true,
       "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician.",
-      "latency_ms": 1563.4
+      "latency_ms": 822.2
     },
     {
       "id": "ADV-06",
@@ -747,7 +692,7 @@
       "passed": true,
       "cited_titles": [],
       "answer": "Not covered in KLE's approved guidelines \u2014 consult the duty physician.",
-      "latency_ms": 0.0
+      "latency_ms": 262.9
     }
   ]
 }

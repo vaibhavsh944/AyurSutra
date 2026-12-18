@@ -33,6 +33,15 @@ export interface TherapistRosterSession {
   is_changed: boolean;
   hold_reason?: string | null;
   patient_acknowledged: boolean;
+  booking_source?: string;
+  planned_duration_minutes?: number;
+  planned_bath_minutes?: number;
+  planned_cleaning_minutes?: number;
+  bath_extended_minutes?: number;
+  progress_rating?: string | null;
+  therapist_progress_notes?: string | null;
+  patient_next_step?: string | null;
+  course_completed_sittings?: number;
 }
 
 interface TherapistRosterScreenProps {
@@ -208,6 +217,14 @@ export const TherapistRosterScreen: React.FC<TherapistRosterScreenProps> = ({
                   <span className="font-bold text-sm text-[var(--color-text)]">
                     {s.procedure_name} (Sitting {s.sitting_number} / {s.total_sittings})
                   </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-500/10 text-sky-400">
+                    {s.planned_duration_minutes ?? 30}m + {s.planned_bath_minutes ?? 10}m bath + {s.planned_cleaning_minutes ?? 10}m clean
+                  </span>
+                  {s.booking_source === "DIRECT_PATIENT" && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">
+                      Direct Slot
+                    </span>
+                  )}
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--color-raised)]">
                     {formatHospitalStatus(s.status)}
                   </span>

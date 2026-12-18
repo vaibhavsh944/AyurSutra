@@ -37,6 +37,13 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
   const [holdReason, setHoldReason] = useState("Therapist hold / patient discomfort");
   const [showHoldModal, setShowHoldModal] = useState(false);
 
+  // Extended Bath & Progress / Next Step state
+  const [bathBusy, setBathBusy] = useState(false);
+  const [progressRating, setProgressRating] = useState("ON_TRACK");
+  const [progressNote, setProgressNote] = useState("");
+  const [nextStepNote, setNextStepNote] = useState("");
+  const [progressSaving, setProgressSaving] = useState(false);
+
   const todayIso = new Date().toISOString().split("T")[0];
 
   const fetchTodaySessions = useCallback(async () => {
@@ -115,6 +122,11 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
         identity_confirmed: true,
         last_meal_time: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
         last_meal_type: "LIGHT",
+        arrival_bp_sys: selectedSession.booking_source === "DIRECT_PATIENT" ? 120 : null,
+        arrival_bp_dia: selectedSession.booking_source === "DIRECT_PATIENT" ? 80 : null,
+        arrival_pulse: selectedSession.booking_source === "DIRECT_PATIENT" ? 76 : null,
+        arrival_temp_c: selectedSession.booking_source === "DIRECT_PATIENT" ? 36.8 : null,
+        auto_confirm_consent: selectedSession.booking_source === "DIRECT_PATIENT",
         notes: "Confirmed on Touch Terminal",
       }),
     });
@@ -153,6 +165,68 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
     setShowAdverseDialog(false);
     notify(`Adverse Alert raised (${adverseType}). Session placed on HOLD; Doctor notified.`, "warning");
     await fetchTodaySessions();
+  };
+
+  const handleExtendBath = async (extraMins: number) => {
+    if (!selectedSession) return;
+    setBathBusy(true);
+    try {
+      const res = await fetch(`${apiBase}/floor/sessions/${selectedSession.session_id}/extend-bath`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          extra_minutes: extraMins,
+          reason: `Patient taking extended bath (+${extraMins}m)`,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Unable to extend bath slot" }));
+        notify(err.detail || "Unable to extend bath time cleanly.", "error");
+        return;
+      }
+      const data = await res.json();
+      const movedCount = Array.isArray(data.affected_downstream) ? data.affected_downstream.length : 0;
+      notify(
+        `Bath extended +${extraMins}m (10m fixed cleaning preserved until ${data.new_room_occupied_until})${
+          movedCount > 0 ? `. ${movedCount} upcoming sitting(s) adjusted & patients notified.` : "."
+        }`
+      );
+      await fetchTodaySessions();
+    } catch {
+      notify("Network error extending bath window.", "error");
+    } finally {
+      setBathBusy(false);
+    }
+  };
+
+  const handleSaveSittingProgress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSession) return;
+    setProgressSaving(true);
+    try {
+      const res = await fetch(`${apiBase}/floor/sessions/${selectedSession.session_id}/progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          progress_rating: progressRating,
+          therapist_progress_notes: progressNote.trim() || null,
+          patient_next_step: nextStepNote.trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Failed" }));
+        notify(err.detail || "Unable to save sitting progress.", "error");
+        return;
+      }
+      notify("Sitting progress logged & patient 'What To Do Next' notification sent.");
+      await fetchTodaySessions();
+    } catch {
+      notify("Network error saving progress.", "error");
+    } finally {
+      setProgressSaving(false);
+    }
   };
 
   return (
@@ -386,14 +460,32 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
                 )}
 
                 {selectedSession.status === "WASHROOM" && (
-                  <button
-                    type="button"
-                    onClick={() => handleTouchTap("WASHROOM_OUT")}
-                    className="p-5 rounded-2xl bg-sky-700 hover:bg-sky-600 text-white font-black flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <Bath className="w-5 h-5" />
-                    <span>Washroom Exit</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleTouchTap("WASHROOM_OUT")}
+                      className="p-5 rounded-2xl bg-sky-700 hover:bg-sky-600 text-white font-black flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Bath className="w-5 h-5" />
+                      <span>Washroom Exit</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bathBusy}
+                      onClick={() => handleExtendBath(10)}
+                      className="p-5 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>+10m Long Bath</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bathBusy}
+                      onClick={() => handleExtendBath(15)}
+                      className="p-5 rounded-2xl bg-orange-600 hover:bg-orange-500 text-white font-black flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>+15m Long Bath (Shift/Move Next)</span>
+                    </button>
+                  </>
                 )}
 
                 {(selectedSession.status === "CLEANING" || selectedSession.status === "ROOM_READY") && (
@@ -432,6 +524,55 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
                   <span>Report Adverse Event</span>
                 </button>
               </div>
+
+              {/* Therapist Sitting Progress & Next-Step Guidance */}
+              <form
+                onSubmit={handleSaveSittingProgress}
+                className="p-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/50 space-y-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-[var(--color-text)]">
+                    Course Progress &amp; Patient Next-Step Update (Sitting {selectedSession.sitting_number} of {selectedSession.total_sittings} · Completed so far: {selectedSession.course_completed_sittings ?? 0})
+                  </div>
+                  <span className="font-mono text-[11px] text-[var(--color-muted)]">
+                    {selectedSession.planned_duration_minutes ?? 30}m therapy + {selectedSession.planned_bath_minutes ?? 10}m bath{(selectedSession.bath_extended_minutes ?? 0) > 0 ? `+${selectedSession.bath_extended_minutes}m ext` : ""} + {selectedSession.planned_cleaning_minutes ?? 10}m fixed clean
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  <select
+                    value={progressRating}
+                    onChange={(e) => setProgressRating(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  >
+                    <option value="ON_TRACK">Response: On Track / Good</option>
+                    <option value="MILD_DISCOMFORT">Response: Mild Discomfort / Watch</option>
+                    <option value="NEEDS_DOCTOR_REVIEW">Response: Needs Doctor Review</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={progressNote}
+                    onChange={(e) => setProgressNote(e.target.value)}
+                    placeholder="Therapist progress observation (oil tolerance, comfort)..."
+                    className="px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                  <input
+                    type="text"
+                    value={nextStepNote}
+                    onChange={(e) => setNextStepNote(e.target.value)}
+                    placeholder="Next step for patient (e.g. Drink warm water, next sitting tomorrow 10 AM)..."
+                    className="px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={progressSaving}
+                    className="px-4 py-2 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold cursor-pointer"
+                  >
+                    {progressSaving ? "Saving..." : "Save Progress & Notify Patient"}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </div>

@@ -16,6 +16,8 @@ import {
   Calendar,
   PhoneCall,
   Plus,
+  Bell,
+  Play,
 } from "lucide-react";
 import { DayPlannerTimelineScreen } from "./DayPlannerTimelineScreen";
 import { WallBoardScreen } from "./WallBoardScreen";
@@ -23,6 +25,7 @@ import { formatHospitalStatus } from "../utils/statusLabels";
 import { PatientsToInformScreen } from "./PatientsToInformScreen";
 import { EmptyView } from "../ui/components/EmptyView";
 import { PrintPreviewModal, PrintedDocumentState } from "../ui/components/PrintPreviewModal";
+import { UnavailableDatesPicker } from "../components/UnavailableDatesPicker";
 import { useLanguage } from "../i18n/LanguageContext";
 
 interface SupervisorHomeScreenProps {
@@ -38,6 +41,7 @@ interface NeedsSchedulingCourse {
   procedure_code: string;
   procedure_name: string;
   total_sittings: number;
+  doctor_ordered_sittings?: number | null;
   created_at: string;
   doctor_name?: string | null;
   priority: string;
@@ -46,6 +50,11 @@ interface NeedsSchedulingCourse {
   preferred_window: string;
   supervisor_notes?: string | null;
   clarification_notes?: string | null;
+  booking_source?: string;
+  custom_duration_minutes?: number | null;
+  effective_duration_minutes?: number;
+  availability_sync_status?: string;
+  availability_synced_at?: string | null;
   status: string;
   scheduled_sittings: number;
   patient_availability?: {
@@ -55,19 +64,25 @@ interface NeedsSchedulingCourse {
     blocked_dates?: string[];
     notes?: string | null;
   } | null;
+  matching_dates_preview?: Array<{ date: string; weekday: string; label: string }>;
 }
 
 interface ProposedSessionItem {
   id: string;
   sitting_number: number;
   session_date: string;
+  weekday?: string;
   start_time: string;
   end_time: string;
+  planned_duration_minutes?: number;
+  planned_bath_minutes?: number;
+  planned_cleaning_minutes?: number;
   room_id: string;
   room_name: string;
   therapist_id: string;
   therapist_name: string;
   status: string;
+  matches_patient_availability?: boolean | null;
   version: number;
 }
 
@@ -78,12 +93,43 @@ interface CourseProposalData {
   procedure_code: string;
   procedure_name: string;
   total_sittings: number;
+  doctor_ordered_sittings?: number | null;
+  frequency?: string;
+  availability_sync_status?: string;
+  patient_availability?: {
+    available_days?: string[];
+    preferred_start_time?: string;
+    preferred_end_time?: string;
+    blocked_dates?: string[];
+    notes?: string | null;
+  } | null;
+  next_matching_dates?: Array<{ date: string; weekday: string; label: string }>;
   sessions: ProposedSessionItem[];
   feasible: boolean;
   blocking_reason?: string | null;
   partial_scheduled: boolean;
   scheduled_count: number;
   unscheduled_sittings: Array<{ sitting_number: number; preferred_date: string; reason: string }>;
+}
+
+interface StaffNotificationItem {
+  id: string;
+  target_role: string;
+  kind: string;
+  priority: string;
+  title: string;
+  message: string;
+  patient_uhid?: string | null;
+  course_code?: string | null;
+  room_id?: string | null;
+  room_name?: string | null;
+  session_id?: string | null;
+  next_session_id?: string | null;
+  action_type?: string | null;
+  action_payload: Record<string, any>;
+  is_read: boolean;
+  resolved_at?: string | null;
+  created_at: string;
 }
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
@@ -125,19 +171,43 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
   // Slot Editor Modal for a specific Proposed Sitting
   const [editingSession, setEditingSession] = useState<{
     courseId: string;
+    patientUhid: string;
     session: ProposedSessionItem;
   } | null>(null);
   const [slotSearchDate, setSlotSearchDate] = useState<string>("");
   const [feasibleSlots, setFeasibleSlots] = useState<any[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotMatchingDates, setSlotMatchingDates] = useState<Array<{ date: string; weekday: string; label: string }>>([]);
+  const [slotAvailabilityWarning, setSlotAvailabilityWarning] = useState<string | null>(null);
 
   // Patient Availability Drawer
   const [availPatientUhid, setAvailPatientUhid] = useState<string | null>(null);
   const [availDays, setAvailDays] = useState<string[]>(["MON", "TUE", "WED", "THU", "FRI", "SAT"]);
   const [availStart, setAvailStart] = useState("08:00");
   const [availEnd, setAvailEnd] = useState("16:30");
-  const [availBlockedDates, setAvailBlockedDates] = useState("");
+  const [availBlockedList, setAvailBlockedList] = useState<string[]>([]);
   const [availNotes, setAvailNotes] = useState("");
+
+  // Supervisor Plan Decision & Live Floor/Availability Notifications
+  const [notifications, setNotifications] = useState<StaffNotificationItem[]>([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0);
+  const [openNotifCount, setOpenNotifCount] = useState<number>(0);
+  const [showNotifPanel, setShowNotifPanel] = useState<boolean>(true);
+  const [planConfigDraft, setPlanConfigDraft] = useState<
+    Record<
+      string,
+      {
+        total_sittings: number;
+        frequency: string;
+        preferred_start_date: string;
+        preferred_window: string;
+        supervisor_notes: string;
+      }
+    >
+  >({});
+  const [savingPlanCourseId, setSavingPlanCourseId] = useState<string | null>(null);
+  const [realigningCourseId, setRealigningCourseId] = useState<string | null>(null);
+  const [queuingRoomId, setQueuingRoomId] = useState<string | null>(null);
 
   // Tab 3: Rooms & Calendars
   const [rooms, setRooms] = useState<any[]>([]);
@@ -158,8 +228,21 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
   // PDF Preview Modal
   const [printedDoc, setPrintedDoc] = useState<PrintedDocumentState | null>(null);
 
-  // High-Level Panchakarma Procedures, Direct Course Booking & Room Configuration Modals
+  // High-Level Panchakarma Procedures, Direct Course Booking, Hospital Timings & Manual Duration Overrides
   const [proceduresMaster, setProceduresMaster] = useState<any[]>([]);
+  const [showTimingsPanel, setShowTimingsPanel] = useState(false);
+  const [timingsForm, setTimingsForm] = useState({
+    open_time: "08:00",
+    break_start: "13:00",
+    break_end: "14:00",
+    close_time: "18:00",
+    default_duration_minutes: 30,
+    fixed_cleaning_minutes: 10,
+    default_bath_minutes: 10,
+  });
+  const [savingTimings, setSavingTimings] = useState(false);
+  const [courseDurationDraft, setCourseDurationDraft] = useState<Record<string, number>>({});
+  const [savingCourseDurationId, setSavingCourseDurationId] = useState<string | null>(null);
   const [roomTypeFilter, setRoomTypeFilter] = useState<string>("ALL");
   const [showDirectBookingModal, setShowDirectBookingModal] = useState(false);
   const [directBookingForm, setDirectBookingForm] = useState({
@@ -189,8 +272,25 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
     supported_procedures: "ABHYANGA,PATRA_PINDA,KATI_BASTI,JANU_BASTI,GREEVA_BASTI,UDVARTANA",
   });
 
-  const fetchNeedsScheduling = useCallback(async () => {
-    setLoadingOrders(true);
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiBase}/scheduling/notifications?role=SUPERVISOR`, {
+        headers: { ...deviceHeaders },
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(Array.isArray(data?.notifications) ? data.notifications : []);
+        setUnreadNotifCount(Number(data?.unread_count ?? 0));
+        setOpenNotifCount(Number(data?.open_count ?? 0));
+      }
+    } catch {
+      // Retain existing state if offline
+    }
+  }, [apiBase, deviceHeaders]);
+
+  const fetchNeedsScheduling = useCallback(async (silent = false) => {
+    if (!silent) setLoadingOrders(true);
     try {
       const res = await fetch(`${apiBase}/scheduling/needs-scheduling`, {
         headers: { ...deviceHeaders },
@@ -203,7 +303,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
     } catch {
       // Retain existing state if offline
     } finally {
-      setLoadingOrders(false);
+      if (!silent) setLoadingOrders(false);
     }
   }, [apiBase, deviceHeaders]);
 
@@ -256,13 +356,89 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
   useEffect(() => {
     fetchNeedsScheduling();
     fetchTherapistsAndReschedules();
+    fetchNotifications();
     fetch(`${apiBase}/scheduling/procedures`, { headers: { ...deviceHeaders }, credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((rows) => {
         if (Array.isArray(rows) && rows.length > 0) setProceduresMaster(rows);
       })
       .catch(() => {});
-  }, [fetchNeedsScheduling, fetchTherapistsAndReschedules, apiBase, deviceHeaders]);
+    fetch(`${apiBase}/scheduling/hospital-timings`, { headers: { ...deviceHeaders }, credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cfg && cfg.open_time) setTimingsForm(cfg);
+      })
+      .catch(() => {});
+
+    const timer = window.setInterval(() => {
+      fetchNotifications();
+      fetchNeedsScheduling(true);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [fetchNeedsScheduling, fetchTherapistsAndReschedules, fetchNotifications, apiBase, deviceHeaders]);
+
+  const handleSaveHospitalTimings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTimings(true);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/hospital-timings`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          open_time: timingsForm.open_time,
+          break_start: timingsForm.break_start,
+          break_end: timingsForm.break_end,
+          close_time: timingsForm.close_time,
+          default_duration_minutes: Number(timingsForm.default_duration_minutes) || 30,
+          default_bath_minutes: Number(timingsForm.default_bath_minutes) ?? 10,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify(err.detail || "Unable to update hospital timings.", "error");
+        return;
+      }
+      const updated = await res.json();
+      setTimingsForm(updated);
+      notify(`Hospital timings updated (${updated.open_time}–${updated.close_time}, Break ${updated.break_start}–${updated.break_end}, Base ${updated.default_duration_minutes}m + ${updated.fixed_cleaning_minutes}m fixed cleaning).`);
+    } catch {
+      notify("Network error saving hospital timings.", "error");
+    } finally {
+      setSavingTimings(false);
+    }
+  };
+
+  const handleApplyCourseDuration = async (courseId: string, mins: number) => {
+    setSavingCourseDurationId(courseId);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/courses/${encodeURIComponent(courseId)}/duration`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({ custom_duration_minutes: mins }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify(err.detail || "Unable to override treatment duration.", "error");
+        return;
+      }
+      const data = await res.json();
+      await fetchNeedsScheduling();
+      if (proposalsByCourse[courseId]) {
+        await handleGenerateProposal(courseId);
+      }
+      if (Array.isArray(data.conflicts) && data.conflicts.length > 0) {
+        notify(`Duration set to ${mins}m; some existing slots had conflicts: ${data.conflicts[0]}`, "error");
+      } else {
+        notify(`Course ${courseId} therapy time manually updated to ${mins} mins (+${timingsForm.fixed_cleaning_minutes}m fixed cleaning).`);
+      }
+    } catch {
+      notify("Network error updating course duration.", "error");
+    } finally {
+      setSavingCourseDurationId(null);
+    }
+  };
 
   const handleCreateDirectCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -336,10 +512,11 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
     if (activeTab === "needs_scheduling") fetchNeedsScheduling();
   }, [activeTab, fetchRoomsAndCalendar, fetchTherapistsAndReschedules, fetchNeedsScheduling]);
 
-  const handleGenerateProposal = async (courseId: string) => {
+  const handleGenerateProposal = async (courseId: string, forceRegenerate = false) => {
     setProposalLoadingId(courseId);
     try {
-      const res = await fetch(`${apiBase}/scheduling/courses/${courseId}/proposal`, {
+      const url = `${apiBase}/scheduling/courses/${courseId}/proposal${forceRegenerate ? "?force_regenerate=true" : ""}`;
+      const res = await fetch(url, {
         headers: { ...deviceHeaders },
         credentials: "include",
       });
@@ -356,13 +533,154 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
           "error"
         );
       } else {
-        notify(`Proposed ${data.sessions.length} sitting(s) cleanly without conflicts.`);
+        notify(`Proposed ${data.sessions.length} sitting(s) matching patient availability & room constraints.`);
       }
     } catch {
       notify("Network error generating course proposal.", "error");
     } finally {
       setProposalLoadingId(null);
     }
+  };
+
+  const handleSavePlanConfig = async (course: NeedsSchedulingCourse) => {
+    const draft = planConfigDraft[course.course_id] || {
+      total_sittings: course.total_sittings,
+      frequency: course.frequency || "DAILY",
+      preferred_start_date: course.preferred_start_date || new Date().toISOString().split("T")[0],
+      preferred_window: course.preferred_window || "MORNING",
+      supervisor_notes: course.supervisor_notes || "",
+    };
+    setSavingPlanCourseId(course.course_id);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/courses/${course.course_id}/plan-config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          total_sittings: Number(draft.total_sittings),
+          frequency: draft.frequency,
+          preferred_start_date: draft.preferred_start_date || null,
+          preferred_window: draft.preferred_window,
+          supervisor_notes: draft.supervisor_notes || null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Plan update failed" }));
+        notify(err.detail || "Unable to update sittings plan.", "error");
+        return;
+      }
+      const proposalData: CourseProposalData = await res.json();
+      setProposalsByCourse((prev) => ({ ...prev, [course.course_id]: proposalData }));
+      await fetchNeedsScheduling(true);
+      await fetchNotifications();
+      notify(
+        `Updated plan (${proposalData.total_sittings} sittings, ${draft.frequency}) and generated ${proposalData.scheduled_count}/${proposalData.total_sittings} strictly matching dates.`
+      );
+    } catch {
+      notify("Network error saving supervisor plan configuration.", "error");
+    } finally {
+      setSavingPlanCourseId(null);
+    }
+  };
+
+  const handleRealignAvailability = async (courseId: string) => {
+    setRealigningCourseId(courseId);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/courses/${courseId}/realign-availability`, {
+        method: "POST",
+        headers: { ...deviceHeaders },
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Realignment failed" }));
+        notify(err.detail || "Unable to realign booked sittings.", "error");
+        return;
+      }
+      const result = await res.json();
+      await fetchNeedsScheduling(true);
+      await fetchNotifications();
+      if ((result.unmoved_sittings || []).length > 0) {
+        notify(
+          `Realigned ${result.moved_count} sitting(s); ${result.unmoved_sittings.length} sitting(s) need manual review.`,
+          "error"
+        );
+      } else {
+        notify(`Realigned ${result.moved_count} sitting(s) to patient's updated availability & notified patient.`);
+      }
+    } catch {
+      notify("Network error realigning sittings.", "error");
+    } finally {
+      setRealigningCourseId(null);
+    }
+  };
+
+  const fetchPatientMatchingDatesForSlotModal = async (patientUhid: string, targetDate: string) => {
+    try {
+      const res = await fetch(
+        `${apiBase}/scheduling/patients/${encodeURIComponent(patientUhid)}/matching-dates?target_date=${encodeURIComponent(targetDate)}`,
+        { headers: { ...deviceHeaders }, credentials: "include" }
+      );
+      if (res.ok) {
+        const d = await res.json();
+        setSlotMatchingDates(Array.isArray(d?.matching_dates) ? d.matching_dates : []);
+        setSlotAvailabilityWarning(d?.target_date_ok === false ? d?.mismatch_reason || "Date outside patient availability." : null);
+      }
+    } catch {
+      // Ignore secondary helper lookup errors
+    }
+  };
+
+  const handleQueueNextFromNotification = async (roomId: string, notificationId?: string) => {
+    setQueuingRoomId(roomId);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/rooms/${roomId}/queue-next`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Unable to queue next patient" }));
+        notify(err.detail || "Unable to queue next patient for room.", "error");
+        return;
+      }
+      const data = await res.json();
+      if (notificationId) {
+        await fetch(`${apiBase}/scheduling/notifications/${notificationId}/resolve`, {
+          method: "POST",
+          headers: { ...deviceHeaders },
+          credentials: "include",
+        }).catch(() => {});
+      }
+      await fetchNotifications();
+      notify(
+        data?.queued_patient
+          ? `Queued ${data.queued_patient.patient_name} (${data.queued_patient.patient_uhid}) into ${data.room_name}!`
+          : `${data?.room_name || "Room"} cleaning finalized and suite is now open.`
+      );
+    } catch {
+      notify("Network error queueing next patient.", "error");
+    } finally {
+      setQueuingRoomId(null);
+    }
+  };
+
+  const handleNotificationAction = async (notifId: string, action: "read" | "resolve") => {
+    await fetch(`${apiBase}/scheduling/notifications/${notifId}/${action}`, {
+      method: "POST",
+      headers: { ...deviceHeaders },
+      credentials: "include",
+    }).catch(() => {});
+    await fetchNotifications();
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    await fetch(`${apiBase}/scheduling/notifications/read-all`, {
+      method: "POST",
+      headers: { ...deviceHeaders },
+      credentials: "include",
+    }).catch(() => {});
+    await fetchNotifications();
   };
 
   const handleSearchFeasibleSlots = async (sessionId: string, searchDate: string) => {
@@ -521,11 +839,16 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
 
   const handleSavePatientAvailability = async () => {
     if (!availPatientUhid) return;
-    const blockedList = availBlockedDates
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const res = await fetch(`${apiBase}/scheduling/patients/${encodeURIComponent(availPatientUhid)}/availability`, {
+    if (availDays.length === 0) {
+      notify("Select at least one available day of the week.", "error");
+      return;
+    }
+    if (availStart >= availEnd) {
+      notify("Preferred To time must be later than Preferred From time.", "error");
+      return;
+    }
+    const targetUhid = availPatientUhid;
+    const res = await fetch(`${apiBase}/scheduling/patients/${encodeURIComponent(targetUhid)}/availability`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...deviceHeaders },
       credentials: "include",
@@ -533,7 +856,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         available_days: availDays,
         preferred_start_time: availStart,
         preferred_end_time: availEnd,
-        blocked_dates: blockedList,
+        blocked_dates: availBlockedList,
         notes: availNotes || null,
       }),
     });
@@ -542,9 +865,22 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
       notify(err.detail || "Unable to save patient availability.", "error");
       return;
     }
+    const syncData = await res.json().catch(() => ({}));
     setAvailPatientUhid(null);
-    await fetchNeedsScheduling();
-    notify("Saved patient availability preferences.");
+    await fetchNeedsScheduling(true);
+    await fetchNotifications();
+    const affectedOpen = needsScheduling.filter((c) => c.patient_uhid === targetUhid && proposalsByCourse[c.course_id]);
+    for (const c of affectedOpen) {
+      await handleGenerateProposal(c.course_id, true);
+    }
+    if ((syncData?.conflicting_scheduled_count ?? 0) > 0) {
+      notify(
+        `Saved patient availability; ${syncData.conflicting_scheduled_count} booked sitting(s) need realignment (click 'Realign Conflicting Sittings').`,
+        "error"
+      );
+    } else {
+      notify("Saved patient availability & updated pending schedule proposals.");
+    }
   };
 
   const handleToggleRoomStatus = async (room: any, newStatus: string) => {
@@ -662,9 +998,25 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
             </div>
           </div>
 
-          <span className="px-3 py-1 bg-[var(--color-raised)] border border-[var(--color-border)] text-[var(--color-muted)] rounded-full text-xs font-semibold">
-            {tr("supervisor.badge", "Supervisor Workstation")}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNotifPanel((v) => !v)}
+              className={`px-3 py-1.5 rounded-full border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                openNotifCount > 0
+                  ? "bg-amber-500/15 border-amber-500/50 text-amber-300"
+                  : "bg-[var(--color-raised)] border-[var(--color-border)] text-[var(--color-muted)]"
+              }`}
+            >
+              <Bell className={`w-3.5 h-3.5 ${unreadNotifCount > 0 ? "animate-bounce text-amber-400" : ""}`} />
+              <span>
+                Floor &amp; Availability Alerts ({openNotifCount})
+              </span>
+            </button>
+            <span className="px-3 py-1 bg-[var(--color-raised)] border border-[var(--color-border)] text-[var(--color-muted)] rounded-full text-xs font-semibold">
+              {tr("supervisor.badge", "Supervisor Workstation")}
+            </span>
+          </div>
         </div>
 
         {/* Navigation Tabs */}
@@ -724,6 +1076,134 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
         </div>
       )}
 
+      {showNotifPanel && notifications.filter((n) => !n.resolved_at).length > 0 && (
+        <div className="rounded-3xl bg-[var(--color-card)] border border-amber-500/40 p-4 shadow-sm space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--color-border)]">
+            <div className="font-bold text-sm flex items-center gap-2 text-amber-300">
+              <Bell className="w-4 h-4" />
+              <span>
+                Live Floor Turnover &amp; Availability Notifications ({openNotifCount} open · {unreadNotifCount} unread)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {unreadNotifCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllNotificationsRead}
+                  className="px-2.5 py-1 rounded-lg bg-[var(--color-raised)] border border-[var(--color-border)] text-[11px] font-bold cursor-pointer"
+                >
+                  Mark All Read
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowNotifPanel(false)}
+                className="text-[11px] font-bold text-[var(--color-muted)] underline cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {notifications
+              .filter((n) => !n.resolved_at)
+              .slice(0, 6)
+              .map((n) => {
+                const isCleanReady = n.kind === "CLEANING_DONE_QUEUE_NEXT";
+                const isTimeOver = n.kind === "TREATMENT_TIME_OVER" || n.kind === "LONG_BATH_OVERRUN";
+                const isAvailChange =
+                  n.kind === "PATIENT_AVAILABILITY_CHANGED" || n.kind === "AVAILABILITY_CONFLICT";
+                const courseRef = n.course_code || n.action_payload?.course_id || null;
+                return (
+                  <div
+                    key={n.id}
+                    className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                      isCleanReady
+                        ? "bg-emerald-500/10 border-emerald-500/40"
+                        : isTimeOver
+                          ? "bg-orange-500/10 border-orange-500/40"
+                          : isAvailChange
+                            ? "bg-sky-500/10 border-sky-500/40"
+                            : "bg-[var(--color-raised)] border-[var(--color-border)]"
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-bold flex flex-wrap items-center gap-2 text-[var(--color-text)]">
+                        <span>{n.title}</span>
+                        {!n.is_read && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-extrabold text-[9px]">
+                            NEW
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[var(--color-muted)]">{n.message}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {isCleanReady && n.room_id && (
+                        <button
+                          type="button"
+                          disabled={queuingRoomId === n.room_id}
+                          onClick={() => handleQueueNextFromNotification(n.room_id!, n.id)}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                          <span>{queuingRoomId === n.room_id ? "Queueing..." : "Queue Next Patient"}</span>
+                        </button>
+                      )}
+                      {isAvailChange && courseRef && n.action_type === "REALIGN_CONFLICTS" && (
+                        <button
+                          type="button"
+                          disabled={realigningCourseId === courseRef}
+                          onClick={() => {
+                            setActiveTab("needs_scheduling");
+                            void handleRealignAvailability(courseRef);
+                            void handleNotificationAction(n.id, "read");
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer"
+                        >
+                          {realigningCourseId === courseRef ? "Realigning..." : "Realign Sittings"}
+                        </button>
+                      )}
+                      {isAvailChange && courseRef && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("needs_scheduling");
+                            void handleGenerateProposal(courseRef, true);
+                            void handleNotificationAction(n.id, "read");
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer"
+                        >
+                          Review Plan
+                        </button>
+                      )}
+                      {isTimeOver && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("schedule");
+                            void handleNotificationAction(n.id, "read");
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold cursor-pointer"
+                        >
+                          Open Timeline
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleNotificationAction(n.id, "resolve")}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[11px] font-bold cursor-pointer"
+                      >
+                        Resolve
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
       {/* Tab 1: Schedule & Day Planner Timeline */}
       {activeTab === "schedule" && (
         <DayPlannerTimelineScreen
@@ -748,6 +1228,14 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setShowTimingsPanel((v) => !v)}
+                className="px-3.5 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Hospital Hours, Break &amp; Base Time ({timingsForm.default_duration_minutes}m + {timingsForm.fixed_cleaning_minutes}m clean)</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowDirectBookingModal(true)}
                 className="px-3.5 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -756,7 +1244,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
               </button>
               <button
                 type="button"
-                onClick={fetchNeedsScheduling}
+                onClick={() => void fetchNeedsScheduling(false)}
                 className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingOrders ? "animate-spin" : ""}`} />
@@ -764,6 +1252,103 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
               </button>
             </div>
           </div>
+
+          {showTimingsPanel && (
+            <form
+              onSubmit={handleSaveHospitalTimings}
+              className="p-4 rounded-2xl bg-[var(--color-raised)] border border-[var(--color-action)]/40 space-y-3 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-bold text-[var(--color-text)]">
+                    Hospital Schedule Window, Break &amp; Base Session Settings (6 Rooms · ~50 Patients/Day)
+                  </h4>
+                  <p className="text-[11px] text-[var(--color-muted)]">
+                    Only time slots outside the Break Window and finishing before Closing Time (including {timingsForm.fixed_cleaning_minutes}-min fixed cleaning) will be offered to Patients and Doctors.
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[11px]">
+                  Cleaning Fixed: {timingsForm.fixed_cleaning_minutes} mins
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Open Time</span>
+                  <input
+                    type="time"
+                    value={timingsForm.open_time}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, open_time: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Break Start</span>
+                  <input
+                    type="time"
+                    value={timingsForm.break_start === "NONE" ? "" : timingsForm.break_start}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, break_start: e.target.value || "NONE" }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Break End</span>
+                  <input
+                    type="time"
+                    value={timingsForm.break_end === "NONE" ? "" : timingsForm.break_end}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, break_end: e.target.value || "NONE" }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Closing Time</span>
+                  <input
+                    type="time"
+                    value={timingsForm.close_time}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, close_time: e.target.value }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Base Therapy (m)</span>
+                  <input
+                    type="number"
+                    min={10}
+                    max={120}
+                    value={timingsForm.default_duration_minutes}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, default_duration_minutes: Number(e.target.value) || 30 }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Std Bath (m)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={45}
+                    value={timingsForm.default_bath_minutes}
+                    onChange={(e) => setTimingsForm((p) => ({ ...p, default_bath_minutes: Number(e.target.value) || 0 }))}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTimingsPanel(false)}
+                  className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingTimings}
+                  className="px-4 py-1.5 rounded-xl bg-[var(--color-action)] text-[var(--color-action-text)] font-bold cursor-pointer"
+                >
+                  {savingTimings ? "Saving..." : "Save Hospital Timings"}
+                </button>
+              </div>
+            </form>
+          )}
 
           {needsScheduling.length === 0 ? (
             <EmptyView
@@ -785,18 +1370,70 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                           <span className="font-bold text-sm text-[var(--color-text)]">{course.patient_name}</span>
                           <span className="font-mono text-[11px] text-[var(--color-muted)]">{course.patient_uhid}</span>
                           <span className="px-2 py-0.5 rounded-full bg-[var(--color-action)]/15 text-[var(--color-action)] font-bold">
-                            {course.procedure_name} ({course.total_sittings} sittings)
+                            {course.procedure_name} ({course.total_sittings} sittings
+                            {course.doctor_ordered_sittings && course.doctor_ordered_sittings !== course.total_sittings
+                              ? ` · Dr ordered ${course.doctor_ordered_sittings}`
+                              : ""}
+                            )
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold text-[10px]">
                             {formatHospitalStatus(course.status)}
                           </span>
+                          {(course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY" ||
+                            course.availability_sync_status === "NEEDS_REPROPOSAL") && (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">
+                              {course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY"
+                                ? "Availability Conflict — Realignment Needed"
+                                : "Availability Updated — Reproposal Pending"}
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-[var(--color-muted)] flex flex-wrap gap-3">
                           <span>Course ID: <strong className="font-mono">{course.course_id}</strong></span>
+                          <span>Source: <strong>{course.booking_source === "DIRECT_PATIENT" ? "Direct Patient" : "Doctor Ordered"}</strong></span>
                           <span>Ordered by: {course.doctor_name || "Duty Physician"}</span>
                           <span>Frequency: {course.frequency}</span>
                           <span>Preferred Window: {course.preferred_window}</span>
                           {course.preferred_start_date && <span>Start: {course.preferred_start_date}</span>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="text-[11px] font-bold text-[var(--color-text)]">
+                            Therapy Time Override ({course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30}m + {timingsForm.fixed_cleaning_minutes}m clean):
+                          </span>
+                          {[20, 30, 45, 60].map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              disabled={savingCourseDurationId === course.course_id}
+                              onClick={() => handleApplyCourseDuration(course.course_id, m)}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                (course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30) === m
+                                  ? "bg-[var(--color-action)] text-[var(--color-action-text)] border-transparent"
+                                  : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text)]"
+                              }`}
+                            >
+                              {m}m{m === timingsForm.default_duration_minutes ? " Base" : ""}
+                            </button>
+                          ))}
+                          <input
+                            type="number"
+                            min={10}
+                            max={180}
+                            placeholder="Custom m"
+                            value={courseDurationDraft[course.course_id] ?? ""}
+                            onChange={(e) =>
+                              setCourseDurationDraft((p) => ({ ...p, [course.course_id]: Number(e.target.value) }))
+                            }
+                            className="w-20 px-2 py-0.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] text-[11px]"
+                          />
+                          <button
+                            type="button"
+                            disabled={!courseDurationDraft[course.course_id] || savingCourseDurationId === course.course_id}
+                            onClick={() => handleApplyCourseDuration(course.course_id, courseDurationDraft[course.course_id])}
+                            className="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-bold cursor-pointer disabled:opacity-40"
+                          >
+                            Apply
+                          </button>
                         </div>
                         {course.supervisor_notes && (
                           <div className="text-[11px] text-sky-400">
@@ -809,12 +1446,116 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                           </div>
                         )}
                         {course.patient_availability && (
-                          <div className="text-[11px] text-emerald-400">
-                            <strong>Patient Availability:</strong>{" "}
-                            {(course.patient_availability.available_days || []).join(", ")} ·{" "}
-                            {course.patient_availability.preferred_start_time}–{course.patient_availability.preferred_end_time}
+                          <div className="space-y-1 text-[11px]">
+                            <div className="text-emerald-400">
+                              <strong>Patient Availability:</strong>{" "}
+                              {(course.patient_availability.available_days || []).join(", ")} ·{" "}
+                              {course.patient_availability.preferred_start_time}–{course.patient_availability.preferred_end_time}
+                              {(course.patient_availability.blocked_dates?.length ?? 0) > 0 && (
+                                <span className="text-amber-400 ml-2">
+                                  (Unavailable: {course.patient_availability.blocked_dates!.join(", ")})
+                                </span>
+                              )}
+                            </div>
+                            {(course.matching_dates_preview?.length ?? 0) > 0 && (
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="text-[var(--color-muted)] font-semibold">Next Available Dates:</span>
+                                {course.matching_dates_preview!.slice(0, 6).map((m) => (
+                                  <span
+                                    key={m.date}
+                                    className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[10px]"
+                                  >
+                                    {m.label}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
+
+                        {/* Supervisor Sittings & Cadence Decision Controls Based on Availability */}
+                        {(() => {
+                          const draft = planConfigDraft[course.course_id] || {
+                            total_sittings: course.total_sittings,
+                            frequency: course.frequency || "DAILY",
+                            preferred_start_date:
+                              course.preferred_start_date ||
+                              course.matching_dates_preview?.[0]?.date ||
+                              new Date().toISOString().split("T")[0],
+                            preferred_window: course.preferred_window || "MORNING",
+                            supervisor_notes: course.supervisor_notes || "",
+                          };
+                          return (
+                            <div className="p-3 rounded-xl bg-[var(--color-card)] border border-[var(--color-border)] space-y-2">
+                              <div className="font-bold text-[11px] text-[var(--color-text)]">
+                                Supervisor Sittings &amp; Cadence Decision (Based on Patient Availability)
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                                <label className="space-y-0.5">
+                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Sittings</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={30}
+                                    value={draft.total_sittings}
+                                    onChange={(e) =>
+                                      setPlanConfigDraft((p) => ({
+                                        ...p,
+                                        [course.course_id]: {
+                                          ...draft,
+                                          total_sittings: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
+                                        },
+                                      }))
+                                    }
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                  />
+                                </label>
+                                <label className="space-y-0.5">
+                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Cadence</span>
+                                  <select
+                                    value={draft.frequency}
+                                    onChange={(e) =>
+                                      setPlanConfigDraft((p) => ({
+                                        ...p,
+                                        [course.course_id]: { ...draft, frequency: e.target.value },
+                                      }))
+                                    }
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                  >
+                                    <option value="AVAILABLE_DAYS">Available Days Only</option>
+                                    <option value="DAILY">Daily (Only Available)</option>
+                                    <option value="ALTERNATE_DAY">Alternate Day</option>
+                                    <option value="WEEKLY">Weekly</option>
+                                  </select>
+                                </label>
+                                <label className="space-y-0.5">
+                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Start Date</span>
+                                  <input
+                                    type="date"
+                                    value={draft.preferred_start_date}
+                                    onChange={(e) =>
+                                      setPlanConfigDraft((p) => ({
+                                        ...p,
+                                        [course.course_id]: { ...draft, preferred_start_date: e.target.value },
+                                      }))
+                                    }
+                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                  />
+                                </label>
+                                <div className="flex items-end">
+                                  <button
+                                    type="button"
+                                    disabled={savingPlanCourseId === course.course_id}
+                                    onClick={() => handleSavePlanConfig(course)}
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                                  >
+                                    {savingPlanCourseId === course.course_id ? "Applying..." : "Apply Plan & Propose"}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -827,20 +1568,35 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                             );
                             setAvailStart(course.patient_availability?.preferred_start_time || "08:00");
                             setAvailEnd(course.patient_availability?.preferred_end_time || "16:30");
-                            setAvailBlockedDates((course.patient_availability?.blocked_dates || []).join(", "));
+                            setAvailBlockedList(course.patient_availability?.blocked_dates || []);
                             setAvailNotes(course.patient_availability?.notes || "");
                           }}
                           className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] font-bold cursor-pointer"
                         >
                           Patient Availability
                         </button>
+                        {course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY" &&
+                          (course.status === "SCHEDULED" || course.status === "IN_PROGRESS") && (
+                            <button
+                              type="button"
+                              disabled={realigningCourseId === course.course_id}
+                              onClick={() => handleRealignAvailability(course.course_id)}
+                              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer"
+                            >
+                              {realigningCourseId === course.course_id ? "Realigning..." : "Realign Conflicting Sittings"}
+                            </button>
+                          )}
                         <button
                           type="button"
                           disabled={proposalLoadingId === course.course_id}
-                          onClick={() => handleGenerateProposal(course.course_id)}
+                          onClick={() => handleGenerateProposal(course.course_id, Boolean(proposal))}
                           className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer"
                         >
-                          {proposalLoadingId === course.course_id ? "Generating..." : "Generate Schedule Proposal"}
+                          {proposalLoadingId === course.course_id
+                            ? "Generating..."
+                            : proposal
+                              ? "Regenerate Proposal"
+                              : "Generate Schedule Proposal"}
                         </button>
                         <button
                           type="button"
@@ -921,20 +1677,38 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                                 <span className="font-mono font-bold text-[var(--color-action)]">
                                   Sitting #{ses.sitting_number}
                                 </span>
-                                <span className="font-bold">{ses.session_date}</span>
+                                <span className="font-bold">
+                                  {ses.session_date}
+                                  {ses.weekday ? ` (${ses.weekday})` : ""}
+                                </span>
                                 <span className="font-mono">
                                   {ses.start_time}–{ses.end_time}
                                 </span>
                                 <span className="text-[var(--color-muted)]">
                                   {ses.room_name} · {ses.therapist_name}
                                 </span>
+                                {ses.matches_patient_availability === true && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]">
+                                    Matches Availability
+                                  </span>
+                                )}
+                                {ses.matches_patient_availability === false && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 font-bold text-[10px]">
+                                    Outside Availability
+                                  </span>
+                                )}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setEditingSession({ courseId: course.course_id, session: ses });
+                                  setEditingSession({
+                                    courseId: course.course_id,
+                                    patientUhid: course.patient_uhid,
+                                    session: ses,
+                                  });
                                   setSlotSearchDate(ses.session_date);
                                   void handleSearchFeasibleSlots(ses.id, ses.session_date);
+                                  void fetchPatientMatchingDatesForSlotModal(course.patient_uhid, ses.session_date);
                                 }}
                                 className="px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] font-bold cursor-pointer"
                               >
@@ -1389,7 +2163,13 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
               <input
                 type="date"
                 value={slotSearchDate}
-                onChange={(e) => setSlotSearchDate(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSlotSearchDate(val);
+                  if (val && editingSession?.patientUhid) {
+                    void fetchPatientMatchingDatesForSlotModal(editingSession.patientUhid, val);
+                  }
+                }}
                 className="flex-1 px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
               />
               <button
@@ -1400,6 +2180,39 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                 Find Feasible Slots
               </button>
             </div>
+            {slotMatchingDates.length > 0 && (
+              <div className="space-y-1">
+                <div className="text-[10px] font-bold text-[var(--color-muted)] uppercase">
+                  Patient-Available Dates (Quick Select)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {slotMatchingDates.slice(0, 6).map((m) => (
+                    <button
+                      key={m.date}
+                      type="button"
+                      onClick={() => {
+                        setSlotSearchDate(m.date);
+                        void handleSearchFeasibleSlots(editingSession.session.id, m.date);
+                        void fetchPatientMatchingDatesForSlotModal(editingSession.patientUhid, m.date);
+                      }}
+                      className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer ${
+                        slotSearchDate === m.date
+                          ? "bg-[var(--color-action)] text-[var(--color-action-text)] border-transparent"
+                          : "bg-[var(--color-raised)] border-[var(--color-border)] text-emerald-300"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {slotAvailabilityWarning && (
+              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{slotAvailabilityWarning}</span>
+              </div>
+            )}
             {slotsLoading ? (
               <div className="py-6 text-center text-[var(--color-muted)]">Checking room, therapist &amp; gender rules...</div>
             ) : feasibleSlots.length === 0 ? (
@@ -1491,16 +2304,11 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                   />
                 </label>
               </div>
-              <label className="block space-y-1">
-                <span className="font-bold">Blocked Dates (comma-separated YYYY-MM-DD)</span>
-                <input
-                  type="text"
-                  value={availBlockedDates}
-                  onChange={(e) => setAvailBlockedDates(e.target.value)}
-                  placeholder="2026-12-10, 2026-12-11"
-                  className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]"
-                />
-              </label>
+              <UnavailableDatesPicker
+                blockedDates={availBlockedList}
+                onChange={setAvailBlockedList}
+                availableDays={availDays}
+              />
               <label className="block space-y-1">
                 <span className="font-bold">Notes</span>
                 <input

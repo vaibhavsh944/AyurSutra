@@ -450,7 +450,7 @@ class AyurSutraLauncher(tk.Tk):
         def run_launch():
             try:
                 self._ensure_wsl_keepalive()
-                self.append_log("Starting AyurSutra Docker containers (DB, Backend, AI, Web UIs)...")
+                self.append_log("Starting AyurSutra Docker containers (DB, Backend, From-Scratch AI, Web UIs)...")
 
                 proc = subprocess.run(
                     self._docker_cmd("compose", "up", "-d"),

@@ -1087,6 +1087,14 @@ def save_consultation(
             needs_ground_floor=pl.needs_ground_floor,
             time_window_override=pl.time_window_override,
             time_window_override_reason=pl.time_window_override_reason,
+            custom_duration_minutes=getattr(pl, "custom_duration_minutes", None),
+            preferred_slot_time=(
+                datetime.strptime(pl.preferred_slot_time[:5], "%H:%M").time()
+                if getattr(pl, "preferred_slot_time", None)
+                else None
+            ),
+            preferred_room_id=getattr(pl, "preferred_room_id", None),
+            preferred_therapist_id=getattr(pl, "preferred_therapist_id", None),
             status="PLANNED",
             is_demo=is_demo_mode,
             created_by=user.user_id,
@@ -1685,6 +1693,18 @@ def _create_courses_for_approved_plans(
         if existing:
             continue
         cid = f"CRS-{now_utc.strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        pref_slot_t = getattr(pl, "preferred_slot_time", None)
+        pref_window = (
+            ("MORNING" if pref_slot_t.hour < 13 else "AFTERNOON")
+            if pref_slot_t
+            else (pl.preferred_start_window or "MORNING")
+        )
+        notes_parts = [
+            pl.medicine_or_oil_text,
+            pl.special_instructions,
+            getattr(pl, "contraindications_notes", None),
+            (f"Doctor preferred slot: {pref_slot_t.strftime('%H:%M')}" if pref_slot_t else None),
+        ]
         c = Course(
             course_id=cid,
             patient_uhid=consult.patient_uhid,
@@ -1694,22 +1714,51 @@ def _create_courses_for_approved_plans(
             total_sittings=pl.number_of_sittings,
             completed_sittings=0,
             status="PROPOSED",
+            booking_source="DOCTOR_ORDER",
+            custom_duration_minutes=getattr(pl, "custom_duration_minutes", None),
+            preferred_therapist_id=getattr(pl, "preferred_therapist_id", None),
             doctor_id=consult.doctor_id,
             department_code=(visit.department_code if visit else None) or "PANCHAKARMA",
             priority=visit.visit_type if visit else "ROUTINE",
             frequency=getattr(pl, "frequency", "DAILY") or "DAILY",
             preferred_start_date=getattr(pl, "start_date", None),
-            preferred_window=pl.preferred_start_window or "MORNING",
-            supervisor_notes=" | ".join(
-                p for p in [pl.medicine_or_oil_text, pl.special_instructions, getattr(pl, "contraindications_notes", None)] if p
-            ) or None,
+            preferred_window=pref_window,
+            supervisor_notes=" | ".join(p for p in notes_parts if p) or None,
             is_demo=consult.is_demo,
             created_by=user.user_id,
             created_device=device_id,
             updated_by=user.user_id,
         )
         session.add(c)
+        session.flush()
         created.append(c)
+
+        # If Doctor picked a specific open slot on the consultation screen, reserve it safely in a savepoint!
+        if pref_slot_t and pl.number_of_sittings >= 1 and getattr(pl, "assign_immediately", False) is not False:
+            try:
+                from backend.app.services.scheduler_service import reserve_direct_panchakarma_slot
+                target_d = getattr(pl, "start_date", None) or now_utc.date()
+                with session.begin_nested():
+                    reserve_direct_panchakarma_slot(
+                        db=session,
+                        patient_uhid=consult.patient_uhid,
+                        procedure_code=pl.procedure_code,
+                        session_date=target_d,
+                        start_time=pref_slot_t,
+                        sittings_count=pl.number_of_sittings,
+                        duration_minutes_override=getattr(pl, "custom_duration_minutes", None),
+                        preferred_room_id=getattr(pl, "preferred_room_id", None),
+                        preferred_therapist_id=getattr(pl, "preferred_therapist_id", None),
+                        course_id=c.course_id,
+                        booking_source="DOCTOR_ORDER",
+                        notes=c.supervisor_notes,
+                        user_id=user.user_id,
+                        device_id=device_id,
+                        auto_commit=False,
+                    )
+            except Exception:
+                # Safely leave Course as PROPOSED for Supervisor Needs Scheduling if slot raced
+                pass
     if created:
         session.flush()
     return created
@@ -1776,6 +1825,10 @@ def get_doctor_panchakarma_courses(
             "doctor_id": c.doctor_id,
             "doctor_name": docs.get(c.doctor_id, c.doctor_id) if c.doctor_id else "Attending Physician",
             "status": c.status,
+            "booking_source": getattr(c, "booking_source", "DOCTOR_ORDER") or "DOCTOR_ORDER",
+            "custom_duration_minutes": getattr(c, "custom_duration_minutes", None),
+            "latest_progress_note": getattr(c, "latest_progress_note", None),
+            "next_step_summary": getattr(c, "next_step_summary", None),
             "priority": c.priority,
             "frequency": c.frequency,
             "total_sittings": c.total_sittings,
@@ -1799,9 +1852,15 @@ def get_doctor_panchakarma_courses(
                     "session_date": s.session_date.isoformat(),
                     "start_time": s.start_time.strftime("%H:%M"),
                     "end_time": s.end_time.strftime("%H:%M"),
+                    "planned_duration_minutes": getattr(s, "planned_duration_minutes", 30) or 30,
+                    "planned_bath_minutes": getattr(s, "planned_bath_minutes", 10) if getattr(s, "planned_bath_minutes", None) is not None else 10,
+                    "bath_extended_minutes": getattr(s, "bath_extended_minutes", 0) or 0,
                     "room_name": res_map.get(s.room_id, str(s.room_id)),
                     "therapist_name": res_map.get(s.therapist_id, str(s.therapist_id)),
                     "status": s.status,
+                    "progress_rating": getattr(s, "progress_rating", None),
+                    "therapist_progress_notes": getattr(s, "therapist_progress_notes", None),
+                    "patient_next_step": getattr(s, "patient_next_step", None),
                     "hold_reason": s.hold_reason,
                     "missed_reason": s.missed_reason,
                     "patient_acknowledged": s.patient_acknowledged,
