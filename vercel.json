@@ -10,8 +10,8 @@
     "patient_app": {
       "root": "patient-app/",
       "framework": "vite",
-      "buildCommand": "VITE_BASE_PATH=/patient/ npm run build",
-      "outputDirectory": "dist"
+      "buildCommand": "VITE_BASE_PATH=/patient/ npm run build && mkdir -p dist_mount/patient && cp -r dist/. dist_mount/patient/",
+      "outputDirectory": "dist_mount"
     },
     "backend": {
       "root": "backend/",
@@ -51,14 +51,13 @@
       "source": "/patient",
       "destination": {
         "service": "patient_app",
-        "path": "/"
+        "path": "/patient/index.html"
       }
     },
     {
       "source": "/patient/(.*)",
       "destination": {
-        "service": "patient_app",
-        "path": "/$1"
+        "service": "patient_app"
       }
     },
     {

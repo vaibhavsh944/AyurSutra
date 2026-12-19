@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/patient/(.*)",
+      "destination": "/patient/index.html"
+    }
+  ]
+}
