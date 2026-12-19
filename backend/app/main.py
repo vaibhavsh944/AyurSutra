@@ -98,7 +98,7 @@ async def lifespan(app: FastAPI):
             except Exception as exc:
                 print(f"[FLOOR SWEEP WARN] {exc}")
 
-    if not os.environ.get("PYTEST_CURRENT_TEST"):
+    if not os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("VERCEL"):
         sweep_task = asyncio.create_task(_floor_lifecycle_worker())
         from backend.app.services.assistant_service import prewarm_ai_rag_models
 

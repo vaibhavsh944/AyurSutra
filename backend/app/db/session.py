@@ -15,9 +15,12 @@ from sqlalchemy.orm import Session, sessionmaker
 
 settings = get_settings()
 
-# PRD Section 9: Sized for 50 simultaneous users
-POOL_SIZE = 50
-MAX_OVERFLOW = 20
+import os
+
+# PRD Section 9: Sized for 50 simultaneous users on dedicated Docker; lean pool on serverless containers
+_IS_VERCEL = bool(os.environ.get("VERCEL"))
+POOL_SIZE = 5 if _IS_VERCEL else 50
+MAX_OVERFLOW = 5 if _IS_VERCEL else 20
 
 # Async Engine (Runtime application queries via ayursutra_app)
 async_engine = create_async_engine(
