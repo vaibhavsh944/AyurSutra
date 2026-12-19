@@ -4,6 +4,7 @@
     "frontend": {
       "root": "frontend/",
       "framework": "vite",
+      "installCommand": "rm -f ../package-lock.json package-lock.json && npm install --include=optional",
       "buildCommand": "npm run build",
       "outputDirectory": "dist"
     },

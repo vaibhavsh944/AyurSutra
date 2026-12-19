@@ -43,7 +43,9 @@ class Settings(BaseSettings):
         """Return synchronous psycopg2 connection URL for application role."""
         url = self.DATABASE_URL
         if "+asyncpg" in url:
-            return url.replace("+asyncpg", "+psycopg2")
+            sync_url = url.replace("+asyncpg", "+psycopg2")
+            sync_url = sync_url.replace("?ssl=", "?sslmode=").replace("&ssl=", "&sslmode=")
+            return sync_url
         return url
 
     @property
