@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 COPY . /workspace/ai_service
 
 ENV PYTHONPATH=/workspace
+ENV AI_ARTIFACTS_ROOT=/workspace/ai_service/artifacts
 ENV PORT=8100
 ENV TZ=Asia/Kolkata
 
