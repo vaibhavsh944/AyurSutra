@@ -517,7 +517,7 @@ def predict_prakriti_nimhans(
         r = httpx.post(
             f"{ai_url}/predict",
             json={"model_name": "NIMHANS_BPI_V1", "inputs": clean_inputs},
-            timeout=5.0,
+            timeout=25.0,
         )
         if r.status_code == 200:
             data = r.json()
