@@ -78,6 +78,9 @@ def get_doctor_queue(session: Session, doctor_id: str | None = None) -> list[Doc
     2. Token number ascending.
     """
     now_utc = datetime.now(UTC)
+    ist_today = datetime.now(IST).date()
+    day_start = datetime.combine(ist_today, datetime.min.time(), tzinfo=IST).astimezone(UTC)
+    day_end = datetime.combine(ist_today, datetime.max.time(), tzinfo=IST).astimezone(UTC)
 
     stmt = (
         select(Visit, Patient, AppUser)
@@ -86,6 +89,8 @@ def get_doctor_queue(session: Session, doctor_id: str | None = None) -> list[Doc
         .where(
             Visit.status.in_(["CHECKED_IN", "IN_CONSULTATION"]),
             Visit.voided_at.is_(None),
+            Visit.check_in_time >= day_start,
+            Visit.check_in_time <= day_end,
         )
     )
 
@@ -135,8 +140,8 @@ def get_doctor_queue(session: Session, doctor_id: str | None = None) -> list[Doc
         )
         queue_items.append((p_rank, visit.token_number, item))
 
-    # Sort primarily by p_rank, then token_number
-    queue_items.sort(key=lambda x: (x[0], x[1]))
+    # Sort primarily by p_rank, then token_number ascending (1, 2, 3, ...), then check-in time
+    queue_items.sort(key=lambda x: (x[0], x[1], x[2].check_in_time))
     return [qi[2] for qi in queue_items]
 
 

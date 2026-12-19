@@ -383,12 +383,18 @@ def get_live_queue(
         if include_all_today
         else ["CHECKED_IN"]
     )
+    ist_today = datetime.now(IST).date()
+    day_start = datetime.combine(ist_today, datetime.min.time(), tzinfo=IST).astimezone(UTC)
+    day_end = datetime.combine(ist_today, datetime.max.time(), tzinfo=IST).astimezone(UTC)
+
     stmt = (
         select(Visit, Patient)
         .join(Patient, Patient.uhid == Visit.patient_uhid)
         .where(
             Visit.status.in_(allowed_statuses),
             Visit.voided_at.is_(None),
+            Visit.check_in_time >= day_start,
+            Visit.check_in_time <= day_end,
         )
     )
     if service_code:
@@ -440,8 +446,12 @@ def get_live_queue(
             }
         )
 
-    # Sort by priority order, then token number
+    # Sort by priority order, then token number ascending (1, 2, 3, ...), then check-in time
     queue_items.sort(
-        key=lambda item: (type_order.get(item["visit_type"], 99), item["token_number"])
+        key=lambda item: (
+            type_order.get(item["visit_type"], 99),
+            item["token_number"],
+            item["check_in_time"],
+        )
     )
     return queue_items
