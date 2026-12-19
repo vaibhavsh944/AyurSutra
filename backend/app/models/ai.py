@@ -184,6 +184,10 @@ class AiDocument(Base, StandardModelMixin):
         nullable=False,
         index=True,
     )
+    source_filename: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    authority_tier: Mapped[str] = mapped_column(String(32), default="GENERAL", server_default="GENERAL", nullable=False, index=True)
+    authority_weight: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0", nullable=False)
+    clinical_domain: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     chunks: Mapped[list["AiChunk"]] = relationship(
@@ -205,6 +209,12 @@ class AiChunk(Base, StandardModelMixin):
     token_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     embedding: Mapped[Any] = mapped_column(Vector(1024), nullable=True)
     keywords_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_filename: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    page_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    page_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    clinical_domain: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    authority_priority: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0", nullable=False)
+    chunk_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     document: Mapped[AiDocument] = relationship("AiDocument", back_populates="chunks")

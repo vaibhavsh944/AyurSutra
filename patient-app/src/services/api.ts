@@ -221,6 +221,12 @@ export interface FaqResponse {
     section?: string;
     chunk_id: string;
     passage_text: string;
+    source_filename?: string;
+    page_start?: number;
+    page_end?: number;
+    page_label?: string;
+    clinical_domain?: string;
+    authority_tier?: string;
   }>;
   is_fallback: boolean;
   degraded_mode: boolean;

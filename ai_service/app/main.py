@@ -232,6 +232,11 @@ class RagIntentRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=600)
 
 
+class RagRerankRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=600)
+    candidate_docs: list[dict[str, Any]] = Field(default_factory=list)
+
+
 class RagGenerateRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=600)
     language: str = "en"
@@ -274,6 +279,18 @@ async def rag_intent_endpoint(payload: RagIntentRequest) -> JSONResponse:
     res = bundle.classify_intent(payload.query)
     res["model_version"] = bundle.model_version
     return JSONResponse(status_code=status.HTTP_200_OK, content=res)
+
+
+@app.post("/rag/rerank", tags=["rag"])
+async def rag_rerank_endpoint(payload: RagRerankRequest) -> JSONResponse:
+    bundle, err = _require_rag_bundle()
+    if err is not None:
+        return err
+    scores = bundle.rerank_chunks(query=payload.query, candidate_docs=payload.candidate_docs)
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"scores": scores, "model_version": bundle.model_version},
+    )
 
 
 @app.post("/rag/generate", tags=["rag"])

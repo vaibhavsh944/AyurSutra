@@ -15,6 +15,7 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
+import { MarkdownMessage } from "./MarkdownMessage";
 
 interface AiMasterHubViewProps {
   apiBase?: string;
@@ -802,13 +803,13 @@ export const AiMasterHubView: React.FC<AiMasterHubViewProps> = ({
                   <span>Model: <strong className="text-sky-300">{ragResult.model_version}</strong></span>
                   <span>Fallback: {String(ragResult.is_fallback)}</span>
                 </div>
-                <p className="text-slate-100 whitespace-pre-wrap leading-relaxed">{ragResult.answer}</p>
+                <MarkdownMessage content={ragResult.answer} tone="dark" className="text-slate-100 leading-relaxed" />
                 {ragResult.citations?.length > 0 && (
                   <div className="pt-2 border-t border-slate-800 space-y-1">
                     <span className="text-[11px] font-bold text-slate-400">Verified Citations:</span>
                     {ragResult.citations.map((c: any, idx: number) => (
                       <div key={idx} className="text-[11px] text-sky-300 font-mono">
-                        • {c.document_title} (§ {c.section})
+                        • {c.document_title} (§ {c.section}{c.page_label ? `, ${c.page_label}` : ""})
                       </div>
                     ))}
                   </div>

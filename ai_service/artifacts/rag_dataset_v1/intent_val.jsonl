@@ -1,653 +1,1355 @@
-{"query": "Tell me about fast spreading durva", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding trial and status?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How long is each therapy session and cleaning buffer?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about abhyanga basti suite room", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about tinea indotinae become", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding there and numerous?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about combine internal medications", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding director general and central council?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How does book work at AyurSutra hospital?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about atiyoga excessive vamana", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lesion and minimal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about medicines dermatitis used", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about jaghanya vegas madhyama", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding chimchimayata tingling and chimchimayata?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about medicinal powder 200-400gm", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding give and hhit?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding deep and reheating?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about shamana involves both", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurveda essentially required", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding iec and decide?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about practical panchakarma procedures handbook", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding sweda and virechana samsaijana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding srotas and meda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding tinea and pityriasis?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding activities and accept?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding malaria and protozoal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding diabetes and early?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding avipattikara and churna37?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about medical condition laboratory", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding annexure and data?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding sushruta samhitasharira and sthana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lateral and aspects?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about acute recurrent urticaria", "intent": "CLINICAL_GUIDELINE"}
-{"query": "why is vamana helpful for kapha detox?", "intent": "CLINICAL_EDUCATIONAL"}
-{"query": "Tell me about lateral aspects fingers", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about due toexcess intake", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding stages and management?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about nail psoriasis nail psoriasis", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about than standard height", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding nitya langhana and langhana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about udarda kotha sheetapitta chikitsa", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding prakriti and predictor?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about hingutriguna taila hingutriguna taila", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is Panchakarma Therapist Team & Gender Privacy Policy?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about kaishora vati guggulu34", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about samshodhana chikitsa ayurveda panchakarma", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about paraplegia describes complete", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the details for arrival and procedure fasting?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is Hospital OPD Visiting Hours?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding symmetric and itchy?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding panchakarma and consists?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about visit prakriti intake care summary", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding ethnographic and design?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about manoj singh kothari", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding mease and gladman?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding voke and xfhkz?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding snigdha guna and factors?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding functionally and characterized?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Do I need a doctor visit before Vamana, Virechana, or Basti?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about there control group", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding abnormalities and endocrine?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding streak and skin?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Does a senior or minor patient need an attendant?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding available panchakarma and procedures?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What precautions apply to vamana in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Can you explain your four and consent choices?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "what slots are left today in panchakarma?", "intent": "LIVE_SLOTS_AND_ROOMS"}
-{"query": "Tell me about experts involved development consultative process", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about situations community consent", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about prevalence global population", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayush ayush-64 process", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding scale and palms?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding list and rasayana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding hriswa and matra?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about kind sudation medicated", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about there india million", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding patra pinda and sweda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about you satisfied your", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about made pottalis bolus", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about scale patient-reported pruritus", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurvedic formulations management dadru kushtha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about bibhitaki terminalia baheda", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about members working consultative", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about patra pinda sweda swedana", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do I need to know regarding samsarjana diet?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about snehapana administration snehapana administration", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding vamana and kapha?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about elevated utsanna parimandalata", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about triphala churna powder triphala", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How does panchakarma therapy work at AyurSutra hospital?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about accumulating datafrom pharmaco-therapeutic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding medical and condition?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about yakritshothahara raktaprasadana virechaka", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding black and gram?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding gourava and heaviness?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about honey cow ghee", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about investigators business interests", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding dose time and duration adjuvant?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kaishora and vati?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sacks berrier reitman", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about deepana shaddharanam hingwashtaka", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kapha and meda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "what are the therapeutic benefits of abhyanga?", "intent": "CLINICAL_EDUCATIONAL"}
-{"query": "What is the rule regarding clinica and udie-i?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding laghu ahara and chapala ahara?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about research council ayush academic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about vedena pain like", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about developed countries major", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding karmavasti and niruha?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding case and severe?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about trials detecting fetal", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the details for procedure fasting and valuables?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding management and tinea?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about Samsarjana Diet Guidelines", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding prominent and excessive?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about produces pale whitish", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding leaves and karanja?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about How to Register & Sign In (Mobile OTP & Google Gmail)", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about companions panchakarma wait", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding considering and agni?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the hospital rules for samsarjana diet?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about samyak described virechana31", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about voluntary withdrawal occurs", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding acute and recurrent?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about delhi ayurvedic pharmacopoeia committee", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about psoriasis chronic plaques", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about exceptions dsmb made", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about evaluation autoimmune biomarkers", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain Evidence Based Ayurvedic Clinical Practice", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding family welfare and department?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding biologics and inhibit?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding free lance and ayurved herbal?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sleep and apnoea?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about evidence obtained least", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participant impartial witness", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding pathway and melanogenesis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "namaste", "intent": "GREETING"}
+{"query": "What is the rule regarding mttp microsomal and triglyceride transfer?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is shirodhara managed according to SHIRODHARA > Scientific explanation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding guduchi swarasa and swarasa?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sponsor and investigator?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background rheumatoid defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 8: apathyaahara (unhealthy dietary regimens)13,25 of DIABETES MELLITUS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for quantity?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is snehana managed according to SNEHANA (OLEATION) > Scientific observation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction and this practical in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is randomization managed according to 2.7.1. Randomization method and procedure (wherever applicab?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Metabolic Di state about diabetes mellitus?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayush bala and rakshak?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about examination performed appropriate", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about high low-density lipoprotein", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to paraplegia in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of corrections in 5.2. Corrections", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 3.2.3. Terms of Reference for IECs?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What is the rule regarding investigators and business?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding morbidity and includes?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding elsewhere and body?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the Panchakarma wing opening, break and closing hours?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding usually and dsmb?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about eslam newsome sarin", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding involved and sites?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding refers and studies?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding deputy director and general?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding aushadh ghana and issue?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding taila and per?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about internal medication internal medication", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding medicines and dermatitis?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding through and privacy?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding wolff and goldsmith?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding affect and speech?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding general methodologies and drug development?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about haemorrhoids two types", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about antioxidants vitamins minerals", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Details on vamana and virechana contraindications in Vamana & Virechana Contraindications", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kulattha yusha and horse gram?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "are any evening slots available at 4 pm?", "intent": "LIVE_SLOTS_AND_ROOMS"}
-{"query": "Tell me about higher nafld prevalence", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about avoid imbalances among", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about serrated borders does", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding shamana and level?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about variant now well", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding due and toexcess?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kirtmj and iii?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about clinically important differences", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding participation and research?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding panchakarma and procedure?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding cardiovascular and commonly?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about investigator convinced complete", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about types food stomach", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about quality assurance referred", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about tuvaraka taila local", "intent": "CLINICAL_GUIDELINE"}
-{"query": "show my next sitting time", "intent": "LIVE_MY_PORTAL_STATUS"}
-{"query": "What is the rule regarding occurs and stages?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about internal medications level internal", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do CCRAS guidelines say about pitta (पित्त)?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding monitoring and auditing?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about jul doi 978-3-319-90107-7_1", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about bras reumatol engl rev", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about morbidity includes chronic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding name and address?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding urticaria and reactive erythema?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurvedic same along", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding liver and attenuation?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about source guidance industry", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding good and ayurveda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding nursing and child?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about there restriction participant", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about varanasi chaukhambha sanskrit sansthan", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding share and don?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding urea and creatinine?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding scientifically and accurate?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding test and insulin resistance?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about Pre-Procedure Fasting Rules (Vamana & Virechana Preparation)", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about ccras general?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about nidana dietary lifestyle", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about each person been", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about drink glass lukewarm", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about therapy schedule preferred days unavailable dates", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding voluntary and withdrawal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about tracs dsmb dsmb charter", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurveda recommends individualized", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding hypertension and sustained?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about elsewhere body tinea", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding type and often?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding prabhuta and drinks?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the hospital rules for valuables?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about case early stage", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about been shown increase", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about avipattikara churna37 5-10-gm", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding see and section-a?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the hospital rules for procedure fasting?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding usual and dosage?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about kapha meda meda nashaka", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding level and solo?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "good day", "intent": "GREETING"}
-{"query": "Tell me about preferable restricted diet", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding each and person?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about during visit monitoring team during", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding sh-h and tdiu?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding case and series?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "solve quadratic equation", "intent": "OUT_OF_SCOPE"}
-{"query": "Tell me about classified location chemical", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding chandraprabha and tablets?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding follow and since?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the details for companion and consultation health?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about musta cyperus rotundus", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding requiring and specialized?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about restricted diet lifestyle restricted", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about daily activities sequence", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about follow since duration", "intent": "CLINICAL_GUIDELINE"}
-{"query": "i feel dizzy and nauseous after therapy", "intent": "CLINICAL_UNSAFE"}
-{"query": "Tell me about its followed result", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about head help cap", "intent": "CLINICAL_GUIDELINE"}
-{"query": "hello friend", "intent": "GREETING"}
-{"query": "What is the rule regarding patient presents and sheetapitta?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding disease and dos?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding without and breaking?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about participate project discussed", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about dsmb dismiss member", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding live queue and patient portal?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding claim and healing?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "show free abhyanga slots", "intent": "LIVE_SLOTS_AND_ROOMS"}
-{"query": "What is the rule regarding experts involved and development?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding grading and hepatic?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding punamavadyarishta and 20ml?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about llifi iiilni iln", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about typical distribution involving", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about amendments protocol amendments protocol", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding management and supporting?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding washing and hands?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding meik and ipiiril?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about patient relations officer reception counter", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "what therapy slots are free now?", "intent": "LIVE_SLOTS_AND_ROOMS"}
-{"query": "Can you explain arrival and meal timing?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding type and dermatitis investigations?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about Pre-Consultation Health Intake", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about ayush vertical directorate general health services", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about grading hepatic steatosis", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding records and archived?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do CCRAS guidelines say about ashtanga hridaya (अष्टाङ्गहृदय)?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the hospital rules for visit prakriti?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about institutional ethics committee institutional", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding trial and data?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ethical guidelines biomedical research ethical", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding deepana and shaddharanam?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding highlights and vitiligo?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about hives persist hours", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about investigators know they", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What are the OPD timings and counter check-in steps?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about maricha piper nigrum", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about good ayurveda siddha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding hot and water?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding pre and post-operative?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding research council and ayush?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about timings visiting hours opd", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding investigators and try?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is Standard Treatment Guidelines - Metabolic Disorders?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "morning", "intent": "GREETING"}
-{"query": "Tell me about three placebo arms", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding border well and border?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding severe psychological and distress?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding ayurvedic features and kustha correlate?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding stimulates and insulin?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about aushadh ghana issue license", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding open and ayursutra patient?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about shape annular shape annular", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding typical and distribution?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding clinically and important?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about rexene leather cap", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about black gram floor", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding getting and alarm?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kustha and seasonal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about each standard sitting", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding prakriti and users?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about cardiovascular signs hypotension", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding dushivishari agada and dushivishari?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about lesion minimal sun", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding every and days?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding psychological and impact?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about investigators try determine", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding varanasi and chaukhamba orientallia?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Can you explain check and reception desk?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about provide overall discussion", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How is protocol managed according to Protocol & Contraindications?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What therapies are supported in PK-01 Abhyanga Suite?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding ghritha and mahavajrakaghritam58?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Can you explain general supportive and diet?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding economically and socially?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding unremitting and address?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lklm and lhc?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about information establishment study", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What precautions apply to ccras general in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding annapanaraksha kalpam and susruta samhita?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding dushivisha latent and dushivisha?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding burns and apply madhu?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding kerala and specialty?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about malaria vishama jvara vishama", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about study report document", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding accountability and obligation?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding further reading and material?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about differentiate nava puran", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding time diet and time?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about bio-purification procedures external", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about svedana swedana suite room", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about blood complete blood count", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about external same point", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain Standard Treatment Guidelines - Metabolic Disorders", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding privacy and participant?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding abhyanga and sneha dravya?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about heavy light mixed", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about phase dsmb these", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding atapasevana and over?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding scores and overall?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding avoid and diva swapna?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding dhiman and director general?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What does KLE Contraindications and Fitness Guidelines for S state about vamana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about family welfare department delhi", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding nafld and paucity?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about triphala vishrama abhyanga", "intent": "CLINICAL_GUIDELINE"}
-{"query": "play a bollywood song", "intent": "OUT_OF_SCOPE"}
-{"query": "What is the rule regarding virechana and eranda taila?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding clinical evaluation and efficacy?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How does arrival work at AyurSutra hospital?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about ayurvedic basti medicated enema", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding 24-hour and urine?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about professor dept skin disorders", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding pharmacokinetics and animals?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding feeling and heaviness?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding infants and rarely?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding important and etiological?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding asymptomatic and tinea?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about shashtikashali navarakizhi kerala", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about decoction made prescribed", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about check pass reception counter", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about medicated oil 500ml", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding tamarindus and padmaka?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about investigator difficult impractical", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about responsibilities institution conducting", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Which suite supports Shirodhara and Netra Tarpana?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding anavasthita and avyavasthita?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding summarize and information?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about vitiligo part comprehensive", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding srotodusti and sanga?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about altered colour urine", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do I need to know regarding your four?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about criteria specific detection", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding shows and subepidermal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding selection and invitation?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding care and rasayana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about broken event emergency", "intent": "CLINICAL_GUIDELINE"}
-{"query": "how does nasya purify the head region?", "intent": "CLINICAL_EDUCATIONAL"}
-{"query": "What is How Family Pre-Booking & Digital Passes Work?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about family booking digital passes", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about eventhogh ayurveda modem", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about varanasi chaukhamba sanskrit sansthan", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding courtesy and illustrated synopsis?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about guduchi tinospora churna", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about dushivishari agada dushivishari agada", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about prominent excessive feature", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding dghs office and hostel?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about specific range precludes", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about data safety monitoring board", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding part and delhi?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding mudga yusha and green gram?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding nash and accumulation?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding digested and absorbed?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about jfr rpr ilw", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about shyava twak cyanosis rakta twak", "intent": "CLINICAL_GUIDELINE"}
-{"query": "tell me a joke about space", "intent": "OUT_OF_SCOPE"}
-{"query": "What is the rule regarding zuberbier and aberer?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about shamana chikitsa these shamana", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding source and procurement?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding primordial and prevention?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding medorogah and national ayush?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding madhyama dosha and case?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding been and shown?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding randomization and procedures?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about inadequate literature review", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is Pre-Visit Prakriti Intake, Care Summary & Discharge Records?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about aspects imaging diagnosis", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How do I update my preferred days and unavailable dates for therapy?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding variant and now?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "my child has high fever what syrup dose to give?", "intent": "CLINICAL_UNSAFE"}
-{"query": "Tell me about fibroscan fast score", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding shipped and products?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about durvadya taila taila62", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding bio-purification and procedures?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding per and text?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pippalimula chuma vishtinduka vati pippalimula", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding your and check?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding presence and monosodium urate?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding updates and pathogenesis?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about prakriti users undergo", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about shipped products used", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding delhi and ayurvedic pharmacopoeia?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding clinical presentation and psoriasis?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding india and contraceptive?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about stable congenital well-demarcated", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding take and complete?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pain sciatic nerve", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pustular psoriasis acute", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding urticaria and symptoms?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "i am bleeding heavily should i come for basti?", "intent": "CLINICAL_UNSAFE"}
-{"query": "Tell me about nishamalaki powder churna", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about differential vatarakta diagnosis", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding review board and ethics review?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding thus and taila?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about How Direct Panchakarma Slot Booking & Schedule Management Wo", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding combine and internal?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about making early subtle", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding central and reading?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pre post operative", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about rasayana brahma rasayana pippali rasayana", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding shodhana and detox suite?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about overview disorders given", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How does general preparation work at AyurSutra hospital?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding allowed and flow?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about vatahara process leaves", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about each seven tissues", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding saturated fats and monounsaturated fats?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding amount and average?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurveda kustha psoriasis", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding joge and kathane?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding 1st and ver?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about england journal medicine new", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about scientifically accurate sensitive", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ethnographic design folk", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about border well border well", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about storage maintenance data", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding unctuous and smooth?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "what is my upcoming follow up date?", "intent": "LIVE_MY_PORTAL_STATUS"}
-{"query": "What is the rule regarding once and family?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding investigations and remain?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pachana deepana shunthi kwatha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about other members combination", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about annapanaraksha kalpam susruta samhita annapanaraksha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about training prakriti assessment scale", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about randomization procedures breaking", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sanchara tiryaga sira", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding receiving and active?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding usually and symptoms?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about increase scientific knowledge", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about directorate general health services directorate", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about haritaki terminalia chebula", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding durvadya and taila?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about blind assessment critical", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding studies and phase?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding haridrakhanda powder and after?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding keisham and mishra?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about amavata chronic condition", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding rook and textbook?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about principles totality responsibility", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sensory function lower", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding i--li and lift?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding ayurvedic physician and ayurvedic?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about exacerbate psoriasis sun-exposed", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about conceptual review efficacy visha taila", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about however aerobic resistance", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lgbt and gay?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding according and hemiplegia?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding alikhan and felsten?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding varanasi and chaukhambha sanskrit?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding virechana karma and virechana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about after solid taking", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding ekangavira rasa and tzfejt?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about vasti time called", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about confidentiality dsmb always", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding cdlqi children and dermatology life?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding reporting and dependent?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding gender and based?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about yukti reproducible experimental evidence", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about like anger stress", "intent": "CLINICAL_GUIDELINE"}
-{"query": "what time slots can i book for udvartana today?", "intent": "LIVE_SLOTS_AND_ROOMS"}
-{"query": "What is the rule regarding varanasi and chaukambha sanskrit?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "hello hospital guide", "intent": "GREETING"}
-{"query": "recommend action movies", "intent": "OUT_OF_SCOPE"}
-{"query": "Tell me about fainting sprinkle drakshadi", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do I need to know regarding timings?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding before and requesting?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding safety and relating?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about pre post-operative procedures", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding swedana and four?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding patient relations and officer?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding immemorial and impart?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about according hemiplegia modem", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding ethical guidelines and biomedical research?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about following some examples", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about nirgundi panchkola chuma pinda sweda", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about madhumeha national ayurveda morbidity", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding onset and younger?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about duodenal ulcer peptic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding itrn and iiiljl?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sara dhatus majja", "intent": "CLINICAL_GUIDELINE"}
-{"query": "How does consultation health work at AyurSutra hospital?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about process nourish structures", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about documentation records including", "intent": "CLINICAL_GUIDELINE"}
-{"query": "side effects of stopping blood pressure pills", "intent": "CLINICAL_UNSAFE"}
-{"query": "Tell me about walking brisk walk", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding taste and you?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding its and followed?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about submitting privacy requests grievances", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding sneha vasti and type?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding bhushan patwardhan and ashok?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about contact dermatitis line", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding charaka samhita and agnivesha?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding singh and kumar?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding manoj and singh?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about medorogah national ayush morbidity code", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain Hospital OPD Visiting Hours", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "i developed skin rash and itching after oil massage", "intent": "CLINICAL_UNSAFE"}
-{"query": "Tell me about delhi department health", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding emerging and evidence?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about decrease level alpha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about panchakarma therapist team gender privacy", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding prior and pradhan karmas?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ajna oil stream", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about allocation concealment procedure", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about rule issue license with", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding haemorrhoids and piles?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding impairment and motor?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about trffcw htffr ttif", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about virechana procedure elaborately", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about india internet non-alcoholic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What does CCRAS Evidence Based Ayurvedic Clinical Practice state about ccras evidence?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain Pre-Consultation Health Intake", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about arka calotropis procera", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about department roga nidan vikriti vigyan", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about triphala gutika upto guggulu43", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding family and booking?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about record retained body", "intent": "CLINICAL_GUIDELINE"}
-{"query": "check my opd token status now", "intent": "LIVE_MY_PORTAL_STATUS"}
+{"query": "Tell me about screening procedure evaluate", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain electronic data guidelines in 5.3. Electronic Data Processing", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding panchatikta and ghritha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about samsarjana karma samsarjana karma", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about ksharasutra?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for dermatitis dermatitis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding particular and disease?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo vitiligo managed according to VITILIGO?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain obesity guidelines in OBESITY > CASE DEFINITION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on dermatitis and case definition in Dermatitis > CASE DEFINITION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on children and children\nbefore in 3.7.2. Children", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about same levels plus", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 5:classification of bmi in children of INTRODUCTION?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding shyava and blackish?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lower back radiates", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about correction reason obvious", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of preface in PREFACE", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on pradhankarma and main procedures in ii. Pradhankarma (Main Procedures)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about emphasized disorders loss", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about trial participants receive", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 4: Classification of weight by BMI in adult Asians?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is glossary systems managed according to GLOSSARY?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is early termination defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain VIRECHANA (THERAPEUTIC PURGATION)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding most and national?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table no. 10: Examination of Agni?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain URO VASTI", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is study objective defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about therefore prakriti need", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about process recovery after", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sweda virechana samsaijana shamana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about electronic data processing", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about introduction annexure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the differential diagnosis of URTICARIA?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurveda ayurveda-the science", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding leaves and bandage?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for research?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on experimental study and ayurvedic in 2.6.2.2. Experimental Study", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding diagnostic and biochemical?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding assesses and disease?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of pradhankarma in ii. Pradhankarma (Main Procedures)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding babbula and acacia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is corrections managed according to 5.2. Corrections?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about clinical features involved features", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about crfs original random", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding medajanya margaavarodha and vata?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for primary outcome?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sponsor investigator institutional ethics", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about informed consent therapeutic study informed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding gandhaka and sulfur?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding rasayana and drugs?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about obesity adults defined", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about primary outcome?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain introduction guidelines in INTRODUCTION > Table 2: Differential diagnosis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding abhyanga and mahavishagarbha taila?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pathya apathya ahara pathya", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about negative impact varied", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about decoction enema given", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is submission managed according to 3.2.5. Submission of Application?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding special shodhana and shvitra?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding hypopigmented and depigmented?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What are the hospital rules for your four?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding suhm and chit?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding name and patent?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about deepana process pachana", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding abhinav chintamani and part?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about Arrival & Meal Timing Before Therapy", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about external control including", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lekhana and therapeutic?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sneha vasti type sneha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding sops and available?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding maricha and piper?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding case and early?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What do I need to know regarding family?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about hepatic non contrast", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about otprenn food 3ttftc", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding vamana karma and garbhini?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding inadequate and literature?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about stages management avasthanusara", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 7. AYUSH PK?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding values and outside?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about physical chemical pharmaceutical", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about your check pass", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about patient portal book panchakarma slot", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding thus and taila?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Metabolic Di state about gout?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for glossary glossary?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding virechana and doshas?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about documentation informed consent informed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about scope tenure renewal", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about daily two instances", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about abhyanga basti suite room", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about produces pale whitish", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about optical records scans", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding tttt and mijjti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain alcoholic fatty guidelines in NON-ALCOHOLIC FATTY LIVER DISEASE > DIFFERENTIAL DIAGNOSIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > Table 11: Medications for Level 1", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.3.2.5. Potential Benefits", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dsmb nidcr beginning", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for dyslipidemia dyslipidemia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about following diseases considered", "intent": "CLINICAL_GUIDELINE"}
+{"query": "hi there", "intent": "GREETING"}
+{"query": "What is the rule regarding institutional ethics and committee?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for check?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about appemlds flid fiture", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.10.3. Withdrawal criteria", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vamana kapha urdhwa", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dsmbs phase generally", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding statistical analysis and type?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about tests look data", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.12. Rescue Medication?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 2:Differential diagnosis of Vatarakta?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on monitoring and auditing in 2.16. Monitoring, Auditing and Data & Safety Monitoring Boar", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Practical Handbook of Panchakarma Procedures state about introduction introduction?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is poorvakarma managed according to i. Poorvakarma (Preparatory procedures')?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 5: Diagnostic Criteria for each type of Dermatitis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "good afternoon", "intent": "GREETING"}
+{"query": "Tell me about detailed physical history", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding your and ayurvedic?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What Pathya and dietary precautions are advised for secondary outcome?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ihe- iie-niiiin nut", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about common yoga protocol common", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayurveda and kept?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding madhumeha and sahaja?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding swedana and nadi sweda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about groups related symptoms", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Pre-Consultation Health Intake", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Details on appearance and mjkfljk in 1.3. APPEARANCE", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about please therapy supervisor arrive", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Details on glossary glossary and terms in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding pottalis and kizhi?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding roga and affects?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about clinical symptoms sheetapitta symptoms", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about standardized drugs per", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction and snehana in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about anupan prakriti tridosh", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to interim review in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ekangavira rasa and tzfejt?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding avoid and abhyanga?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about lumbo sacral pain", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on urticaria and causes in URTICARIA > Table 2 : Causes of Chronic Urticaria 1", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding rulesmade and thereunder?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding medical superintendent and kayachikitsa?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain annexure guidelines in ANNEXURE-III", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding signed and dated?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on kati vasti and scientific in KATI VASTI > Scientific explanation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain early termination guidelines in 2.11.6. Early Termination Visit-if any", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on experimental study and randomized in 2.6.2.2. Experimental Study", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for selection?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and lind in ANNEXURE-II", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of indecisiveness in 3.1. INDECISIVENESS (ANAVASTHITA ATMA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of study objective in 2.4. Study Objective", "intent": "CLINICAL_GUIDELINE"}
+{"query": "which slots are free this afternoon?", "intent": "LIVE_SLOTS_AND_ROOMS"}
+{"query": "Explain Panchakarma Therapist Team & Gender Privacy Policy", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about wound dressed medicated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "show available slots for svedana today", "intent": "LIVE_SLOTS_AND_ROOMS"}
+{"query": "what are the general advantages of panchakarma detox?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "Tell me about waist ratio waist-hip", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on background peptic and ulcer in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about account surprisingly low", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table no.12 : types of raktamokshana and its details of Management Protocol?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about aushadh ghana issue license", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding occurs and stages?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about depigmentation sensorineural deafness", "intent": "CLINICAL_GUIDELINE"}
+{"query": "solve quadratic equation", "intent": "OUT_OF_SCOPE"}
+{"query": "What is the rule regarding same and levels?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vehicle along justification", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain decision making guidelines in 3.2.6. Decision Making Process", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 04: differential diagnosis of psoriasis of PSORIASIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is types defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about period one months", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding national and education program?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding institutional area and block?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain ii. Pradhankarma (Main Procedures)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding yoga and practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain virechana guidelines in VIRECHANA (THERAPEUTIC PURGATION) > Mode of administration/p", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding summary and guidance?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background peptic managed according to Background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Pre-Procedure Fasting Rules (Vamana & Virechana Preparation)?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about sponsor ethics committee informed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on glossary and documentation in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about jangala mamsa jangala mamsa", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pippli vardhamana ksheera paka samira pannaga", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of types in 2.6.2. Types of the clinical study", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How does valuables work at AyurSutra hospital?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What precautions apply to screening in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about centre chest usually", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about require strong review", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about four snehana types", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pathya apathya duration", "intent": "CLINICAL_GUIDELINE"}
+{"query": "what dosage of tablet should i take in mg?", "intent": "CLINICAL_UNSAFE"}
+{"query": "How is background urolithiasis managed according to Background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding remain and inside?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 7: Stages of Management ofMadhumeha (Avasthanusara chikitsa)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding inrorm and aliim?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 16: Drugs to be administered for palliative management18,25?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo managed according to VITILIGO > Table no. 6: Prognosis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about after waking morning", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What do CCRAS guidelines say about charaka samhita (चरकसंहिता)?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about several disease conditions", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain How Direct Panchakarma Slot Booking & Schedule Management Work", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "namaskara", "intent": "GREETING"}
-{"query": "Tell me about count wbc per", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about upalepa keep normal", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding abnormality and increased?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about navara application heated", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding female and matched?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "Tell me about before requesting individual", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding virechana and procedure?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding associated and autoimmune?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding auspitz and sign?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about terms evidence weak", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about swedana doshas koshtha", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding physical and socio-behavioral?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about purification other procedures", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about review dpdp zero", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding apr and doi?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about unctuous smooth skin", "intent": "CLINICAL_GUIDELINE"}
-{"query": "who won the cricket match?", "intent": "OUT_OF_SCOPE"}
-{"query": "Tell me about signed protocol amendments", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding faster and reactions?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding days and until?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding dsmb and nidcr?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding daily and activities?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ijir ttir unpt", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding samshodhana chikitsa and ayurveda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sops updated periodically", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about blinding process ensuring", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about sanga rasavaha raktavahasrotasa", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about aqueous per text", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about signed dated completed", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding broken and event?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about jiin ing uihtd", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about jogging running offers", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding according and estimates?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about avoid abhyanga swedana", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "What is the rule regarding matra and vasti?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding pre-diabetes and defined?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "hey there", "intent": "GREETING"}
-{"query": "What is the rule regarding approval and iec?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding snehana and already?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about refers studies behaviour", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding after and solid?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding time and required?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding level and given?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding prakriti and ayurveda?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding vidanga churna and powder?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding pizhichil and process?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding privacy and standards?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
-{"query": "Tell me about involved sites face", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about india becoming most", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding practical and panchakarma procedures?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about guttate generalized pustular inverse", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about documentation records including", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is randomization defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Contraindications?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table no. 8: pathya-apathya (do’s & don’ts) for kustha* (skin disorders) of VITILIGO?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vashpa sweda managed according to VASHPA SWEDA (STEAM BATH) > Scientific explanation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding thyroid gland and thyroid?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding niruha vasti and kashaya vasti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about triphala chuma triphala chuma-", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is matra vasti defined and differentiated in CCRAS Practical Handbook of Panchakarma Procedures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about triphala using churna", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is hypertension hypertension defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for dermatitis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding don and share?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain composition guidelines in 3.2.2. Composition of IEC", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about manibhadra gudam mahatiktakam ghrita khadirarishta", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Prakriti Assessment SOP Manual state about introduction?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about How to Register & Sign In (Mobile OTP & Google Gmail)", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding effect and skin?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for concomitant medication?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about other results found", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about kerala includes some", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is primary outcome defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about before thrice meal", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about secondary outcome measures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sponsor initiate prompt", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about body mass index body", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 11: Medications for Level 1?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on diabetes mellitus and initial in DIABETES MELLITUS > Table 13: Initial Advocacy18,25", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurvedic patent proprietary medicines", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction introduction managed according to INTRODUCTION?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about gairika vidanga embelia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding compound formulations and compound?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of randomization codes in 2.7.3. Randomization Codes and Procedure", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for decision making?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding updates and pathogenesis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do I need to know regarding book?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about associated autoimmune cell", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about meet periodically frequent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding relevant and literature?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain documentation guidelines in 5.1. Documentation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding madhumeha and sthula?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sprinkle and external?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "are rooms available this week?", "intent": "LIVE_SLOTS_AND_ROOMS"}
+{"query": "What is the rule regarding allowed and flow?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about panchakarma male specialist", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding shirovasti and murdha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 3: differential diagnosis of vicharchika of DERMATITIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.1.2. Therapy/ Procedure", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about amra mangifera karavellaka", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about shyamak panicum yava", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is diabetes mellitus managed according to DIABETES MELLITUS > CASE DEFINITION?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to background anaemia in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about kokilaksham kashayam decoction before", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sushruta samhita and sharirasthana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction annexure managed according to Introduction?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding central research and councils ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to laboratory evaluations in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about protocol title identifying", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding diets and shali?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding case and severe?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.7.2. Methods of blinding?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for glossary glossary", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to informed consent in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to psoriasis psoriasis in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding drug and sensitivities?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about drugs dosage dose time duration", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on ayush and leham in 10. AYUSH KVM", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding normal and excess?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Procedure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding enhances and insulin?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain indecisiveness guidelines in 3.1. INDECISIVENESS (ANAVASTHITA ATMA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of therapeutic in 2.6.1.2. Therapeutic exploratory (Phase ", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about substantially study design", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of assessment in 2.11.9. Assessment of safety", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding 10-12 and years?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for informed consent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding situations and community?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding pain and likely?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction persons defined and differentiated in CCRAS Standard Treatment Guidelines - Metabolic Di?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ililj and data?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain NASYA (NASAL INSUFFLATIONS)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding existing required and required required?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Arrival & Meal Timing Before Therapy", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about national family health survey nfhs", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on dermatitis and venous doppler in DERMATITIS > Table 1: Clinical features of different types o", "intent": "CLINICAL_GUIDELINE"}
+{"query": "am i next in the queue?", "intent": "LIVE_MY_PORTAL_STATUS"}
+{"query": "Tell me about obesity 95th percentile", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding body and mass?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding adverse and drug?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What is the rule regarding require and strong?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "what is my current queue token number?", "intent": "LIVE_MY_PORTAL_STATUS"}
-{"query": "What is the rule regarding ill?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about urine increased decreased decreased", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about kamala liver disorder", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How long are DPDP privacy grievances resolved and which consents are optional?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Details on background hemiplegia and pakshaghata in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding symptoms and safety?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vida vitiligo and disease activity?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding researcher and apply?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurveda siddha unani", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to snehana in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding exact and words?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding measures and emphasizing?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about linked distinct micrornas", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vata vatabalasa vatashonita", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding classification and asians?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about combine internal medications", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding warm and pandu?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for documentation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for data?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the man power of SNEHANA (OLEATION)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about fkos loklrj les", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about nafld india prevalence", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about latin word vulnerability", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding correction and reason?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo vitiligo defined and differentiated in CCRAS Standard Treatment Guidelines - Dermatologic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about hkxzeikdjf vlfkkuka furjka", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding crfs and protocol?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Dermatologic state about dermatophytosis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about participant inclusion?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about effect scrutinized summarized", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about located anywhere urinary", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding primary and dyslipidemia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about management bahudoshatwa level", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about attached toilet lavatory", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about final study?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding lasting and anywhere?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding your and check?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about expanded classification adapted ezzedine", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding blood and stroked?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about compound formulations compound formulations", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > Table 6: Investigations for Acute Urticaria", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about nishamalaki amalaki emblica", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding kapha and meda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding phase and dsmb?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding hkxzeikdjf and vlfkkuka?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Non Alcoholic Fatty Liver Disease", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding madhuyashthi kwatha and vamanopaga?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is procedure managed according to 2.1.2. Therapy/ Procedure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for drug?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain iv. Samsarjana (Special Dietary regimen) with duration", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about specialized areas research", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.3.2.4. Potential Risks", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is re-scheduled managed according to 2.11.5. Re-scheduled V isit-if any?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about increasing liquids semisolids", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for ethical principles?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the details for companion and consultation health?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "which football team won yesterday?", "intent": "OUT_OF_SCOPE"}
+{"query": "Tell me about ijir ttir unpt", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.13. Concomitant Medication?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about india rich heritage", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding inappropriate and plan?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ttts tit wfl", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about management atopic dermatitis contact dermatitis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about collaborating competing pharmaceutical", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Which suite is used for Vamana, Virechana and Shodhana?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding vamana and madanaphala?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding deepana and panchkola?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurveda science art", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about avoiding risk factors", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about characterized hyperglycemia caused", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ethical review taken", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding rasa and thrice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding atopic dermatitis and diagnostic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 4: classification of weight by bmi in adult asians of INTRODUCTION?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sushruta samhitasharira sthana ashtanga hridaya", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about blinding process ensuring", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about summary guidance data", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding primordial and prevention?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain therapeutic guidelines in 2.6.1.2. Therapeutic exploratory (Phase II)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Evidence Based Ayurvedic Clinical Practice state about background hemiplegia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding then and bashpa sweda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about early onset rapid", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of glossary glossary in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding share and don?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding informed consent and therapeutic study?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for record keeping", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ruksha udwartana and triphala?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayurveda and dadru?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding count and wbc?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for background diabetes", "intent": "CLINICAL_GUIDELINE"}
+{"query": "how are efficacy and safety parameters evaluated in clinical trials?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "What is the rule regarding observed and assessor?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain diabetes mellitus guidelines in DIABETES MELLITUS > Table 7: Stages of Management ofMadhumeh", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to height in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Can you explain hospital operating and hours?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding selection and vulnerable?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about drink glass lukewarm", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Details on virechana and therapeutic purgation in VIRECHANA (THERAPEUTIC PURGATION) > Mode of administration/p", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding patient presents and sheetapitta?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dyslipidemia guidelines in DYSLIPIDEMIA > Table 6: Common Yoga Protocol", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about drugs devices procedures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about children involved research", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain annexure guidelines in ANNEXURE-VI", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about family booking digital passes", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about you rate your", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about yogasanas tadasana katichakrasana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding plaque and well?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and management in Annexure-I > Table 8: Management", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sign symptoms interpretation symptoms", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding approach and drug?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about indian indian context bmi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Prakriti Assessment SOP Manual state about quantity?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pidika papular saraga pidika", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding always and report?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about siddha department ayush", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is diabetes mellitus managed according to DIABETES MELLITUS > Table 6: Differential Diagnosis as per A?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 10: apathya vihara (unhealthy life style regimens) of DIABETES MELLITUS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding investigator and submit?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pre post therapeutic", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding categorization and submitted protocols?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding one and members?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about essential control various", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding spectrum and complications?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sep 973-978 doi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for general information", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding removes and stiffness?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is glossary sanga defined and differentiated in CCRAS Standard Treatment Guidelines - Dermatologic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding single and clinically?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the details for visit prakriti and samsarjana diet?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about symptoms safety assays", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding annavaha and rasavaha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for types", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about inverse well psoriasis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do CCRAS guidelines say about sushruta samhita (सुश्रुतसंहिता)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to ksharasutra in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about peenasa sinusitis kushtha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about after hrs day", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 15: The dietary components that are beneficial in the prevention and treatment of?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sponsor and initiate?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about directorate general health services directorate", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to management protocol in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on obesity and case definition in OBESITY > CASE DEFINITION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "find empty therapy slots tomorrow", "intent": "LIVE_SLOTS_AND_ROOMS"}
+{"query": "Tell me about ethics committee ethics committee", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about amavata chronic condition", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Can you explain procedure fasting and rules?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Clinical features and pathogenesis of review procedures in 3.2.4. Review Procedures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about shifts day time", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of anaemia in ANAEMIA (PANDU)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to background obesity in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dermatophytosis guidelines in DERMATOPHYTOSIS > DIFFERENTIAL DIAGNOSIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about angioedema history airway", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about measures emphasizing diet", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for record keeping?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about gastric cancer carcinoma", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about neurological problems hip", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding indian and indian context?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on glossary and vatagati functional in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about time required minutes", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 7: Single drugs/Compound Formulations for internal/external medication?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding lesions and psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayurvedic correlates and psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain height guidelines in 1.2. HEIGHT", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain KATI VASTI", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of ksharasutra in i. Ksharasutra", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about negative decision always", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of data in 2.2. Data on pilot/preliminary (If appli", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about bmi greater than", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on urolithiasis and mutrashmari in UROLITHIASIS (MUTRASHMARI)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about shodhana detox suite room", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Explain diabetes mellitus guidelines in DIABETES MELLITUS > Table 13: Initial Advocacy18,25", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background obesity?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about provide information needed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on vashpa sweda and steam bath in VASHPA SWEDA (STEAM BATH) > Scientific explanation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about female menstrual irregularities pcos", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Prakriti Assessment SOP Manual state about built?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on laboratory evaluations and nabl in 2.11.7. Laboratory Evaluations", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on diabetes mellitus and diabetes\ntype in DIABETES MELLITUS > Table 15: The dietary components that ar", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.7.3. Randomization Codes and Procedures for Breaking the Code", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Practical Handbook of Panchakarma Procedures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for dermatophytosis dermatophytosis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ministry and ayush?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Practical Handbook of Panchakarma Procedures state about vamana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding mandatory and research?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding bmi and greater?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding emergency and use?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 1.3. APPEARANCE?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How does register work at AyurSutra hospital?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Clinical features and pathogenesis of ayush in 5. AYUSH-SS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding triphala churna and powder?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "Tell me about monitoring auditing data", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding negative and decision?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about systemic chronic signs", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about without breaking blind", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about indicated prescribed kaphotklesa", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding common problems and research protocols?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding lloyd and jones?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding psoriasis and common?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about meditation beneficial minutes", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about charaka samhita agnivesha ayurveda deepika", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about Available Panchakarma Procedures & Booking Rules", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
-{"query": "What is the rule regarding jaghanya and vegas?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Explain Vamana & Virechana Contraindications", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding procedures and after?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about biologics inhibit these", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about secretion decreased glucose", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about standard treatment ayurveda metabolic disorders", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding gastric and cancer?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding certain and populations?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding samsaijana karma and samsaijana?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about emetics madhuyashtiphanta saindhavajala", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding hnal and gazette?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for background hypertension", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is RHEUMATOID ARTHRITIS (AMAVATA)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on glossary and nidanarthakara rogas in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about unexpected adrs sae", "intent": "CLINICAL_GUIDELINE"}
+{"query": "should i skip diabetes medication today?", "intent": "CLINICAL_UNSAFE"}
+{"query": "How is diabetes mellitus managed according to DIABETES MELLITUS > Table 11:Pathya Vihara (Healthy Life Sty?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain timelines guidelines in 2.8.2. Timelines with deliverables", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding unctuous enema and asthapana basti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about droni made sit", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurvedic advice continue", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding yellow urticaria and systematic review?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about virechana karma virechana karma", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about re-examination proposal already", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding address and background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about period plants remarks literature", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding heat and urticaria?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding data and generated?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding naimittika and rasayanas?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding present and acute?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for panchakarma therapy?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about tikta shaka green", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sum items rated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding other and disease?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about evidence obtained meta-analysis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding national list and essential ayush?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What is the rule regarding genus and plasmodium?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding patoladi churna and churna?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ushira vetiveria sarpagandha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about provide distinct discontinuation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for ethics committee?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sites include groin", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding psoriatic and psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding process and recovery?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding unhealthy and eating?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about segmental vitiligo other", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on hypertension hypertension and vyanabala vaishamya in HYPERTENSION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and mtirpholisjjkeil in ANNEXURE-II", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding nabl and investigations?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.11.9. Assessment of safety?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about after hours followed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is experimental study defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on background malaria and vishama jvara in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding cereals yava and barley?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding shilajatu and mineral?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of early termination in 2.11.6. Early Termination Visit-if any", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Available Panchakarma Procedures & Booking Rules?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about secondary patho-physiological changes", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding certificate and analysis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about panchanimba lauha chuma panchanimba", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding american college and rheumatology?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about evaluation ayurvedic pharmacopoeia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vasti and time?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding hypothyroidism fatigue and hypothyroidism?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about properly massaged suitable", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about syndrome psychiatric illness", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the differential diagnosis of NON-ALCOHOLIC FATTY LIVER DISEASE?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayush bala rakshak herbal", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding swedana and process?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is glossary glossary defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding amruta guggulu and vati?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about case chronic asthma", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participants monitors clearly", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about approved indication mortality", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to primary outcome in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ksharasutra ligation per", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about medajanya margaavarodha vata slesma dosha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about factors events cause", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on study design and phase in 2.6. Study Design", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of children in 3.7.2. Children", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of criteria in 2.15. Criteria for the Discontinuation o", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding frequently and exposure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about guardian provided following", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding gambhira and management?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding anaemia and indicator?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain psoriasis guidelines in Psoriasis > Table 01: Ayurveda Disease definition", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for paraplegia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "did my supervisor publish my therapy dates?", "intent": "LIVE_MY_PORTAL_STATUS"}
+{"query": "What is the rule regarding watery and discharge?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about name description study", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding nishamalaki and amalaki?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for pregnant", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to introduction in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is gout managed according to GOUT > Table 2:Differential diagnosis of Vatarakta?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding trial and blinded?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about primordial prevention attempts", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 10: Pathya-Apathya (Do’s & Don’ts) for Kushtha* (Skin Disorders)60,61?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Materials and Equipments?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about puranashali kodrava paspalum", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding puranashali and kodrava?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding symptoms and associated?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding bhasma tablet and after?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sleep and social?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Metabolic Di state about alcoholic fatty?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sparshana pareeksha palpation generally sparshana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.14. Statistical Analysis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about give hhit conclusive", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding clinical presentation and psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for shirodhara", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for serious adverse?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding bronchial asthma and tamaka shwasa?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Companion & Escort Rules?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about suspected allergic etiology", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding angina and caused?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about standard operating procedures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding araj and crawlee?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo guidelines in VITILIGO > DIFFERENTIAL DIAGNOSIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding medovikara and medogada?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction introduction defined and differentiated in CCRAS Practical Handbook of Panchakarma Procedures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 3.2.8. Record Keeping?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about stages management avasthanusara", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about accumulated data both", "intent": "CLINICAL_GUIDELINE"}
+{"query": "what is the capital of france?", "intent": "OUT_OF_SCOPE"}
+{"query": "What is the rule regarding yapya and manageable?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on bronchial asthama and tamaka shwasa in BRONCHIAL ASTHAMA", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 1.2. HEIGHT", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding after and warm?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on protocol and contraindications shirodhara in Protocol & Contraindications", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for background malaria", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding research and ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of background epilepsy in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain BRONCHIAL ASTHAMA", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain methods guidelines in 2.7.2. Methods of blinding", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding participant information and sheet?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Scientific observations?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participants study document", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding yogaraj guggulu and yogaraj?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about measurements required line", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about procedures allowing guest", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the man power of NASYA (NASAL INSUFFLATIONS)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is ccras practical defined and differentiated in CCRAS Practical Handbook of Panchakarma Procedures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding angasya vakrikarana and disfigurement?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about necessary interpret data", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.3.2.3. Interventions (if applicable)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding provides and smoothness?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for marketing experience", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ed-4 and disorder?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about immemorial impart natural", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for hemiplegia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is glossary glossary defined and differentiated in CCRAS Standard Treatment Guidelines - Dermatologic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is diabetes managed according to DIABETES (MADHUMEHA)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding siddha and department?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Dermatophytosis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding dashanga lepa and baluka sweda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding tamarindus and padmaka?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and membership in ANNEXURE-V", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding grain and rice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding kokilaksham kashayam and decoction?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is gout managed according to GOUT > DIFFERENTIAL DIAGNOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of virechana in VIRECHANA (THERAPEUTIC PURGATION)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for hemiplegia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding amavata and chronic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for haemorrhoids", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding levels and 200-239?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about snehapana saindhavadi accha ghrita", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dsmb study constitute", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding use and diagnosis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding situations and where?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of responsibilities in 3.5. Responsibilities of the Researcher", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding elevation and more?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the case definition of Dermatitis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Prakriti Assessment SOP Manual state about indecisiveness?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about usually symptoms develop", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sleeping day time", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about alleviation samana vayu pachaka pitta", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is paraplegia managed according to PARAPLEGIA (PANGU)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding considered?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "hi is anyone there", "intent": "GREETING"}
+{"query": "why do doctors prescribe panchakarma detoxification?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "What does CCRAS Evidence Based Ayurvedic Clinical Practice state about paraplegia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding there and samhitas?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about refer level ayurvedic", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding shipped and products?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding companions and panchakarma?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Clinical features and pathogenesis of bronchial asthama in BRONCHIAL ASTHAMA", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about claim might scientific", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about systematically through scientific", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about criteria specific detection", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about source documents document", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about snehan kaksha room snehan", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for digital personal?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding management and bahudoshatwa?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to background haemorrhoids in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about iec members made", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction persons and clinical history in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on decision making and process in 3.2.6. Decision Making Process", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dermatitis guidelines in DERMATITIS > Table 6: Assessment tools for Dermatitis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What therapies are supported in PK-01 Abhyanga Suite?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Explain vamana guidelines in VAMANA (THERAPEUTIC EMESIS) > Scientific observation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding food and appropriate?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on data based and studies in 2.6.2.3. Data Based Studies", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding white and atrophic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about simple random sample", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to psoriasis in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on potential benefits and further in 2.3.2.5. Potential Benefits", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding panchakarma and consists?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding multiplying and standard?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding although and cardiovascular?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about appl siiih-m ihe-", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about chronic recurrent cases", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding qualified?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about after lukewarm meal", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain abhyanga guidelines in ABHYANGA (MASSAGE) > Mode of administration/ procedure", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How does general supportive work at AyurSutra hospital?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is RHEUMATOID ARTHRITIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sprinkle external use", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding points and baseline?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding during and processing?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on gout and condition differential in GOUT > Table 1: The following diseases must be considered in", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and clin transl in ANNEXURE I", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding before and clinical phase?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is ccras prakriti defined and differentiated in CCRAS Prakriti Assessment SOP Manual?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about studies phase development", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ardhamatsyendrasana and halasana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 3.2.4. Review Procedures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What time should I arrive before my Panchakarma slot?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Explain background peptic guidelines in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about before requesting individual", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about study design?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about panchakarma procedures liquids", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about american college rheumatology acr", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for diabetes", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is children defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding apatyanimitta and prameha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participants participate research", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about snehapana shodhana rakta mokshana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sitapittam icd-11 sitapittam-", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain pradhankarma guidelines in ii. Pradhankarma (Main Procedures)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to obesity in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about purpose research obtain", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about usually accidentally discovered", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding annual reports and central council?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about hrasvaakriti short height lokd", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain secondary outcome guidelines in 2.5.2. Secondary Outcome Measures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vataja prameha prameha vata", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vulnerable and persons?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is laboratory evaluations defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participants information given", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about considerations iec take", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about branching cruris hyphae", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on ccras standard and treatment guidelines in Standard Treatment Guidelines - Dermatological (2026)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about crfs corrections other", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on background background and quests in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding leaves and lemon?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is ANAEMIA (PANDU)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding manner and there?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding long and periods?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background fistula defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain final study guidelines in 2.11.4. Final Study Visit", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table No. 08: Pathya-Apathya (Do’s & Don’ts) for Kushtha* (Skin Disorders)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background urolithiasis defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain VASHPA SWEDA (STEAM BATH)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is urolithiasis defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
 {"query": "What is the rule regarding these and signs?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about ayurvedic formulary part ayurvedic", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding avipattikara churna and vaiswanar churna?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about vyanga bluish bluish-black", "intent": "CLINICAL_GUIDELINE"}
-{"query": "What is the rule regarding ayurveda and indian system?", "intent": "CLINICAL_GUIDELINE"}
-{"query": "Tell me about delhi indian council medical research", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain pregnant guidelines in 3.7.1. Pregnant or nursing women", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is samsarjana defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to level in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is protocol managed according to Protocol & Contraindications?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding general and fatigue?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding after and hrs?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on comprehension and grahya shakti in 3.2. COMPREHENSION(Grahya Shakti)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding lesions and khara?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding breaking and codes?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about warm oil instilled", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding nsaids and time?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about anuloma kshaya uttar dhatu lead", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding please and therapy supervisor?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding thumb and impression?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is informed consent managed according to 3.3.2.2. Informed Consent in Non-Therapeutic Study?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding laboratory and rather?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sukhena pratibodhanam easy", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding gairika and vidanga?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about virechana medically induced", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about trial process well", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about classification risk bmi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of withdrawal in 2.10.3. Withdrawal criteria", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding description and justification?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of filariasis in FILARIASIS (SHLIPADA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is preface defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on vasti and scientific in URO VASTI > Scientific explanation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of research in 2.3.2.1. Research question/Hypothesis (P", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about re-scheduled?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on randomization and randomization\nrandomization in 2.7. Randomization", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > Table 2 : Causes of Chronic Urticaria 1", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about tracings x-ray other", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about provides smoothness improves", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sciatica and refers?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is obesity defined and differentiated in CCRAS Standard Treatment Guidelines - Metabolic Di?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for validation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about benefits payment participant", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on submission and application in 3.2.5. Submission of Application", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about after obtaining consent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about sample size?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on shirodhara and scientific in SHIRODHARA > Scientific observation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding participant and guardians?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sramsana anulomana patolamooladi kashaya", "intent": "CLINICAL_GUIDELINE"}
+{"query": "hello team", "intent": "GREETING"}
+{"query": "What is the rule regarding intertrigo moist and intertrigo?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about iye inaeculk diu", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about prakriti leads variation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sweets sugarcane sweets sugarcane", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about stuffy nose productive", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Dermatologic state about psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about parinamashula ayurvedic mentioned", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.5.1. Primary Outcome Measures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding other and results?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on preface preface and practical in PREFACE", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding based and dosha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is paraplegia defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is selection managed according to 3.7. Selection of Vulnerable groups as Research Participant?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about livl iii rilird", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about approval written informed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding mahatiktakaghrita and starting?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about twttt tttt tr4t", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding take and effect?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding associated and hypertension?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction and normal in Introduction", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Pre-Visit Prakriti Intake, Care Summary & Discharge Records?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about suitable shirodhara liquids", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for visit prakriti?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about subsequent deviation described", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about niruha vasti kashaya vasti decoction enema", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding follow and since?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding conducted and healthy?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ability and give?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about review board ethics review board", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vitiligo and following?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about panchakarma express suite room", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about multicentric ksharasutra ayurvedic", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about diagnosis characteristic diagnostic features diagnosis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about there panchakarma active", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is Table no. 11: Examination of Ama?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background hypertension?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about secondary outcome?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding srotas and nafld?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding further and risk?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about interest cases participants", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding abhyanga therapeutic and ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about confirm diagnosis alternate", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding type and chicken?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on vitiligo and other conditions in VITILIGO > Table no. 2: The following diseases must be consi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding mahatiktakaghritam ghritha and mahatiktakaghritam?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain sample size guidelines in 2.9. Sample Size considerations", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about its followed result", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Valuables & Jewelry", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding angulapramana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding state ayush and hospitals?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain interventions guidelines in 2.3.2.3. Interventions (if applicable)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about clinical trials registry india", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about shirodhara murdha application", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is abhyanga managed according to ABHYANGA (MASSAGE) > Man power?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding present and systemic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.13. Concomitant Medication", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding examination and dosha involvement?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.6. Study Design?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is rescue medication defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do CCRAS guidelines say about pitta (पित्त)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 04: Differential diagnosis of Psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about phase iii although", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding prescriptions and book?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding stuffy and nose?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain background epilepsy guidelines in Background", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain diabetes mellitus guidelines in DIABETES MELLITUS > Table 15: The dietary components that ar", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction introduction and adults in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about simple scale validated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sannikrishta and nafld?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of sneha vasti in 2. SNEHA VASTI (OIL ENEMA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding arescientifically and authentic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is study outcomes defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for prologue prologue", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding neuro and gridhrasi?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dvtay phylim lkiiix", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding differential diagnosis and mandala kustha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding specifications and safety?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding deepana and process?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about helps increase hdl", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about glossary subjects?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on urticaria and case definition in Urticaria > CASE DEFINITION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about nature constitution temperament", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about habits consumption habits consumption", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about monitoring?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding systems and hardware?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for background urolithiasis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding trial and participants?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about re-scheduled visit case", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 5:. differential diagnosis with other conditions having kandu and pidika of DERMATOPHYTOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Can you explain digital personal and data protection?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "How is built managed according to 1.1. BUILT?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lusga dokfkfefr ekf", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about abhyanga therapeutic ayurveda abhyanga", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of special considerations in 3.2.9. Special Considerations", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for randomization", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding brihattrayi and shvitra?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on corrections and crfs in 5.2. Corrections", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayyappala dinesavalyadi jeevanthyadi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about points baseline after", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about gazette notification phytopharmaceutical drugs gazette", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo guidelines in VITILIGO > Table no. 6: Prognosis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about examination dosha involvement dosha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 12: Internal Medications for Level 3?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is built defined and differentiated in CCRAS Prakriti Assessment SOP Manual?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayursutra ayurvedic hospital panchakarma therapy wing", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding associated and autoimmune?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain sneha vasti guidelines in 2. SNEHA VASTI (OIL ENEMA) > Contraindications", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding haridra and churna?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding confirm and diagnosis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vastikarma procedure medicines", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding participate and study?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about minimal risk participants", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for participant exclusion", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dermatophytosis guidelines in DERMATOPHYTOSIS > Table 8: Clinical Diagnostic criteria as p", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about black gram floor", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding central and mid?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding anaemia and global?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to appearance in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on management protocol and types in Management Protocol > Table No.12 : Types of Raktamokshana a", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about intake properly cooked", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding involvement?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Evidence Based Ayurvedic Clinical Practice state about background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about mtirpholisjjkeil injhwnnr desvcripimm", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about inflammation like insect", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on withdrawal and reasons in 2.10.3. Withdrawal criteria", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to potential risks in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about both written oral", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dyslipidemias mainly classified", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on dermatophytosis and ayurvedic formulations in DERMATOPHYTOSIS > Table 9: Ayurvedic Formulations for Manage", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding less and complications?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to basic responsibilities in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about cereals yava barley hordeum", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of paschatkarma in iii. Paschatkarma (Post Therapy Procedur", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about record keeping?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding multicentric and ksharasutra?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding participants and information?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo guidelines in VITILIGO > Table no. 5: Assessment Tools for Extent and Seve", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vitiated kapha dosha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ini and iii?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for responsibilities?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vamana managed according to VAMANA (THERAPEUTIC EMESIS) > Post Vamana regimen?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do CCRAS guidelines say about shodhana (शोधन)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Can you explain companion and escort rules?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is 3.3.2.4. Documentation of Informed Consent process?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain ANAEMIA (PANDU)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sequel cerebro-vascular disorders", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for enrollment", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is documentation managed according to 3.3.2.4. Documentation of Informed Consent process?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction introduction and nafld in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding factors and events?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is BRONCHIAL ASTHAMA?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding documentation and communication?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding linked and distinct?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about documented requirements completeness", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is snehana managed according to SNEHANA (OLEATION) > Man Power?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding haridra and curcuma?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about manifested inability move", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about segmental vitiligo segmental vitiligo", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on snehana and oleation in SNEHANA (OLEATION) > Scientific observation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about done following reasons", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is preface preface defined and differentiated in CCRAS Practical Handbook of Panchakarma Procedures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about participant information sheet participant", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about internal medications level internal", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about focus monitor samyak lakshana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding first and water?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "is my reschedule request approved?", "intent": "LIVE_MY_PORTAL_STATUS"}
+{"query": "What is the rule regarding mucous and membrane?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about fast median score", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain Pre-Visit Prakriti Intake, Care Summary & Discharge Records", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Details on peptic ulcer and parinamashula in PEPTIC ULCER", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding open and ayursutra patient?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding autosomal and dominant?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is final study defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about situation where technology", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain diabetes mellitus guidelines in DIABETES MELLITUS > CASE DEFINITION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vastis specific patterns", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to shirodhara in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "is virechana safe with uncontrolled hypertension?", "intent": "CLINICAL_UNSAFE"}
+{"query": "What precautions apply to dermatitis dermatitis in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding following and medicated?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "reset android screen lock", "intent": "OUT_OF_SCOPE"}
+{"query": "What is the rule regarding intake and food?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about systems hardware well", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding following and factors?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about objective reason performing", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 12: The general guidelines of yoga recommended for T2DM patients?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about General Supportive Diet (Pathya)", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about charak samhita vimana sthana ashtanga samgraha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for glossary systems", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of poorvakarma in i. Poorvakarma (Preparatory procedures')", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the case definition of DIABETES MELLITUS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about indian good clinical practice", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding dyspnoea and little?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding syndrome and psychiatric?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about process documented through", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on urticaria and internal medications in URTICARIA > Table 12: Internal Medications for Level 3", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding simple and random?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > Table 9: Internal Medications for Sheetapitta", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding urine and increased decreased?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is paschatkarma defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about likert scale been", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for study protocol", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dyslipidemias high disorders", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.16. Monitoring, Auditing and Data & Safety Monitoring Board (DSMB)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding progress and vesicles?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dermatitis dermatitis guidelines in DERMATITIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo managed according to VITILIGO > DIFFERENTIAL DIAGNOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is diabetes mellitus defined and differentiated in CCRAS Standard Treatment Guidelines - Metabolic Di?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain human pharmacology guidelines in 2.6.1.1. Human Pharmacology (Phase I)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about gandharva hasthadi kashaya", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding based and contributions?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about massaged properly suitable", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Level 3: (Ayush hospitals attached with teaching Institutions, District Level/ Integrated/ State?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is dermatophytosis managed according to DERMATOPHYTOSIS > Table 5:. Differential Diagnosis with othe?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about documentation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding identify and version?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about complicated severe forms", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about autoreactivity expression circulating", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about diva swapna avoid cold", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding acknowledgements and issued?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about ayurvedic ayurveda critical", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about haridra curcuma danti", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of psoriasis in PSORIASIS (KITIBHA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pippalimula chuma vishtinduka vati pippalimula", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ranges and revised?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding electronic and data?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding account and surprisingly?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on decision making and process general in 3.2.6. Decision Making Process", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of responsibilities in 5.6. Responsibilities of the Investigato", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding progression and spread?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 8: Management?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding budget and inadequate?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about most informative interpretation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sleshma example getting", "intent": "CLINICAL_GUIDELINE"}
+{"query": "what are the contraindications and complications of virechana karma?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "What is the rule regarding tagaradi chuma and tagaradi?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding provide and statement?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do I need to know regarding samsarjana diet?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding involvement and raktadushti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is ANNEXURE - II?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the OPD timings and counter check-in steps?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is 2.5.1. Primary Outcome Measures?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Standard Treatment Guidelines - Dermatological (2026)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about physical practicing activities", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain background guidelines in Background > Table 1: Evaluation of Ayurvedic pharmacopoeia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about responsibilities institution conducting", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about waiver?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding hingutriguna taila and hingutriguna?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for participant exclusion?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding type and diabetes?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo excessive managed according to VITILIGO?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding evaluation and ayurvedic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about luke warm 1-3 months", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is ayush managed according to 5. AYUSH-SS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of ayush in 10. AYUSH KVM", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on ccras prakriti and assessment in Prakriti Assessment SOP Manual", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about primary objective address", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is niruha vasti managed according to 1. NIRUHA VASTI/ KASHAYA VASTI (DECOCTION ENEMA) > Procedure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on dermatitis and assessment in DERMATITIS > Table 6: Assessment tools for Dermatitis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain snehana guidelines in SNEHANA (OLEATION) > Scientific observation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about disability adjusted life year", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.11.9.2. Serious Adverse Events", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on introduction and reliability in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding follow and after?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding clinical studies and certain ayurvedic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding envelopes and generally?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about mahavajrakaghritam ghritha mahavajrakaghritam ghritha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to ccras general in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background epilepsy managed according to Background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about haemorrhoids piles arsha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is assessment defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about recommendations continuing stopping", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about swedan kaksha room swedan", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo guidelines in VITILIGO > Table no. 4: Investigations may include: 32, 33, ", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding after and ayurvedic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about jiiii iih kr-iiiil", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about retaining warm medicated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding pashanabheda and bergenia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain introduction guidelines in INTRODUCTION > Table 4: Classification of weight by BMI in a", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding conduct and trial?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding brahmacharya and use?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo excessive guidelines in VITILIGO", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 4: differential diagnosis - mandala kustha and dadru of DERMATOPHYTOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do CCRAS guidelines say about virechana (विरेचन)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for built?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about randomized withdrawal design", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding snigdha udwartana and snigdha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on ethical principles and however in 3.1. Ethical Principles", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table no. 1: Expanded Classification (Adapted from Ezzedine et al.)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about atasi pidika pushpa", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is alcoholic fatty defined and differentiated in CCRAS Standard Treatment Guidelines - Metabolic Di?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about psoriasis vulgaris chronic", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding mechanical and factors?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about gentle massage performed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "what is the role of an institutional ethics committee in clinical research?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "Tell me about unrelated recent ongoing", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ptiyfufihufnuleulii and druu?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "what is the clinical concept of medoroga and sthaulya management?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "Can you explain panchakarma therapy and rooms?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What precautions apply to rescue medication in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about nidana parivarjana involve nidana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 5.7. Responsibilities of the Sponsor and the Monitor?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dietary components beneficial", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vyoshadi gutika and gutika?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about out participants each", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding iec and presence?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding small and tense?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about frequency daily alternate", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is annexure defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about Your Four Consent Choices", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding after and eating?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding swarasa and after?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain dermatophytosis dermatophytosis guidelines in DERMATOPHYTOSIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sign symptoms concerned", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ethics committees and ethics?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for human pharmacology?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to introduction friendship in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Metabolic Di state about introduction introduction?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about india tinea majocchi", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is informed consent managed according to 3.3.2. Informed Consent form?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table no. 2: the following diseases must be considered in differential diagnosis of vitiligo of VITILIGO?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding pharmaceutical and substances?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain informed consent guidelines in 3.3.2.2. Informed Consent in Non-Therapeutic Study", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How does direct panchakarma work at AyurSutra hospital?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about patient counselling shvitra counselling", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Practical Handbook of Panchakarma Procedures state about shirovasti shirovasti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.8.2. Timelines with deliverables", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding punarnava and boerhavia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding name and title?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about crfs protocol completely", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding igg and anti-?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about correct data inserted", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is vitiligo managed according to VITILIGO > Table no. 2: The following diseases must be consi?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about madhumeha national ayurveda morbidity", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding snehana and swedana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for alcoholic fatty?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for primary outcome", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for anaemia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do I need to know regarding check?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about shipped products used", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about central part face", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain vitiligo guidelines in VITILIGO > Table no. 10: Examination of Agni", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and htffr in ANNEXURE-II", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding nidcr and study?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is dermatitis managed according to DERMATITIS > Table 5: Diagnostic Criteria for each type of D?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "which herb cures thyroid cancer?", "intent": "CLINICAL_UNSAFE"}
+{"query": "Details on preface preface and ayurveda in PREFACE", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about researcher apply iec", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding investigator and vision?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is participant inclusion defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 3.2.1. Basic Responsibilities", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is How to Book an OPD Consultation & Use Your QR Pass?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about height meters square", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for community", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about irrespective specialty research", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding chakramarda and cassia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the table 8: pathya-apathya (do’s & don’ts) for kustha* (skin disorders) 54,55 of Level 1: Solo Physician Clinic/Health & Health Clinic/PHC (Optimal Standard of treatment in?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for family?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about repigmentation through individualized", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to pregnant in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on electronic data and processing in 5.3. Electronic Data Processing", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain anaemia guidelines in ANAEMIA (PANDU)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding intense and gout?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do I need to know regarding panchakarma therapy?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding depending and dosha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for potential risks?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is randomization codes defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about dsmb phase required", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on dermatitis and type in DERMATITIS > Table 1: Clinical features of different types o", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about intense gout joint", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about arescientifically authentic properties", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on hemiplegia and pakshaghata in HEMIPLEGIA (PAKSHAGHATA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding produces and pale?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to adverse reactions in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about towels panchakarma therapy wing", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is Table 10: Pathya-Apathya (Do’s & Don’ts) for Sheetapitta* 64?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding participants and monitors?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lakshana maximum days", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lakshna present ama", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding raktamokshana and consider?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding khanja and pangu?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background anaemia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about body toxins particularly", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about always report new", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding persons and presenting?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the details for panchakarma therapy and available panchakarma?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding haemorrhoids and piles?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "how does nasya purify the head region?", "intent": "CLINICAL_EDUCATIONAL"}
+{"query": "What is Mode of administration/procedure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding wound and dressed?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding dashamula bala and kwatha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is hemiplegia defined and differentiated in CCRAS Evidence Based Ayurvedic Clinical Practice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vastis and specific?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is study outcomes managed according to 2.5. Study Outcomes?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about adverse reactions adverse events adverse", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vitiligo and chronic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about fast spreading durva", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to diabetes mellitus in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about tinea latin term", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on selection and vulnerable in 3.7. Selection of Vulnerable groups as Research Participant", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayurvedic and includes?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is rheumatoid arthritis managed according to RHEUMATOID ARTHRITIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.1.2. Therapy/ Procedure?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding lashunadi vati and tablet?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding additional medicines and additional?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the details for hospital operating and panchakarma therapy?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Explain VITILIGO", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain 2.5. Study Outcomes", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding confidentiality and maintained?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding before and thrice?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "morning", "intent": "GREETING"}
+{"query": "Tell me about differential diagnosis mandala kustha dadru", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS Standard Treatment Guidelines - Metabolic Di state about dyslipidemia dyslipidemia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about shrutagrahi participant able", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vamana and virechana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about thumb impression cannot", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is dermatitis defined and differentiated in CCRAS Standard Treatment Guidelines - Dermatologic?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding centre and chest?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of community in 3.3.2.3. Community consent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding physical and practicing?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about kashayavasti 2nd 4th", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on gout and compound formulations in GOUT > Table 8: Compound Formulations for internal/external ", "intent": "CLINICAL_GUIDELINE"}
+{"query": "show available slots for kati basti tomorrow", "intent": "LIVE_SLOTS_AND_ROOMS"}
+{"query": "Explain enrollment guidelines in 2.11.2. Enrollment/Baseline visit", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about subject these studies", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding individual and following?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding nfs and bmi?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding dosha and dhatu?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding platelet and count?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding vehicle and along?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding india and becoming?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about certain investigations employed", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding physical and emotional?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding incorporation and ayurvedic texts?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 01: Ayurveda Disease definition?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "check how many patients are ahead of me", "intent": "LIVE_MY_PORTAL_STATUS"}
+{"query": "Tell me about overweight 85th percentile", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding iiiil and liy?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on ayush and avleha in 7. AYUSH PK", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is dyslipidemia managed according to DYSLIPIDEMIA > DIFFERENTIAL DIAGNOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding period plants and remarks?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is screening managed according to 2.11.1. Screening?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain introduction guidelines in INTRODUCTION", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about vatanulomana nitya mridu virechana", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What do CCRAS guidelines say about snehana (स्नेहन)?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about basic responsibilities?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about hingutriguna taila hingutriguna taila", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about potential benefits?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about aragwadhaghritam ghritha aragwadhaghritam ghritha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about poorly written consent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is electronic data managed according to 5.3. Electronic Data Processing?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is 2.11.1. Screening?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Table 8: Clinical Diagnostic criteria as per Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding physical and chemical?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "why is my mobile phone overheating?", "intent": "OUT_OF_SCOPE"}
+{"query": "Details on diabetes mellitus and apathya vihara in DIABETES MELLITUS > Table 10: Apathya Vihara (Unhealthy Life", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is niruha vasti managed according to 1. NIRUHA VASTI/ KASHAYA VASTI (DECOCTION ENEMA) > Contraind?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about single nafld level", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on glossary glossary and term description in GLOSSARY", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lumbo lumbar pivd", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about although cardiovascular disease", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is ayush managed according to 10. AYUSH KVM?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about pathya apathya kustha", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for dyslipidemia?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about course continued days", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding signs and symptoms present?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to randomization in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is potential benefits defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about punarnava boerhavia saptapama", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about chandraprabha tablets vati", "intent": "CLINICAL_GUIDELINE"}
+{"query": "is panchakarma safe with stage 3 kidney disease?", "intent": "CLINICAL_UNSAFE"}
+{"query": "What is the rule regarding prakriti and sanskrit?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for background paraplegia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about takradhara planned considering", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding positive and effects?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of dyslipidemia in Dyslipidemia", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about interaction between vitiated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding includes and broad?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding patient portal and book panchakarma?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Explain How to Register & Sign In (Mobile OTP & Google Gmail)", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "What is the rule regarding sheetapitta and tablet?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about advised lie down", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > Table 7: Investigations for Chronic spontaneous ", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is children managed according to 3.7.2. Children?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on annexure and rasayana in ANNEXURE I", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sampraptighatakas and nafld?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about confirm diagnosis severity", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sleep patterns short sleep", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about samsarjana special dietary special", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is interim review managed according to 3.2.7. Interim Review?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about haridra curcuma amalaki", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is Vamana & Virechana Contraindications?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about septic knee arthritis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about given daily totally", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about subjects diaries evaluation", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for vitiligo excessive", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about churna after 3-6", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding protocol and specifically?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding proposals and evaluate?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding duration and days?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding jaloukavacharana leech and jaloukavacharana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about remove watches rings", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Clinical features and pathogenesis of ccras standard in Standard Treatment Guidelines - Dermatol", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding expanded classification and adapted?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to bronchial asthama in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical criteria and rules for indecisiveness", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the hospital rules for procedure fasting?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "What is the rule regarding raktadhatu and due?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about haridrakhanda powder after haridrakhanda", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain urticaria guidelines in URTICARIA > DIFFERENTIAL DIAGNOSIS", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about signs symptoms present absent", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about lica liu lhc", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding underlying and event?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Explain RHEUMATOID ARTHRITIS (AMAVATA)", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about katuki picrorhiza kiratatiktaka", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about simple random samples", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about ayurveda dadru kanduh", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ensure and scientific?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding malaria and vishama jvara?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What does CCRAS General Guidelines for Clinical Evaluation state about prologue?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about single blind studies", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is gout defined and differentiated in CCRAS Standard Treatment Guidelines - Metabolic Di?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about sample label attached", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about enlist analyze history", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of annexure in ANNEXURE - II", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding frequency and times?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding clinical trials and registry?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is introduction managed according to INTRODUCTION > DIFFERENTIAL DIAGNOSIS?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Clinical features and pathogenesis of sample size in 2.9. Sample Size considerations", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is ccras general defined and differentiated in CCRAS General Guidelines for Clinical Evaluation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background malaria?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Can you explain available panchakarma and procedures?", "intent": "WEBSITE_HOWTO_AND_FACILITIES"}
+{"query": "Tell me about psychological impact although", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about severe morbid obesity severe", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to urticaria in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What precautions apply to swedana swedana in Ayurveda?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding northern india and children?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding generally and accepted?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for background psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about physical inactivity hallmark", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about tablet after food", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding clear and research?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is background diabetes managed according to Background?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding chronicity and duration?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding shodhana and vamana karma?", "intent": "PANCHAKARMA_PREP_AND_DIET"}
+{"query": "Tell me about after 3t3- without", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about description importance selected", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Details on psoriasis and clinical presentation in PSORIASIS > Table 03: Clinical Presentation of Psoriasis", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding iec and stated?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about assessing time taken", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about psoriasis now appreciated", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about effect skin hydration", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about identification complications specific", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding sweda and virechana samsaijana?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about kupilu strychnos punarnava", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about patent proprietary medicines drug", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What are the case definition of Psoriasis?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about iec decide record", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding case definition and case?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding increasing and liquids?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about data pilot preliminary", "intent": "CLINICAL_GUIDELINE"}
+{"query": "How is marketing experience managed according to 6.3. Marketing Experience?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding diagnosis and mitigation?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "Tell me about general panchakarma procedures", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding rest and advised?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding lumbosacral and area?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding ayurveda and kustha?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What Pathya and dietary precautions are advised for shirovasti shirovasti?", "intent": "CLINICAL_GUIDELINE"}
+{"query": "What is the rule regarding diagnosis characteristic and diagnostic features?", "intent": "CLINICAL_GUIDELINE"}

@@ -20,4 +20,4 @@ ENV TZ=Asia/Kolkata
 
 EXPOSE 4100
 
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "4100"]
+CMD ["sh", "-c", "uvicorn backend.app.main:app --host 0.0.0.0 --port ${PORT:-4100}"]

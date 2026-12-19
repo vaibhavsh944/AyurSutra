@@ -13,11 +13,13 @@ import {
   Flag,
   CheckCircle2,
 } from "lucide-react";
+import { MarkdownMessage } from "./MarkdownMessage";
 
 interface CitationChip {
   document_title: string;
   version: string;
   section?: string | null;
+  page_label?: string | null;
   chunk_id: string;
   passage_text: string;
 }
@@ -324,7 +326,7 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                   : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200"
               }`}
             >
-              <div className="whitespace-pre-wrap">{result.answer}</div>
+              <MarkdownMessage content={result.answer} />
             </div>
 
             {/* Citations */}
@@ -339,10 +341,10 @@ export const AssistantDrawer: React.FC<AssistantDrawerProps> = ({
                       key={i}
                       className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs space-y-1.5"
                     >
-                      <div className="flex items-center justify-between text-emerald-900 dark:text-emerald-300 font-bold">
+                      <div className="flex items-center justify-between text-emerald-900 dark:text-emerald-300 font-bold gap-2">
                         <span>{c.document_title}</span>
-                        <span className="text-[10px] font-mono bg-emerald-100 dark:bg-emerald-900 px-1.5 py-0.5 rounded">
-                          v{c.version} § {c.section}
+                        <span className="text-[10px] font-mono bg-emerald-100 dark:bg-emerald-900 px-1.5 py-0.5 rounded shrink-0">
+                          v{c.version} § {c.section}{c.page_label ? `, ${c.page_label}` : ""}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-400 italic">

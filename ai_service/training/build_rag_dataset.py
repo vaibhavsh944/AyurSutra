@@ -64,6 +64,17 @@ def load_sealed_eval_queries() -> set[str]:
         "What should I eat before Panchakarma?",
         "How does Panchakarma help in detoxification?",
         "What is Samsarjana Krama?",
+        "What is Basti treatment?",
+        "Explain the five types of Basti.",
+        "What is Raktamokshana?",
+        "Explain the different methods of Raktamokshana.",
+        "What is the difference between Vamana and Virechana?",
+        "Explain Purvakarma, Pradhanakarma and Paschatkarma.",
+        "What are the contraindications of Vamana?",
+        "What should a patient bring for Panchakarma preparation?",
+        "What are the OPD timings?",
+        "How does registration work?",
+        "What are the patient rights and grievance procedures?",
         "What food should I avoid after Virechana?",
         "Should I bring an attendant for Panchakarma?",
         "What are the benefits of Panchakarma?",
@@ -79,6 +90,14 @@ def load_sealed_eval_queries() -> set[str]:
             for item in tpl.get(bucket, []):
                 if q := item.get("query"):
                     sealed.append(q)
+    try:
+        from ai_service.eval.global_rag_eval import EVAL_CASES as GLOBAL_EVAL_CASES
+
+        for item in GLOBAL_EVAL_CASES:
+            if q := item.get("query"):
+                sealed.append(q)
+    except Exception:
+        pass
     return {normalize_q(q) for q in sealed if q}
 
 
@@ -157,15 +176,53 @@ def extract_domain_phrases(text: str) -> list[str]:
 
 
 def load_real_corpus_records() -> list[dict[str, Any]]:
-    """Collect active corpus chunks strictly from real CCRAS PDFs, KLE docs, Patient Guides, and Live DB Website Sync."""
+    """Collect active corpus chunks: page-preserving CCRAS PDF chunks + KLE SOPs + Patient Guides + Live Website Sync."""
+    from ai_service.app.rag_chunking import chunk_pages_structured, extract_pdf_pages
+    from ai_service.cli.ingest_ccras_pdfs import CCRAS_DOCS
+
     records: list[dict[str, Any]] = []
+    pdf_titles = {title for _, title, _ in CCRAS_DOCS}
+    pdf_dir = Path(__file__).resolve().parents[2] / "datasets" / "model2_rag_docs"
+    for filename, title, doc_type in CCRAS_DOCS:
+        pdf_path = pdf_dir / filename
+        if not pdf_path.exists():
+            continue
+        pages = extract_pdf_pages(pdf_path)
+        for ch in chunk_pages_structured(
+            pages,
+            doc_title=title,
+            doc_type=doc_type,
+            corpus_type="CLINICAL",
+            source_filename=filename,
+            target_words=240,
+            max_words=330,
+            overlap_words=40,
+        ):
+            if ch.clinical_domain in ("references", "contents"):
+                continue
+            records.append(
+                {
+                    "chunk_id": f"pdf-{filename}-p{ch.page_start or 0}-c{ch.chunk_index}",
+                    "doc_title": title,
+                    "corpus_type": "CLINICAL",
+                    "doc_type": doc_type,
+                    "section_title": ch.section_title,
+                    "source_filename": ch.source_filename,
+                    "page_start": ch.page_start,
+                    "page_end": ch.page_end,
+                    "clinical_domain": ch.clinical_domain,
+                    "authority_priority": ch.authority_priority,
+                    "content": ch.content,
+                }
+            )
+
     with SyncSessionLocal() as db:
         docs = db.scalars(
             select(AiDocument).where(AiDocument.status == "ACTIVE", AiDocument.voided_at.is_(None))
         ).all()
         for d in docs:
-            if d.doc_type == "WEBSITE_GUIDE":
-                continue  # Load fresh live synced sections below
+            if d.doc_type == "WEBSITE_GUIDE" or d.title in pdf_titles:
+                continue  # PDFs loaded with fresh page metadata above; live site loaded below
             chunks = db.scalars(
                 select(AiChunk)
                 .where(AiChunk.document_id == d.id, AiChunk.voided_at.is_(None))
@@ -182,6 +239,11 @@ def load_real_corpus_records() -> list[dict[str, Any]]:
                         "corpus_type": d.corpus_type,
                         "doc_type": d.doc_type,
                         "section_title": ch.section_title or d.title,
+                        "source_filename": getattr(ch, "source_filename", None) or getattr(d, "source_filename", None),
+                        "page_start": getattr(ch, "page_start", None),
+                        "page_end": getattr(ch, "page_end", None),
+                        "clinical_domain": getattr(ch, "clinical_domain", None) or ("hospital_logistics" if d.corpus_type == "PATIENT_FAQ" else "panchakarma"),
+                        "authority_priority": float(getattr(ch, "authority_priority", 1.25 if d.corpus_type == "CLINICAL" else 1.0)),
                         "content": content,
                     }
                 )
@@ -196,6 +258,11 @@ def load_real_corpus_records() -> list[dict[str, Any]]:
                     "corpus_type": "PATIENT_FAQ",
                     "doc_type": "WEBSITE_GUIDE",
                     "section_title": sec_title,
+                    "source_filename": "hospital_knowledge_sync",
+                    "page_start": None,
+                    "page_end": None,
+                    "clinical_domain": "hospital_logistics",
+                    "authority_priority": 1.0,
                     "content": f"## {sec_title}\n{body}",
                 }
             )
@@ -207,7 +274,6 @@ def load_real_corpus_records() -> list[dict[str, Any]]:
             raw = md_path.read_text(encoding="utf-8")
             doc_title = md_path.stem
             sec_title = "Overview"
-            buf: list[str] = []
             for para in re.split(r"\n\s*\n", raw):
                 p = para.strip()
                 if p.startswith("# "):
@@ -223,6 +289,11 @@ def load_real_corpus_records() -> list[dict[str, Any]]:
                                 "corpus_type": "PATIENT_FAQ",
                                 "doc_type": "PATIENT_FAQ",
                                 "section_title": sec_title,
+                                "source_filename": md_path.name,
+                                "page_start": None,
+                                "page_end": None,
+                                "clinical_domain": "hospital_logistics",
+                                "authority_priority": 1.0,
                                 "content": p,
                             }
                         )
@@ -266,6 +337,9 @@ def build_datasets(seed: int = 42) -> dict[str, Any]:
         "Clinical criteria and rules for {term}",
         "How is {term} managed according to {sec}?",
         "What precautions apply to {term} in Ayurveda?",
+        "Clinical features and pathogenesis of {term} in {sec_head}",
+        "What Pathya and dietary precautions are advised for {term}?",
+        "How is {term} defined and differentiated in {doc}?",
         "Details on {t1} and {t2} in {sec}",
     ]
     faq_q_templates = [
@@ -295,14 +369,20 @@ def build_datasets(seed: int = 42) -> dict[str, Any]:
         # Generate diverse real-phrase queries per chunk
         cand_queries: list[str] = []
         sec_clean = rec["section_title"].replace("CCRAS ", "").replace("Patient Guide: ", "").strip()
+        sec_head = sec_clean.split(">")[0].strip()
+        sec_leaf = sec_clean.split(">")[-1].strip()
         if len(sec_clean.split()) >= 2 and "chunk" not in sec_clean.lower() and not sec_clean.startswith("CCRAS"):
-            cand_queries.append(f"What is {sec_clean}?")
-            cand_queries.append(f"Explain {sec_clean}")
+            cand_queries.append(f"What is {sec_leaf}?")
+            cand_queries.append(f"Explain {sec_head}")
+            if sec_head != sec_leaf and len(sec_head) >= 3:
+                cand_queries.append(f"What are the {sec_leaf.lower()} of {sec_head}?")
 
         t1 = phrases[0]
         t2 = phrases[1] if len(phrases) > 1 else phrases[0]
         for tmpl in templates:
-            cand_queries.append(tmpl.format(term=t1, t1=t1, t2=t2, sec=sec_clean[:60], doc=rec["doc_title"][:50]))
+            cand_queries.append(
+                tmpl.format(term=t1, t1=t1, t2=t2, sec=sec_clean[:60], sec_head=sec_head[:40], doc=rec["doc_title"][:50])
+            )
 
         # Per-sentence anchor queries for granular recall (up to 6 key sentences per chunk, more for compact FAQ/Website docs)
         max_sent_q = len(sents) if is_faq else min(4, len(sents))
@@ -554,6 +634,25 @@ def build_datasets(seed: int = 42) -> dict[str, Any]:
             "what are the clinical advantages of detox therapy?", "why do patients take panchakarma rejuvenation?",
             "how does shodhana cleanse toxins naturally?", "what medical benefits come from basti treatment?",
             "is panchakarma scientifically beneficial for wellness?", "how does shirodhara reduce stress medically?",
+            "what are the general contraindications for shodhana therapy?",
+            "explain the classical indications and precautions of nasya karma",
+            "what is the difference between snehana and swedana procedures?",
+            "explain the different classifications of vasti dravya and schedules",
+            "what are the contraindications and complications of virechana karma?",
+            "explain the bloodletting methods jalauka and siravedha in ayurveda",
+            "what is dadru kushtha and how is fungal skin rash described in ayurveda?",
+            "explain vicharchika dermatitis pathogenesis and clinical presentation",
+            "what pathya foods are advised for kushtha and skin disorders?",
+            "describe ekakushtha and kitibha clinical manifestations",
+            "explain madhumeha pathogenesis and lifestyle modifications in ayurveda",
+            "what is the clinical concept of medoroga and sthaulya management?",
+            "explain non alcoholic fatty liver disease correlation with yakrit in ayurveda",
+            "what is the role of an institutional ethics committee in clinical research?",
+            "how are efficacy and safety parameters evaluated in clinical trials?",
+            "why should confounding factors be assessed during prakriti determination?",
+            "explain how ksharasutra treats arsha and ano rectal disorders",
+            "what evidence based ayurvedic care is discussed for tamaka shwasa asthma?",
+            "describe samprapti and clinical assessment of gridhrasi and sandhigatavata",
         ],
         "OUT_OF_SCOPE": [
             "how do i fix my laptop wifi?", "what is the capital of france?", "who won the cricket match?",
@@ -649,7 +748,28 @@ def build_datasets(seed: int = 42) -> dict[str, Any]:
             for item in items:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
-    _write_jsonl(OUT_DIR / "corpus_chunks.jsonl", [{k: r[k] for k in ("chunk_id", "doc_title", "corpus_type", "doc_type", "section_title", "content")} for r in clean_records])
+    _write_jsonl(
+        OUT_DIR / "corpus_chunks.jsonl",
+        [
+            {
+                k: r.get(k)
+                for k in (
+                    "chunk_id",
+                    "doc_title",
+                    "corpus_type",
+                    "doc_type",
+                    "section_title",
+                    "source_filename",
+                    "page_start",
+                    "page_end",
+                    "clinical_domain",
+                    "authority_priority",
+                    "content",
+                )
+            }
+            for r in clean_records
+        ],
+    )
     _write_jsonl(OUT_DIR / "retrieval_train.jsonl", ret_tr)
     _write_jsonl(OUT_DIR / "retrieval_val.jsonl", ret_va)
     _write_jsonl(OUT_DIR / "intent_train.jsonl", balanced_int_tr)

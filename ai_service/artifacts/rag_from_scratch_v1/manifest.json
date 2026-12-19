@@ -2,27 +2,27 @@
   "model_name": "ayur_rag_scratch",
   "model_version": "ayur-rag-scratch-v1.0",
   "zero_pretrained_weights": true,
-  "created_at": "2026-12-16T17:15:49.846527+00:00",
+  "created_at": "2026-12-19T09:38:29.428675+00:00",
   "files": {
     "tokenizer_json": {
       "path": "tokenizer.json",
-      "sha256": "93a24b24b3cd85978f7b86b97e92463ad47594031dd2f4223e12811f79e82c63"
+      "sha256": "6f1c3d3fdef5107695db63ae60b8f61092cf77655b9160a4e737ba998b9b85c0"
     },
     "bi_encoder_pt": {
       "path": "bi_encoder.pt",
-      "sha256": "089719d4d93108220bb21dde3d41f82f8003f88d2a4b0728fbee1afaf76ddb29"
+      "sha256": "f48e99cb6821977bf1786a1ff84fcce36ef5899efffdf0e6cc65536af54e7991"
     },
     "intent_router_pt": {
       "path": "intent_router.pt",
-      "sha256": "b1dd23efc7a962f34f30dab16101bf2ee8c6c591f29d56f3becc1015d4291e12"
+      "sha256": "2596cdef380d6955c08b7e4e2a965edc165f40be72150c86773dc9766b526b28"
     },
     "cross_encoder_pt": {
       "path": "cross_encoder.pt",
-      "sha256": "41b262017a66d2a9555a0aaf66fcb6caeee26c852a59f02e7deda1d9551d34fa"
+      "sha256": "05411afb8caeea129cba5afad5412b2e3175c82df9bb8d7281ed0f010714ebe4"
     },
     "pointer_gen_pt": {
       "path": "pointer_gen.pt",
-      "sha256": "e8f38ae32d5bcb4c13cd6278f92f850774fcf3fbbaee1364704ac18fe34a4ffa"
+      "sha256": "c4a60b4d7bb3dbf98335628aeb0334c1fa91ef9ec45588fe990d8666fffda257"
     }
   }
 }

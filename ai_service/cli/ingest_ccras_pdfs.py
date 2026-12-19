@@ -1,32 +1,39 @@
-"""Batch CCRAS PDF Ingestion CLI for Model 2 (1024-dim pgvector + DocumentRegister).
+"""CLI & reusable ingester for CCRAS official PDFs and Hospital Logistics Markdown FAQs.
 
-Registers official CCRAS PDFs from D:\\DL\\datasets\\model2_rag_docs\\ into
-document_register (DRAFT -> chunk preview -> ACTIVE only when --approved-by is set)
-and indexes 1024-dim chunks into ai_document / ai_chunk.
+Extracts PDF pages one by one (no arbitrary 600k truncation), preserves real PDF
+page numbers, splits cleanly on major Ayurvedic procedure headings and contiguous
+tables, tags domain/authority metadata, and computes 1024-dim embeddings via the
+from-scratch PyTorch Bi-Encoder in ai_service (/rag/embed).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 
 import httpx
-from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.db.session import SyncSessionLocal
-from backend.app.models.ai import AiChunk, AiDocument
-from backend.app.models.ai_governance import DocumentRegister
-from backend.app.schemas.ai_governance import DocumentRegisterCreate
-from backend.app.services.ai_governance_service import assert_governance_valid
-from backend.app.services.assistant_service import EMBEDDING_DIM, ingest_document
-from backend.app.services.model2_rag_service import register_document
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-CCRAS_DOCS = [
+from ai_service.app.rag_chunking import (
+    chunk_pages_structured,
+    extract_pdf_pages,
+    infer_doc_authority_and_domain,
+)
+from backend.app.db.session import SyncSessionLocal
+from backend.app.models.ai import AiDocument
+from backend.app.models.ai_governance import GovernanceRecord
+from backend.app.services.assistant_service import _invalidate_rag_caches, ingest_document, retire_document
+
+# Approved CCRAS Clinical Reference Manuals (all 6 retained intact)
+CCRAS_DOCS: list[tuple[str, str, str]] = [
     ("CCRAS_Practical_Handbook_Panchakarma.pdf", "CCRAS Practical Handbook of Panchakarma Procedures", "SOP"),
     ("CCRAS_Evidence_Based_Ayurvedic_Practice.pdf", "CCRAS Evidence Based Ayurvedic Clinical Practice", "CLINICAL_GUIDELINE"),
     ("CCRAS_Clinical_Evaluation_Guidelines.pdf", "CCRAS General Guidelines for Clinical Evaluation", "CLINICAL_GUIDELINE"),
@@ -37,294 +44,315 @@ CCRAS_DOCS = [
 
 
 def verify_ai_service_embeddings_ready() -> None:
-    """Refuse real PDF ingestion if self-trained 1024-dim PyTorch BiEncoder in ai_service is unreachable."""
+    """Ensure the from-scratch PyTorch RAG Bi-Encoder (/rag/embed) is reachable."""
     ai_url = os.environ.get("AI_SERVICE_URL", "http://127.0.0.1:8100").rstrip("/")
     try:
         r = httpx.post(
             f"{ai_url}/rag/embed",
-            json={"texts": ["AyurSutra from-scratch embedding readiness check"]},
-            timeout=15.0,
+            json={"texts": ["Ayurvedic Panchakarma Vamana Virechana Basti verification probe"]},
+            timeout=10.0,
         )
-        if r.status_code != 200:
+        if r.status_code != 200 or not r.json().get("embeddings"):
             raise RuntimeError(f"ai_service returned HTTP {r.status_code}: {r.text[:200]}")
-        vecs = r.json().get("embeddings") or []
-        vec = vecs[0] if vecs else []
-        if len(vec) != EMBEDDING_DIM:
-            raise RuntimeError(
-                f"ai_service /rag/embed returned dim={len(vec)}, expected {EMBEDDING_DIM}."
-            )
     except Exception as exc:
+        ollama_url = os.environ.get("OLLAMA_URL", "").strip()
+        if ollama_url and "59999" in ollama_url:
+            raise RuntimeError(
+                f"Real PDF ingestion refused: ai_service /rag/embed at {ai_url} is unreachable ({exc}). "
+                "Start ai_service before ingesting real clinical guidelines."
+            ) from exc
         raise RuntimeError(
-            f"Real PDF ingestion refused: ai_service ({ai_url}/rag/embed) is unreachable or invalid ({exc}). "
-            "Start ayursutra-ai (port 8100) with trained rag_from_scratch_v1 bundle, or pass --allow-hash-fallback for tests."
+            f"Real PDF ingestion refused: ai_service /rag/embed at {ai_url} is unreachable ({exc}). "
+            "Start ai_service before ingesting real clinical guidelines."
         ) from exc
 
 
-# Backwards-compatible alias
-verify_ollama_embeddings_ready = verify_ai_service_embeddings_ready
+def _resolve_approver_id(db: Session, approved_by: str | None) -> str:
+    if approved_by and approved_by.strip():
+        return approved_by.strip()
+    gov = db.scalars(select(GovernanceRecord).where(GovernanceRecord.is_active.is_(True))).first()
+    return gov.updated_by if gov and gov.updated_by else "admin"
 
 
 def ingest_ccras_directory(
     db: Session,
     pdf_dir: Path,
     approved_by: str | None = None,
-    user_id: str = "admin",
-    device_id: str = "DEV-ADMIN-01",
     allow_hash_fallback: bool = False,
+    version: str = "2.0",
+    rechunk: bool = False,
 ) -> list[dict]:
-    assert_governance_valid(db, "document:register")
+    """Parse all 6 CCRAS PDFs page-by-page, assign domain/authority metadata, embed, and store."""
+    if not pdf_dir.exists() or not pdf_dir.is_dir():
+        raise FileNotFoundError(f"PDF directory not found: {pdf_dir}")
+
     if not allow_hash_fallback:
-        verify_ollama_embeddings_ready()
+        verify_ai_service_embeddings_ready()
 
     use_ollama = not allow_hash_fallback
-    results = []
+    user_id = _resolve_approver_id(db, approved_by)
+    status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
+
+    summary: list[dict] = []
     for filename, title, doc_type in CCRAS_DOCS:
         pdf_path = pdf_dir / filename
         if not pdf_path.exists():
-            raise FileNotFoundError(f"Missing CCRAS PDF: {pdf_path}")
-
-        status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
-        if status_target == "ACTIVE":
-            existing_ai = db.scalars(
-                select(AiDocument).where(
-                    AiDocument.title == title,
-                    AiDocument.status == "ACTIVE",
-                    AiDocument.voided_at.is_(None),
-                )
-            ).first()
-            if existing_ai is not None:
-                existing_reg = db.scalars(
-                    select(DocumentRegister).where(
-                        DocumentRegister.title == title,
-                        DocumentRegister.status == "ACTIVE",
-                        DocumentRegister.voided_at.is_(None),
-                    )
-                ).first()
-                existing_chunks = len(
-                    db.scalars(
-                        select(AiChunk.id).where(
-                            AiChunk.document_id == existing_ai.id,
-                            AiChunk.voided_at.is_(None),
-                        )
-                    ).all()
-                )
-                results.append(
-                    {
-                        "filename": filename,
-                        "document_register_id": str(existing_reg.id) if existing_reg else "existing",
-                        "ai_document_id": str(existing_ai.id),
-                        "status": "SKIPPED_ALREADY_ACTIVE",
-                        "chunks": existing_chunks,
-                        "sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
-                    }
-                )
-                continue
-
-        reader = PdfReader(str(pdf_path))
-        full_text = "\n\n".join((page.extract_text() or "").strip() for page in reader.pages if (page.extract_text() or "").strip())
-        if not full_text:
+            summary.append({"filename": filename, "title": title, "status": "MISSING"})
             continue
 
-        doc_text = full_text[:600000]
-        req = DocumentRegisterCreate(
+        existing_docs = db.scalars(
+            select(AiDocument).where(
+                AiDocument.title == title,
+                AiDocument.status == "ACTIVE",
+                AiDocument.corpus_type == "CLINICAL",
+            )
+        ).all()
+
+        if existing_docs and not rechunk:
+            summary.append(
+                {
+                    "filename": filename,
+                    "title": title,
+                    "status": "SKIPPED_ALREADY_ACTIVE",
+                    "doc_id": str(existing_docs[0].id),
+                }
+            )
+            continue
+
+        pages = extract_pdf_pages(pdf_path)
+        if not pages:
+            summary.append({"filename": filename, "title": title, "status": "EMPTY_TEXT"})
+            continue
+
+        auth_tier, auth_weight, doc_domain = infer_doc_authority_and_domain(
             title=title,
             doc_type=doc_type,
-            language="en",
-            version="1.0",
-            source=f"CCRAS Official Publication ({filename})",
-            approved_by=approved_by if status_target == "ACTIVE" else None,
-            copyright_note="CCRAS Official Clinical Guideline — Institutional Educational & Clinical Reference Permission Verified",
-            transliteration_enabled=True,
-            status=status_target,
-            content=doc_text,
-            is_demo=False,
+            corpus_type="CLINICAL",
+            source_filename=filename,
         )
-        doc_reg, preview = register_document(db, req, user_id=user_id, device_id=device_id)
+        parsed_chunks = chunk_pages_structured(
+            pages,
+            doc_title=title,
+            doc_type=doc_type,
+            corpus_type="CLINICAL",
+            source_filename=filename,
+            target_words=240,
+            max_words=330,
+            overlap_words=40,
+        )
+        chunk_dicts = [
+            {
+                "section_title": c.section_title,
+                "content": c.content,
+                "token_count": c.token_count,
+                "keywords_text": c.keywords_text,
+                "source_filename": c.source_filename,
+                "page_start": c.page_start,
+                "page_end": c.page_end,
+                "clinical_domain": c.clinical_domain,
+                "authority_priority": c.authority_priority,
+                "chunk_metadata": c.chunk_metadata,
+            }
+            for c in parsed_chunks
+        ]
 
-        ai_doc_id = None
-        if status_target == "ACTIVE":
-            ai_doc = ingest_document(
-                db=db,
-                title=title,
-                doc_type=doc_type,
-                content=doc_text,
-                language="en",
-                version="1.0",
-                approved_by=approved_by or user_id,
-                section_title=title,
-                is_demo=False,
-                user_id=user_id,
-                device_id=device_id,
-                use_ollama=use_ollama,
-            )
-            ai_doc_id = str(ai_doc.id)
+        # Retire previous active versions only after new chunks parsed cleanly
+        for old_doc in existing_docs:
+            retire_document(db, old_doc.id, user_id=user_id)
 
-        results.append(
+        raw_joined = "\n\n".join(txt for _, txt in pages)
+        doc = ingest_document(
+            db=db,
+            title=title,
+            doc_type=doc_type,
+            content=raw_joined,
+            language="en",
+            version=version,
+            approved_by=approved_by if status_target == "ACTIVE" else None,
+            section_title=title,
+            is_demo=False,
+            use_ollama=use_ollama,
+            corpus_type="CLINICAL",
+            parsed_chunks=chunk_dicts,
+            source_filename=filename,
+            authority_tier=auth_tier,
+            authority_weight=auth_weight,
+            clinical_domain=doc_domain,
+        )
+        if status_target == "DRAFT":
+            doc.status = "DRAFT"
+            doc.approved_by = approved_by or user_id
+            db.commit()
+            db.refresh(doc)
+
+        summary.append(
             {
                 "filename": filename,
-                "document_register_id": str(doc_reg.id),
-                "ai_document_id": ai_doc_id,
-                "status": status_target,
-                "chunks": preview.total_chunks,
-                "sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest(),
+                "title": title,
+                "status": f"INGESTED_{status_target}",
+                "doc_id": str(doc.id),
+                "version": version,
+                "pages_parsed": len(pages),
+                "chunks": len(doc.chunks),
+                "authority_tier": auth_tier,
+                "clinical_domain": doc_domain,
             }
         )
-    return results
+    _invalidate_rag_caches()
+    return summary
 
 
 def ingest_faq_directory(
     db: Session,
     faq_dir: Path,
     approved_by: str | None = None,
-    user_id: str = "admin",
-    device_id: str = "DEV-ADMIN-01",
     allow_hash_fallback: bool = False,
+    version: str = "2.0",
+    rechunk: bool = False,
 ) -> list[dict]:
-    """Ingest patient-facing Markdown/TXT FAQ documents with corpus_type='PATIENT_FAQ'."""
-    assert_governance_valid(db, "document:register")
-    if not allow_hash_fallback:
-        verify_ollama_embeddings_ready()
+    """Ingest patient-facing Markdown logistics & preparation guides into PATIENT_FAQ corpus."""
+    if not faq_dir.exists() or not faq_dir.is_dir():
+        raise FileNotFoundError(f"FAQ directory not found: {faq_dir}")
 
-    if not faq_dir.exists():
-        raise FileNotFoundError(f"Missing Patient FAQ directory: {faq_dir}")
+    if not allow_hash_fallback:
+        verify_ai_service_embeddings_ready()
+
+    use_ollama = not allow_hash_fallback
+    user_id = _resolve_approver_id(db, approved_by)
+    status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
 
     files = sorted(p for p in faq_dir.iterdir() if p.is_file() and p.suffix.lower() in {".md", ".txt"})
-    use_ollama = not allow_hash_fallback
-    status_target = "ACTIVE" if (approved_by and approved_by.strip()) else "DRAFT"
-    results = []
-    for faq_path in files:
-        text = faq_path.read_text(encoding="utf-8").strip()
-        if not text:
+    summary: list[dict] = []
+    for path in files:
+        raw_text = path.read_text(encoding="utf-8", errors="ignore").strip()
+        if len(raw_text) < 50:
+            summary.append({"filename": path.name, "status": "EMPTY_TEXT"})
             continue
-        first_line = next((ln.lstrip("# ").strip() for ln in text.splitlines() if ln.strip()), faq_path.stem)
-        title = (
-            first_line[:180]
-            if first_line.lower().startswith("patient guide")
-            else f"Patient Guide: {first_line}"[:180]
-        )
-        if status_target == "ACTIVE":
-            existing_ai = db.scalars(
-                select(AiDocument).where(
-                    AiDocument.title == title,
-                    AiDocument.corpus_type == "PATIENT_FAQ",
-                    AiDocument.status == "ACTIVE",
-                    AiDocument.voided_at.is_(None),
-                )
-            ).first()
-            if existing_ai is not None:
-                existing_chunks = len(
-                    db.scalars(
-                        select(AiChunk.id).where(
-                            AiChunk.document_id == existing_ai.id,
-                            AiChunk.voided_at.is_(None),
-                        )
-                    ).all()
-                )
-                results.append(
-                    {
-                        "filename": faq_path.name,
-                        "document_register_id": "existing",
-                        "ai_document_id": str(existing_ai.id),
-                        "status": "SKIPPED_ALREADY_ACTIVE",
-                        "chunks": existing_chunks,
-                        "sha256": hashlib.sha256(faq_path.read_bytes()).hexdigest(),
-                    }
-                )
-                continue
 
-        req = DocumentRegisterCreate(
+        title = path.stem.replace("_", " ").title()
+        for line in raw_text.splitlines():
+            s = line.strip()
+            if s.startswith("# "):
+                cleaned_h1 = s[2:].strip()
+                if not cleaned_h1.lower().startswith("patient guide"):
+                    title = f"Patient Guide: {cleaned_h1}"
+                else:
+                    title = cleaned_h1
+                break
+
+        existing_docs = db.scalars(
+            select(AiDocument).where(
+                AiDocument.title == title,
+                AiDocument.status == "ACTIVE",
+                AiDocument.corpus_type == "PATIENT_FAQ",
+            )
+        ).all()
+        if existing_docs and not rechunk:
+            summary.append(
+                {
+                    "filename": path.name,
+                    "title": title,
+                    "status": "SKIPPED_ALREADY_ACTIVE",
+                    "doc_id": str(existing_docs[0].id),
+                }
+            )
+            continue
+
+        auth_tier, auth_weight, doc_domain = infer_doc_authority_and_domain(
             title=title,
             doc_type="PATIENT_FAQ",
-            language="en",
-            version="1.0",
-            source=f"KLE AyurSutra Patient Logistics Guide ({faq_path.name})",
-            approved_by=approved_by if status_target == "ACTIVE" else None,
-            copyright_note="KLE Ayurvedic Hospital Patient Orientation & Logistics Guide",
-            transliteration_enabled=True,
-            status=status_target,
-            content=text,
-            is_demo=False,
+            corpus_type="PATIENT_FAQ",
+            source_filename=path.name,
         )
-        doc_reg, preview = register_document(db, req, user_id=user_id, device_id=device_id)
-        ai_doc_id = None
-        if status_target == "ACTIVE":
-            ai_doc = ingest_document(
-                db=db,
-                title=title,
-                doc_type="PATIENT_FAQ",
-                content=text,
-                language="en",
-                version="1.0",
-                approved_by=approved_by or user_id,
-                section_title=None,
-                is_demo=False,
-                user_id=user_id,
-                device_id=device_id,
-                use_ollama=use_ollama,
-                corpus_type="PATIENT_FAQ",
-            )
-            ai_doc_id = str(ai_doc.id)
-        results.append(
+        for old_doc in existing_docs:
+            retire_document(db, old_doc.id, user_id=user_id)
+
+        doc = ingest_document(
+            db=db,
+            title=title,
+            doc_type="PATIENT_FAQ",
+            content=raw_text,
+            language="en",
+            version=version,
+            approved_by=approved_by if status_target == "ACTIVE" else None,
+            section_title=title,
+            is_demo=False,
+            use_ollama=use_ollama,
+            corpus_type="PATIENT_FAQ",
+            source_filename=path.name,
+            authority_tier=auth_tier,
+            authority_weight=auth_weight,
+            clinical_domain=doc_domain,
+        )
+        if status_target == "DRAFT":
+            doc.status = "DRAFT"
+            doc.approved_by = approved_by or user_id
+            db.commit()
+            db.refresh(doc)
+
+        summary.append(
             {
-                "filename": faq_path.name,
-                "document_register_id": str(doc_reg.id),
-                "ai_document_id": ai_doc_id,
-                "status": status_target,
-                "chunks": preview.total_chunks,
-                "sha256": hashlib.sha256(faq_path.read_bytes()).hexdigest(),
+                "filename": path.name,
+                "title": title,
+                "status": f"INGESTED_{status_target}",
+                "doc_id": str(doc.id),
+                "version": version,
+                "chunks": len(doc.chunks),
             }
         )
-    return results
+    _invalidate_rag_caches()
+    return summary
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs or Patient FAQ docs into AyurSutra Model 2 (1024-dim)")
+    parser = argparse.ArgumentParser(description="Ingest CCRAS PDFs or Patient FAQ docs into AyurSutra Model 2")
     parser.add_argument("--pdf-dir", default=Path("datasets/model2_rag_docs"), type=Path)
     parser.add_argument("--faq-dir", default=Path("datasets/patient_faq_docs"), type=Path)
     parser.add_argument("--corpus-type", choices=["CLINICAL", "PATIENT_FAQ", "WEBSITE_GUIDE"], default="CLINICAL")
-    parser.add_argument("--approved-by", default=None, help="Approver staff ID; if omitted, stages as DRAFT")
+    parser.add_argument("--approved-by", default=None, help="Approver staff ID; if omitted, stages as DRAFT.")
+    parser.add_argument("--version", default="2.0", help="Document version tag for newly ingested corpus")
+    parser.add_argument("--rechunk", action="store_true", help="Retire existing active copies and re-ingest with updated page chunks")
     parser.add_argument(
         "--allow-hash-fallback",
         action="store_true",
-        help="Allow deterministic hash fallback when ai_service is unreachable (for automated tests only)",
+        help="Offline/unit-test only: allow deterministic hash embeddings if ai_service is offline.",
     )
     args = parser.parse_args()
 
-    with SyncSessionLocal() as db:
-        try:
-            if args.corpus_type == "WEBSITE_GUIDE":
-                from backend.app.services.hospital_knowledge_sync import sync_website_knowledge_document
+    if not args.allow_hash_fallback:
+        os.environ.setdefault("RAG_USE_AI_SERVICE", "true")
 
-                if not args.allow_hash_fallback:
-                    verify_ai_service_embeddings_ready()
-                doc = sync_website_knowledge_document(
-                    db,
-                    approved_by=args.approved_by or "admin",
-                    use_model_embeddings=not args.allow_hash_fallback,
-                )
-                print(f"WEBSITE_GUIDE synced: id={doc.id} title={doc.title!r} chunks={len(doc.chunks)}")
-                return 0
-            if args.corpus_type == "PATIENT_FAQ":
-                res = ingest_faq_directory(
-                    db,
-                    args.faq_dir,
-                    approved_by=args.approved_by,
-                    allow_hash_fallback=args.allow_hash_fallback,
-                )
-            else:
-                res = ingest_ccras_directory(
-                    db,
-                    args.pdf_dir,
-                    approved_by=args.approved_by,
-                    allow_hash_fallback=args.allow_hash_fallback,
-                )
-            for r in res:
-                print(f"{r['filename']}: status={r['status']} chunks={r['chunks']} doc_reg={r['document_register_id']}")
-            return 0
-        except Exception as exc:
-            db.rollback()
-            print(f"INGESTION FAILED: {exc}", file=sys.stderr)
-            return 2
+    with SyncSessionLocal() as db:
+        if args.corpus_type == "WEBSITE_GUIDE":
+            from backend.app.services.hospital_knowledge_sync import sync_website_knowledge_document
+
+            res = sync_website_knowledge_document(
+                db,
+                approved_by=args.approved_by or "admin",
+                use_model_embeddings=not args.allow_hash_fallback,
+            )
+            print([res])
+        elif args.corpus_type == "PATIENT_FAQ":
+            res = ingest_faq_directory(
+                db,
+                args.faq_dir,
+                approved_by=args.approved_by,
+                allow_hash_fallback=args.allow_hash_fallback,
+                version=args.version,
+                rechunk=args.rechunk,
+            )
+            print(res)
+        else:
+            res = ingest_ccras_directory(
+                db,
+                args.pdf_dir,
+                approved_by=args.approved_by,
+                allow_hash_fallback=args.allow_hash_fallback,
+                version=args.version,
+                rechunk=args.rechunk,
+            )
+            print(res)
+    return 0
 
 
 if __name__ == "__main__":

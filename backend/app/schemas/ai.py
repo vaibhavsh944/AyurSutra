@@ -157,6 +157,13 @@ class CitationChip(BaseModel):
     section: str | None = None
     chunk_id: uuid.UUID
     passage_text: str
+    source_filename: str | None = None
+    page_start: int | None = None
+    page_end: int | None = None
+    page_label: str | None = None
+    clinical_domain: str | None = None
+    authority_tier: str | None = None
+    score: float | None = None
 
 
 class AssistantQueryResponse(BaseModel):

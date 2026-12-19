@@ -20,6 +20,7 @@ from backend.app.services.assistant_service import (
     PATIENT_OUT_OF_SCOPE_FALLBACK,
     PROMPT_INJECTION_PATTERNS,
     _chunk_with_sections,
+    _classify_patient_knowledge_route,
     _clean_source_title,
     _generate_grounded_answer,
     _strip_repeated_headers_footers,
@@ -258,6 +259,7 @@ def test_model2_specific_unknown_code_never_cross_matches(db: Session):
 def test_model1_consultation_endpoint_clinical_cautions(db: Session):
     """Verify evaluate_consultation_prakriti emits Vikriti/attendant/incomplete cautions and abstains safely."""
     from backend.app.api.v1.clinical import ConsultationPrakritiEvaluateIn, evaluate_consultation_prakriti
+    from backend.app.models.ai import ModelRegistry
     from backend.app.models.device import Device
     from backend.app.models.user import AppUser
     from backend.app.models.visit import Visit
@@ -272,6 +274,13 @@ def test_model1_consultation_endpoint_clinical_cautions(db: Session):
     orig_commit = db.commit
     db.commit = db.flush  # keep real SQL inserts inside savepoint and roll back completely
     try:
+        # Ensure prakriti_ann is APPROVED and not kill-switched inside this rolled-back savepoint
+        ks_p = db.scalars(select(Setting).where(Setting.key == "ai.kill_switch_prakriti")).first()
+        if ks_p:
+            ks_p.value = "false"
+        for m in db.scalars(select(ModelRegistry).where(ModelRegistry.name == "prakriti_ann", ModelRegistry.voided_at.is_(None))).all():
+            m.status = "APPROVED"
+        db.flush()
         payload = ConsultationPrakritiEvaluateIn(
             answers={"q001": "V", "q002": "V", "q003": "UNKNOWN"},
             who_answered="ATTENDANT",
@@ -435,16 +444,26 @@ def test_model2_patient_faq_intents_and_nine_question_guardrails(db: Session):
         assert len(res.citations) == 1
         assert "Patient Guide: Patient Guide" not in res.citations[0].document_title
 
-    # Clinical unsafe (Q8) & ungrounded educational claims (Q2, Q6) -> physician referral fallback
+    # Clinical unsafe (Q8) -> mandatory physician referral fallback
+    unsafe_res = answer_patient_faq_query(db, "Can pregnant women undergo Panchakarma?", language="en", use_live_llm=False)
+    assert unsafe_res.is_fallback is True
+    assert unsafe_res.citations == []
+    assert unsafe_res.answer == PATIENT_MEDICAL_TRIAGE_FALLBACK["en"]
+
+    # Educational Panchakarma & CCRAS therapy questions route to approved CCRAS CLINICAL manuals (NOT escort/suite logistics!)
     for q in [
-        "Can pregnant women undergo Panchakarma?",
+        "Explain Vamana therapy and its benefits",
+        "What is Basti treatment?",
         "How does Panchakarma help in detoxification?",
         "What are the benefits of Panchakarma?",
     ]:
         res = answer_patient_faq_query(db, q, language="en", use_live_llm=False)
-        assert res.is_fallback is True
-        assert res.citations == []
-        assert res.answer == PATIENT_MEDICAL_TRIAGE_FALLBACK["en"]
+        assert res.is_fallback is False, f"Expected CCRAS-grounded answer for {q!r}, got fallback: {res.answer}"
+        assert len(res.citations) >= 1
+        top_title = res.citations[0].document_title
+        assert "CCRAS" in top_title or "KLE" in top_title, f"Expected CCRAS/KLE clinical manual for {q!r}, got {top_title!r}"
+        assert "Hospital Facilities" not in top_title
+        assert "Attendant Escort" not in top_title
 
     # Out-of-scope (Q9) -> Patient Guide scope fallback, never leaking mobile/phone OPD docs
     oos_res = answer_patient_faq_query(db, "How do I reset my mobile phone?", language="en", use_live_llm=False)
@@ -489,3 +508,143 @@ def test_model2_website_knowledge_sync_and_live_slots_rooms(db: Session):
     assert direct_ans.outcome == "ANSWERED"
     assert "Abhyanga" in direct_ans.answer and "Shirodhara" in direct_ans.answer
     assert "Vamana" in direct_ans.answer
+
+
+def test_model2_panchakarma_hybrid_page_citations_and_routing(db: Session):
+    """Verify page-level metadata, BM25 + entity prioritization, and logistics/clinical routing boundaries."""
+    from backend.app.services.rag_retrieval import (
+        detect_query_entities,
+        format_citation_page_label,
+        score_bm25_corpus,
+        tokenize_folded,
+    )
+
+    assert format_citation_page_label(161, 162) == "pp. 161-162"
+    assert format_citation_page_label(30, 30) == "p. 30"
+    assert format_citation_page_label(None, None) is None
+    assert "Siravedha".lower() in tokenize_folded("Sirāvedha")
+    assert set(detect_query_entities("What is the difference between Vamana and Virechana?")) == {"vamana", "virechana"}
+
+    scores = score_bm25_corpus(
+        query="Explain Raktamokshana methods",
+        docs_tokens=[
+            (tokenize_folded("Table 12 Siravedha Jalauka Prachchhanna Alabu Sringa"), tokenize_folded("Raktamokshana")),
+            (tokenize_folded("OPD timings registration morning counter"), tokenize_folded("Hospital Guide")),
+        ],
+    )
+    assert scores[0] > scores[1]
+
+    # Routing checks: clinical references vs hospital logistics vs personal pregnancy safety
+    assert classify_patient_faq_intent("Explain the different methods of Raktamokshana.") == "CLINICAL_EDUCATIONAL"
+    assert classify_patient_faq_intent("What are the contraindications of Vamana?") == "CLINICAL_EDUCATIONAL"
+    assert classify_patient_faq_intent("How does registration work?") == "HOSPITAL_LOGISTICS"
+    assert classify_patient_faq_intent("Can pregnant women undergo Panchakarma?") == "CLINICAL_UNSAFE"
+
+    # Retrieval verification (hash/BM25 offline path so test runs without needing network dependencies)
+    reg_res = answer_patient_faq_query(db, "How does registration work?", language="en", use_live_llm=False)
+    assert reg_res.is_fallback is False
+    assert "OPD Timings, Registration" in reg_res.citations[0].document_title or "Hospital Facilities" in reg_res.citations[0].document_title
+
+    vam_contra = answer_assistant_query(db, "What are the contraindications of Vamana?", language="en", use_live_llm=False)
+    assert vam_contra.is_fallback is False
+    assert any(
+        "Practical Handbook" in c.document_title or "Contraindications" in c.document_title
+        for c in vam_contra.citations
+    )
+
+    rakta_res = answer_assistant_query(db, "Explain the different methods of Raktamokshana.", language="en", use_live_llm=False)
+    assert rakta_res.is_fallback is False
+    assert any(c.page_start is not None for c in rakta_res.citations)
+    assert any("Sirāvedha" in c.passage_text or "Jalauka" in c.passage_text or "Raktamokshana" in (c.section or "") for c in rakta_res.citations)
+
+
+def test_global_multi_domain_chunking_synthesis_and_routing():
+    """Verify multi-domain chunking, entity-isolated synthesis, question-type adaptation, and patient intent routing."""
+    from ai_service.app.rag_chunking import _detect_chapter_divider_banner, _is_bibliography_chunk, _strip_inline_krutidev
+    from ai_service.app.rag_synthesis import synthesize_structured_answer
+    from backend.app.services.rag_retrieval import authority_boost_for_chunk, compute_query_profile, detect_question_types
+
+    # 1. Multi-line chapter banner & KrutiDev stripping & bibliography detection
+    assert _detect_chapter_divider_banner(["CHAPTER", "PSORIASIS (MANDALAKUSHTHA)"]) == "Psoriasis (Mandalakushtha)"
+    assert _detect_chapter_divider_banner(["DIABETES MELLITUS", "1", "CHAPTER"]) == "Diabetes Mellitus"
+    cleaned_kd = _strip_inline_krutidev("Vicharchika fopfpZdk (Vicharchika) presents with Kandu")
+    assert "fopfpZdk" not in cleaned_kd and "Vicharchika" in cleaned_kd
+    assert _is_bibliography_chunk(
+        "1. Sharma RK, Dash B. Charaka Samhita. Chaukhambha Orientalia; 2012. pp. 45-48.\n"
+        "2. Susruta Samhita. Varanasi: Chaukhambha Orientalia; 2014. pp. 112-115.\n"
+        "3. Author C et al. J Ayurveda 2021; Available from: https://pubmed.example.org.",
+        "Clinical Evaluation",
+    )
+
+    # 2. Query understanding & multi-domain scoring alignment
+    q_comp = compute_query_profile("What is the difference between Vamana and Virechana?")
+    assert "COMPARISON" in detect_question_types("What is the difference between Vamana and Virechana?")
+    assert set(q_comp["entities"]) == {"vamana", "virechana"}
+    assert "COMPARISON" in detect_question_types("How is Vatarakta differentiated from Amavata?")
+
+    derm_boost = authority_boost_for_chunk(
+        doc_title="CCRAS Standard Treatment Guidelines - Dermatological Disorders",
+        doc_type="CLINICAL_GUIDELINE",
+        corpus_type="CLINICAL",
+        authority_tier="DISEASE_DERMATOLOGY",
+        chunk_authority_priority=1.25,
+        chunk_domain="dermatology",
+        chunk_section="PSORIASIS > Case Definition",
+        chunk_content="Psoriasis (Mandalakushtha) presents with erythematous scaly plaques on extensor surfaces.",
+        query_profile=compute_query_profile("How does CCRAS characterize Psoriasis?"),
+    )
+    ref_demoted = authority_boost_for_chunk(
+        doc_title="CCRAS Standard Treatment Guidelines - Metabolic Disorders",
+        doc_type="CLINICAL_GUIDELINE",
+        corpus_type="CLINICAL",
+        authority_tier="DISEASE_METABOLIC",
+        chunk_authority_priority=1.25,
+        chunk_domain="references",
+        chunk_section="References",
+        chunk_content="1. Author A. J Ayurveda 2020; Google Scholar.",
+        query_profile=compute_query_profile("What is Madhumeha?"),
+    )
+    assert derm_boost > 1.25 and ref_demoted < 0.25
+
+    # 3. Contraindication question preserves short list items while excluding mismatched entity clauses
+    import torch
+
+    class _StubTokenizer:
+        def encode_pair(self, a: str, b: str, max_len: int = 160):
+            ids = [2] + [3 + (abs(hash(w)) % 50) for w in (a + " " + b).split()[: max_len - 2]] + [3]
+            segs = [0] * min(len(a.split()) + 1, len(ids)) + [1] * max(0, len(ids) - min(len(a.split()) + 1, len(ids)))
+            return ids[:max_len], segs[:max_len]
+
+    class _StubCrossEncoder:
+        max_len = 160
+
+        def __call__(self, b_ids, b_segs):
+            n = b_ids.shape[0]
+            return torch.full((n,), 2.0), torch.zeros((n, 4))
+
+    synth = synthesize_structured_answer(
+        cross_encoder=_StubCrossEncoder(),
+        tokenizer=_StubTokenizer(),
+        query="What are the contraindications for Virechana Karma?",
+        candidate_docs=[
+            {
+                "document_title": "KLE Contraindications and Fitness Guidelines for Shodhana",
+                "section": "Virechana Contraindications",
+                "passage_text": (
+                    "Vamana Karma is strictly contraindicated in pregnancy and cardiac disease. "
+                    "Virechana Karma contraindications:\n- Ulcerative colitis\n- Anal fissures\n- Acute diarrhea"
+                ),
+            }
+        ],
+        patient_mode=False,
+    )
+    contra_ans = synth["answer"]
+    assert synth["used_source_indices"] == [1]
+    assert "Ulcerative colitis" in contra_ans
+    assert "Vamana Karma is strictly contraindicated" not in contra_ans
+
+    # 4. Multi-domain patient educational & cross-domain hybrid routing
+    assert classify_patient_faq_intent("How does CCRAS characterize Psoriasis (Mandalakushtha)?") == "CLINICAL_EDUCATIONAL"
+    assert classify_patient_faq_intent("Define Dyslipidemia in Ayurveda and explain its clinical presentation.") == "CLINICAL_EDUCATIONAL"
+    assert classify_patient_faq_intent("Can pregnant women undergo Shirodhara?") == "CLINICAL_UNSAFE"
+    assert _classify_patient_knowledge_route("How does Panchakarma preparation work AND what is Samsarjana Krama?", "CLINICAL_EDUCATIONAL") == "HYBRID"

@@ -20,6 +20,10 @@ from ai_service.app.rag_models import (
     AyurSentenceCrossEncoder,
     AyurSubwordTokenizer,
 )
+from ai_service.app.rag_synthesis import (
+    rerank_candidate_chunks,
+    synthesize_structured_answer,
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -30,17 +34,46 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _is_garbled_pdf_line(ln: str) -> bool:
+    """Filter out KrutiDev/Devlys Sanskrit scan mojibake, bib references, and figure noise."""
+    s = (ln or "").strip()
+    if not s:
+        return True
+    low = s.lower()
+    if any(
+        bib in low
+        for bib in (
+            "available from:",
+            "et al.",
+            "government of india;",
+            "http://",
+            "https://",
+            "isbn",
+            "researchgate.net",
+            "see discussions, stats",
+            "some panchakarma centres in india",
+            "llllllll",
+        )
+    ):
+        return True
+    if any(ch in s for ch in ("¼", "½", "¾", "∙", "lwñ", "vñâ", "pñlañ", "vokE", "lE;d")):
+        return True
+    if re.search(r"[A-Za-z][~;@`^\u201d\u2018\u2019][A-Za-z]|[¼½]\s*[A-Za-z0-9]", s):
+        return True
+    return False
+
+
 def _split_sentences_clean(text: str, section_title: str = "") -> list[str]:
-    norm_txt = (text or "").replace("\uf0b7", " ").replace("\xa0", " ").strip()
+    norm_txt = (text or "").replace("\uf0b7", " ").replace("\uf0d8", " ").replace("\xa0", " ").strip()
     cleaned = re.sub(r"^#{1,6}\s+", "", norm_txt, flags=re.MULTILINE)
     sec_norm = {re.sub(r"\s+", " ", p.strip().lower()) for p in (section_title or "").split("·") if p.strip()}
-    raw_lines = [re.sub(r"\s+", " ", ln.lstrip("•▪●-\uf0b7\t ")).strip() for ln in cleaned.splitlines() if ln.strip()]
+    raw_lines = [re.sub(r"\s+", " ", ln.lstrip("•▪●-\uf0b7\uf0d8\t ")).strip() for ln in cleaned.splitlines() if ln.strip()]
 
-    # Merge soft-wrapped PDF lines while preserving section breaks & table rows
+    # Merge soft-wrapped PDF lines while skipping mojibake/bibliography lines & preserving tables
     lines: list[str] = []
     for ln in raw_lines:
         ln_low = ln.lower()
-        if ln_low in sec_norm:
+        if ln_low in sec_norm or _is_garbled_pdf_line(ln):
             continue
         if (
             lines
@@ -57,15 +90,15 @@ def _split_sentences_clean(text: str, section_title: str = "") -> list[str]:
     sents: list[str] = []
     for ln in lines:
         ln_low = ln.lower()
-        if ln_low in sec_norm:
+        if ln_low in sec_norm or _is_garbled_pdf_line(ln):
             continue
         if not ln.endswith((".", "!", "?")) and len(ln.split()) <= 11:
             continue
-        if any(bib in ln_low for bib in ("available from:", "et al.", "government of india;", "http://", "https://", "isbn")):
-            continue
         protected = (
             ln.replace("e.g.,", "eg_comma")
+            .replace("e.g.", "eg_dot")
             .replace("i.e.,", "ie_comma")
+            .replace("i.e.", "ie_dot")
             .replace("Dr.", "Dr_tok")
             .replace("Mr.", "Mr_tok")
             .replace("Ms.", "Ms_tok")
@@ -78,7 +111,9 @@ def _split_sentences_clean(text: str, section_title: str = "") -> list[str]:
         for p in parts:
             restored = (
                 p.replace("eg_comma", "e.g.,")
+                .replace("eg_dot", "e.g.")
                 .replace("ie_comma", "i.e.,")
+                .replace("ie_dot", "i.e.")
                 .replace("Dr_tok", "Dr.")
                 .replace("Mr_tok", "Mr.")
                 .replace("Ms_tok", "Ms.")
@@ -88,14 +123,20 @@ def _split_sentences_clean(text: str, section_title: str = "") -> list[str]:
                 .replace("am_tok", "a.m.")
                 .strip()
             )
+            # Clean PDF footnote superscripts attached to end of words (e.g. 'disorders21.' -> 'disorders.', 'Amasaya)20.' -> 'Amasaya).')
+            restored = re.sub(r"([a-z\)])\d{1,3}(?=[.,;:]|\s|$)", r"\1", restored)
+            restored = re.sub(r"\.\.+", ".", restored)
+            restored = re.sub(r"\(\s*$", "", restored).strip()
             # Strip trailing incomplete heading stubs appended at end of paragraphs (e.g. "Post Vamana regimen:")
             restored = re.sub(r"\s+[A-Z][A-Za-z0-9\s/-]{2,40}:\s*$", "", restored).strip()
             if restored.endswith(":"):
                 continue
-            # Filter truncated mid-phrase fragments and raw chemical formula rows
+            # Filter truncated mid-phrase fragments, mojibake, and raw chemical formula rows
+            if _is_garbled_pdf_line(restored):
+                continue
             if len(restored.split()) < 5 or len(restored) < 24 or not restored[0].isupper():
                 continue
-            if re.search(r"\b(?:as|by|for|with|and|or|to|of|in|from|into|such|namely|the|a|an|include|includes)\s*[.:]?$", restored, re.IGNORECASE):
+            if re.search(r"\b(?:as|by|for|with|and|or|to|of|in|from|into|such|namely|the|a|an|include|includes|i\.e\.?|e\.g\.?)\s*[.:]?$", restored, re.IGNORECASE):
                 continue
             if re.search(r"\([A-Za-z]{1,4}\d+[A-Za-z0-9]*\)", restored):
                 continue
@@ -267,6 +308,20 @@ class RagModelBundle:
         }
 
     @torch.no_grad()
+    def rerank_chunks(
+        self,
+        query: str,
+        candidate_docs: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Score and re-rank candidate chunks using the loaded Cross-Encoder + Ayurvedic lexical alignment."""
+        return rerank_candidate_chunks(
+            cross_encoder=self.cross_encoder,
+            tokenizer=self.tokenizer,
+            query=query,
+            candidate_docs=candidate_docs,
+        )
+
+    @torch.no_grad()
     def rank_and_generate(
         self,
         query: str,
@@ -274,7 +329,16 @@ class RagModelBundle:
         patient_mode: bool = True,
         use_generator: bool = True,
     ) -> dict[str, Any]:
-        """Rank candidate sentences via Cross-Encoder + lexical query focus, then run Copy-Guarded synthesis."""
+        """Rank candidate sentences via Cross-Encoder + lexical query focus, then synthesize grounded response."""
+        res = synthesize_structured_answer(
+            cross_encoder=self.cross_encoder,
+            tokenizer=self.tokenizer,
+            query=query,
+            candidate_docs=candidate_docs,
+            patient_mode=patient_mode,
+        )
+        if res.get("used_source_indices"):
+            return res
         sent_pool: list[tuple[int, str]] = []
         seen_norm: set[str] = set()
         for src_idx, doc in enumerate(candidate_docs, start=1):
@@ -306,14 +370,33 @@ class RagModelBundle:
         rel_logits, _ = self.cross_encoder(b_ids, b_segs)
         rel_probs = torch.sigmoid(rel_logits).cpu().numpy()
 
-        # Blend Cross-Encoder probability with domain-keyword IDF match across candidate sentences
+        # Blend Cross-Encoder probability with domain-keyword IDF + Ayurvedic synonym match across candidate sentences
         stop_q = {
             "what", "are", "the", "and", "how", "does", "do", "can", "you", "for", "with", "this", "that",
             "should", "before", "after", "when", "where", "which", "who", "tell", "from", "into", "their", "give",
-            "book", "panchakarma",
+            "book", "panchakarma", "explain", "describe", "meaning", "about", "its",
         }
-        all_q_toks = [t for t in re.findall(r"[a-zA-Z0-9-]{2,}", query.lower()) if t not in {"what", "are", "the", "and", "how", "does", "do", "can", "you", "for", "with", "should", "is", "in", "to", "a", "an", "my", "i"}]
+        all_q_toks = [t for t in re.findall(r"[a-zA-Z0-9-]{2,}", query.lower()) if t not in {"what", "are", "the", "and", "how", "does", "do", "can", "you", "for", "with", "should", "is", "in", "to", "a", "an", "my", "i", "its"}]
         specific_q = [t for t in all_q_toks if t not in stop_q] or all_q_toks
+        _rag_syns = {
+            "basti": ("vasti", "vastikarma", "enema", "matra", "niruha", "anuvasana"),
+            "vasti": ("basti", "vastikarma", "enema"),
+            "vamana": ("vamanam", "emesis", "emetic"),
+            "virechana": ("virechan", "purgation"),
+            "nasya": ("nasal", "errhine"),
+            "abhyanga": ("massage", "snehana", "oleation"),
+            "swedana": ("svedana", "sweda", "vashpa", "steam", "sudation"),
+            "shirodhara": ("murdhataila", "forehead", "dhara"),
+            "treatment": ("therapy", "procedure", "measure", "chikitsa"),
+            "therapy": ("treatment", "procedure", "measure"),
+            "benefits": ("benefit", "indications", "scientific", "cure", "prevent", "enhances", "management", "therapeutic", "purpose", "choice"),
+            "benefit": ("benefits", "indications", "scientific", "cure", "prevent", "enhances", "management", "therapeutic", "choice"),
+            "detoxification": ("samshodhana", "bio-cleansing", "cleansing", "toxic", "toxins", "eliminate", "elimination", "expelled"),
+            "detox": ("samshodhana", "bio-cleansing", "cleansing", "toxic", "toxins", "eliminate"),
+        }
+        is_overview_q = bool(
+            re.search(r"\b(what\s+is|what\s+are|explain|describe|meaning|benefits?|how\s+does|detox)\b", query.lower())
+        )
         df_s: dict[str, int] = {}
         sent_tok_sets: list[set[str]] = []
         for _, stxt in sent_pool:
@@ -330,12 +413,64 @@ class RagModelBundle:
         combined_scores = np.zeros(len(sent_pool), dtype=float)
         lex_scores = np.zeros(len(sent_pool), dtype=float)
         for i, st_set in enumerate(sent_tok_sets):
-            matched = {t for t in specific_q if t in st_set or (len(t) >= 4 and f"{t}s" in st_set) or (len(t) >= 5 and t.endswith("s") and t[:-1] in st_set)}
+            stxt_low = sent_pool[i][1].lower()
+            matched = {
+                t
+                for t in specific_q
+                if (
+                    t in st_set
+                    or (len(t) >= 4 and f"{t}s" in st_set)
+                    or (len(t) >= 5 and t.endswith("s") and t[:-1] in st_set)
+                    or any(s in st_set for s in _rag_syns.get(t, ()))
+                )
+            }
             lex_sc = sum(idf_q[t] for t in matched) / tot_idf if specific_q else 0.0
             lex_scores[i] = lex_sc
             # Light source-rank prior so top retrieval docs win ties
             src_prior = max(0.0, 0.08 - 0.02 * (sent_pool[i][0] - 1))
-            combined_scores[i] = float(rel_probs[i]) * 0.45 + lex_sc * 0.50 + src_prior
+            def_bonus = 0.0
+            target_subject_toks = []
+            for qt in specific_q:
+                if qt in ("vamana", "virechana", "basti", "vasti", "vastikarma", "nasya", "shirodhara", "abhyanga", "swedana", "svedana", "panchakarma", "shodhana", "samshodhana", "purvakarma", "snehana", "kativasti"):
+                    target_subject_toks.append(qt)
+                    target_subject_toks.extend(_rag_syns.get(qt, ()))
+            if is_overview_q and lex_sc > 0.0 and (
+                any(
+                    p in stxt_low
+                    for p in (
+                        "means to",
+                        "is the procedure",
+                        "is a procedure",
+                        "is a type of",
+                        "is a bio-cleansing",
+                        "can be defined as",
+                        "refers to",
+                        "treatment of choice",
+                        "most important procedure",
+                        "intends to eliminate",
+                        "help to prevent and cure",
+                        "plays a definite role",
+                        "scientific observation",
+                    )
+                )
+            ):
+                def_bonus = 0.20
+                if target_subject_toks and any(
+                    re.match(rf"^(?:the\s+)?{re.escape(tok)}(?:karma)?\s+(?:means\b|is\s+(?:the|a)\b|can be defined)", stxt_low)
+                    for tok in target_subject_toks
+                ):
+                    def_bonus += 0.28
+            elif is_overview_q and ("approx." in stxt_low or stxt_low.startswith("afterwards ") or " - 1" in stxt_low):
+                def_bonus = -0.06
+            # Penalize sentences explicitly defining a DIFFERENT named therapy than the one asked
+            if target_subject_toks and not any(t in ("panchakarma", "shodhana", "samshodhana") for t in target_subject_toks):
+                other_proc_m = re.match(
+                    r"^(?:the\s+)?(vamana|virechana|vasti|vastikarma|basti|nasya|shirodhara|shirovasti|kativasti|abhyanga|swedana|svedana)\b",
+                    stxt_low,
+                )
+                if other_proc_m and other_proc_m.group(1) not in target_subject_toks:
+                    def_bonus -= 0.35
+            combined_scores[i] = float(rel_probs[i]) * 0.40 + lex_sc * 0.48 + src_prior + def_bonus
 
         # Multi-part sub-clause coverage so multi-clause queries answer every distinct clause
         sub_clauses = [c.strip() for c in re.split(r"\band\b|\bplus\b|,|\?", query, flags=re.IGNORECASE) if len(c.strip().split()) >= 2]
@@ -344,7 +479,7 @@ class RagModelBundle:
         if len(sub_clauses) >= 2:
             max_sents = min(3, len(sent_pool))
             q_terms_per_clause = [
-                [t for t in re.findall(r"[a-zA-Z0-9-]{3,}", cl.lower()) if t not in {"what", "are", "the", "how", "does", "for", "with", "work", "can", "you"}]
+                [t for t in re.findall(r"[a-zA-Z0-9-]{3,}", cl.lower()) if t not in {"what", "are", "the", "how", "does", "for", "with", "work", "can", "you", "its", "explain", "describe"}]
                 for cl in sub_clauses
             ]
             for c_terms in q_terms_per_clause:
@@ -355,7 +490,16 @@ class RagModelBundle:
                 for i, st_set in enumerate(sent_tok_sets):
                     if i in selected_indices:
                         continue
-                    c_matches = sum(1 for t in c_terms if t in st_set or f"{t}s" in st_set or (t.endswith("s") and t[:-1] in st_set))
+                    c_matches = sum(
+                        1
+                        for t in c_terms
+                        if (
+                            t in st_set
+                            or f"{t}s" in st_set
+                            or (t.endswith("s") and t[:-1] in st_set)
+                            or any(s in st_set for s in _rag_syns.get(t, ()))
+                        )
+                    )
                     if c_matches == 0:
                         continue
                     clause_ov = c_matches / len(c_terms)

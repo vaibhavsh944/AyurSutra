@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { BookOpen, Bot, ChevronDown, ChevronUp, Loader2, Send, ShieldAlert, X } from "lucide-react";
 import { FaqResponse, patientApi } from "../../services/api";
+import { MarkdownMessage } from "../../components/MarkdownMessage";
 
 interface PatientFaqDrawerProps {
   isOpen: boolean;
@@ -12,7 +13,8 @@ const SAMPLE_QUESTIONS: Record<string, string[]> = {
   en: [
     "What are the OPD timings and how does the check-in pass work?",
     "How many Panchakarma rooms are there and what therapies can I book directly?",
-    "Which Panchakarma slots are open today for Shirodhara?",
+    "Explain Vamana therapy and its benefits",
+    "What is Basti treatment?",
     "What should I eat before Panchakarma?",
     "What is Samsarjana Krama?",
   ],
@@ -90,7 +92,7 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
             <Bot className="w-5 h-5" />
             <div>
               <h3 className="font-bold text-sm">AyurSutra Patient Guide</h3>
-              <p className="text-[11px] text-white/80">Hospital timings, 6 suites, live slots &amp; prep FAQs</p>
+              <p className="text-[11px] text-white/80">Hospital logistics, live slots &amp; CCRAS Panchakarma guide</p>
             </div>
           </div>
           <button
@@ -106,7 +108,7 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
         {/* Safety banner */}
         <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2 text-[11px] text-amber-900">
           <ShieldAlert className="w-4 h-4 text-amber-600 flex-shrink-0" />
-          <span>Hospital logistics FAQ only. Do not enter phone numbers or UHID. For clinical questions, ask your doctor.</span>
+          <span>Hospital logistics &amp; approved Panchakarma reference guides. Never enter phone/UHID; consult your doctor for personal advice.</span>
         </div>
 
         {/* Messages */}
@@ -140,7 +142,7 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
                     : "bg-white border border-ayur-border text-ayur-dark"
                 }`}
               >
-                <div className="whitespace-pre-wrap">{m.text}</div>
+                <MarkdownMessage content={m.text} />
                 {m.data?.degraded_mode && (
                   <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900">
                     Offline Passages Mode: showing verified hospital guide excerpts directly.
@@ -153,7 +155,10 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
                         .filter(
                           (c, idx, arr) =>
                             arr.findIndex(
-                              (other) => other.document_title.trim().toLowerCase() === c.document_title.trim().toLowerCase()
+                              (other) =>
+                                other.document_title.trim().toLowerCase() === c.document_title.trim().toLowerCase() &&
+                                (other.section || "").trim().toLowerCase() === (c.section || "").trim().toLowerCase() &&
+                                (other.page_label || "").trim().toLowerCase() === (c.page_label || "").trim().toLowerCase()
                             ) === idx
                         )
                         .map((c, idx) => {
@@ -181,7 +186,10 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
                               >
                                 <span className="inline-flex items-center gap-1.5 min-w-0">
                                   <BookOpen className="w-3.5 h-3.5 flex-shrink-0" />
-                                  <span className="truncate">{c.document_title}</span>
+                                  <span className="truncate">
+                                    {c.document_title}
+                                    {c.page_label ? ` (${c.page_label})` : ""}
+                                  </span>
                                 </span>
                                 {isExpanded ? (
                                   <ChevronUp className="w-3.5 h-3.5 flex-shrink-0" />
@@ -192,7 +200,10 @@ export const PatientFaqDrawer: React.FC<PatientFaqDrawerProps> = ({ isOpen, onCl
                               {isExpanded && (
                                 <div className="p-2.5 rounded-lg bg-[#f7f9f6] border border-emerald-200 text-[11px] text-ayur-dark space-y-1.5">
                                   <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-emerald-800">
-                                    <span>{cleanSection}</span>
+                                    <span>
+                                      {cleanSection}
+                                      {c.page_label ? ` · ${c.page_label}` : ""}
+                                    </span>
                                     {c.version && <span className="font-mono text-ayur-muted">v{c.version}</span>}
                                   </div>
                                   <p className="text-[11px] leading-relaxed text-ayur-dark/90 whitespace-pre-wrap">

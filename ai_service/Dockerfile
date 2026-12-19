@@ -21,4 +21,4 @@ ENV TZ=Asia/Kolkata
 
 EXPOSE 8100
 
-CMD ["uvicorn", "ai_service.app.main:app", "--host", "0.0.0.0", "--port", "8100"]
+CMD ["sh", "-c", "uvicorn ai_service.app.main:app --host 0.0.0.0 --port ${PORT:-8100}"]

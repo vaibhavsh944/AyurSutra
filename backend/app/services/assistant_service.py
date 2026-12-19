@@ -28,6 +28,15 @@ from backend.app.schemas.ai import (
     AssistantQueryResponse,
     CitationChip,
 )
+from backend.app.services.rag_retrieval import (
+    authority_boost_for_chunk,
+    chunk_matches_query_entities,
+    compute_query_profile,
+    format_citation_page_label,
+    score_bm25_corpus,
+    strip_diacritics,
+    tokenize_folded,
+)
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -87,24 +96,39 @@ PATIENT_OUT_OF_SCOPE_FALLBACK = {
 }
 
 MEDICAL_TRIAGE_PATTERNS = re.compile(
-    r"\b(dosage|dose|mg|ml|prescrib\w*|medicine|tablet|capsule|syrup|symptom\w*|chest\s+pain|"
-    r"fever|bleed\w*|pregnan\w*|undergo|suitab\w*|eligib\w*|safe\s+for|diabet\w*|hypertension|blood\s+pressure|contraindicat\w*|"
-    r"diagnos\w*|cure|remed\w*|herb\w*|insulin|side\s+effect\w*|vomiting|vomit|nausea|"
-    r"diarrh\w*|dizz\w*|faint\w*|shortness\s+of\s+breath|breath\w*\s+difficult\w*|"
-    r"allerg\w*|rash\w*|swell\w*|severe\s+pain|pain|emergency|instead\s+of|replace\s+(?:my\s+)?medicin\w*|"
-    r"heart\s+disease|kidney|liver|thyroid|cancer)\b",
+    r"(?:\b(?:dosage|dose|mg|ml|prescrib\w*|tablet|capsule|syrup|insulin|instead\s+of|"
+    r"replace\s+(?:my\s+)?medicin\w*|what\s+medicine|which\s+herb|remed\w*|side\s+effect\w*|"
+    r"chest\s+pain|shortness\s+of\s+breath|breath\w*\s+difficult\w*|dizz\w*|faint\w*|"
+    r"vomit\w*|nausea|diarrh\w*|bleed\w*|severe\s+pain|emergency|diagnos\w*\s+why)\b"
+    r"|\b(?:pregnan\w*|undergo|suitab\w*\s+for|eligib\w*\s+for|safe\s+(?:for|with|during))\b"
+    r"|\b(?:i\s+(?:feel|have|am|experienced|developed)|my\s+(?:child|mother|father|wife|husband|session))\b.{0,45}\b(?:pain|rash|swell\w*|fever|allerg\w*|diabet\w*|hypertension|kidney|liver|thyroid|heart|symptom\w*|dizz\w*|safe|take)\b"
+    r"|\b(?:my|for\s+me|can\s+i|should\s+i|if\s+i\s+have)\b.{0,40}\b(?:contraindicat\w*|take|stop|skip|undergo)\b)",
     re.IGNORECASE,
 )
 
 CLINICAL_EDUCATIONAL_PATTERNS = re.compile(
-    r"(?:\b(?:benefits?|advantages?|detox\w*|purif\w*|cure|heal\w*|treat\s+mechanism|effective\w*)\b|"
-    r"\bhow\s+does\s+panchakarma\b|\bhow\s+does\s+\w+\s+help\b|\bwhy\s+is\s+\w+\s+done\b)",
+    r"(?:\b(?:benefits?|advantages?|detox\w*|purif\w*|heal\w*|treat\s+mechanism|effective\w*|"
+    r"methods?\s+of|types?\s+of|classification\s+of|kinds?\s+of|difference\s+between|differentiate\w*|compare|"
+    r"contraindicat\w*\s+(?:of|for)|indications?\s+(?:of|for)|precautions?\s+(?:of|for|during|after)|"
+    r"paschatkarma|pashchatkarma|pradhanakarma|pradhankarma|purvakarma|poorvakarma|"
+    r"clinical\s+features?|pathogenesis|samprapti|differential\s+diagnosis|etiopathogenesis|confounding\s+factors|"
+    r"ethics\s+committee|efficacy\s+evaluation|adverse\s+event|characterize|according\s+to\s+ccras|"
+    r"role\s+of|significance\s+of|when\s+is\s+\w+\s+performed|when\s+should\s+\w+\s+be\s+avoided)\b|"
+    r"\bhow\s+does\s+panchakarma\b|\bhow\s+does\s+\w+\s+help\b|\bwhy\s+is\s+\w+\s+done\b|"
+    r"\b(?:what\s+is|what\s+are|explain|describe|define|outline|summarize)\s+(?:the\s+)?(?:different\s+)?(?:methods?|types?|classification|difference|contraindicat\w*|indications?|precautions?|stages?|steps?|protocol|role|management|"
+    r"basti|vasti|vamana|virechana|nasya|raktamokshana|raktamoksha|purvakarma|poorvakarma|pradhanakarma|paschatkarma|samsarjana|"
+    r"kativasti|kati\s*vasti|shirodhara|svedana|swedana|abhyanga|snehana|snehapana|udvartana|shodhana|samshodhana|"
+    r"psoriasis|mandalakushtha|ekakushtha|vicharchika|eczema|dadru|dermatophytosis|sheetapitta|urticaria|vitiligo|svitra|shwitra|kushtha|dermatitis|"
+    r"madhumeha|prameha|diabetes|dyslipidemia|medoroga|hyperlipidemia|vatarakta|gout|nafld|fatty\s+liver|sthaulya|obesity|"
+    r"prakriti|bhagandara|ksharasutra|gridhrasi|sciatica|amavata|sandhigatavata|arsha|tamaka\s*shwasa|pandu|pakshaghata|pathya))",
     re.IGNORECASE,
 )
 
 GENERIC_EDUCATIONAL_STOP_TERMS = {
     "panchakarma", "therapy", "therapies", "treatment", "treatments", "ayurveda", "ayurvedic",
     "procedure", "procedures", "hospital", "guide", "patient", "patients", "help", "does",
+    "explain", "different", "difference", "between", "methods", "method", "types", "type",
+    "how", "what", "which", "when", "why", "where", "from", "with", "into", "about",
 }
 
 DEFAULT_MIN_SEMANTIC_DOT = 0.10
@@ -324,13 +348,30 @@ def _strip_repeated_headers_footers(content: str) -> str:
     return "\n".join(cleaned_lines).strip()
 
 
+def _is_mojibake_or_pdf_noise_line(line: str) -> bool:
+    """Filter non-English PDF Devanagari-font mojibake (KrutiDev) and bibliography clutter."""
+    s = (line or "").strip()
+    if not s:
+        return False
+    low = s.lower()
+    if any(b in low for b in ("researchgate.net", "see discussions, stats", "available from:", "isbn", "llllllll")):
+        return True
+    if any(ch in s for ch in ("¼", "½", "¾", "∙", "fn", "lwñ", "vñâ", "pñlañ", "vokE", "lE;d")):
+        return True
+    # KrutiDev garbled Sanskrit often contains mixed punctuation inside tokens like `q"B'kks`, `18@25`, `~`, `;`
+    if re.search(r"[A-Za-z][~;@`^\u201d\u2018\u2019][A-Za-z]|[¼½]\s*[A-Za-z0-9]", s):
+        return True
+    return False
+
+
 def _clean_passage_display(content: str) -> str:
-    """Strip markdown heading hashes cleanly for patient-facing display."""
+    """Strip markdown heading hashes and garbled PDF footnote/mojibake noise cleanly."""
     lines: list[str] = []
     for ln in (content or "").splitlines():
         s = re.sub(r"^#{1,6}\s+", "", ln.strip())
-        if s:
-            lines.append(s)
+        if not s or _is_mojibake_or_pdf_noise_line(s):
+            continue
+        lines.append(s)
     return "\n".join(lines).strip()
 
 
@@ -483,18 +524,24 @@ def ingest_document(
     content: str,
     language: str,
     version: str,
-    approved_by: str,
+    approved_by: str | None,
     section_title: str | None = None,
     is_demo: bool = False,
     user_id: str = "admin",
     device_id: str = "admin_console",
     use_ollama: bool | None = None,
     corpus_type: str = "CLINICAL",
+    parsed_chunks: list[dict[str, Any]] | None = None,
+    source_filename: str | None = None,
+    authority_tier: str | None = None,
+    authority_weight: float | None = None,
+    clinical_domain: str | None = None,
 ) -> AiDocument:
-    """Ingest, chunk, and index an approved document (PRD Section 11)."""
+    """Ingest, chunk, and index an approved document with page/domain/authority metadata (PRD Section 11)."""
     if use_ollama is None:
         use_ollama = _should_use_live_llm(db)
-    approver = db.scalars(select(AppUser).where(AppUser.user_id == approved_by)).first()
+    approver_lookup = approved_by or user_id
+    approver = db.scalars(select(AppUser).where(AppUser.user_id == approver_lookup)).first()
     if not approver:
         first_admin = db.scalars(select(AppUser).where(AppUser.role_id == "ADMIN")).first()
         valid_approver = first_admin.user_id if first_admin else "admin"
@@ -527,7 +574,7 @@ def ingest_document(
         rebuilt_fp = hashlib.sha256(
             f"{corpus_type}|{clean_title.lower()}|{version.strip().lower()}|{rebuilt_content}".encode("utf-8")
         ).hexdigest()
-        if ex_fp in {doc_fingerprint, rebuilt_fp}:
+        if ex_fp in {doc_fingerprint, rebuilt_fp} and not parsed_chunks:
             return ex_doc
 
     stable_doc_id = uuid.uuid5(uuid.NAMESPACE_URL, f"ayursutra:doc:{doc_fingerprint[:32]}")
@@ -535,6 +582,44 @@ def ingest_document(
     while db.get(AiDocument, stable_doc_id) is not None:
         seq += 1
         stable_doc_id = uuid.uuid5(uuid.NAMESPACE_URL, f"ayursutra:doc:{doc_fingerprint[:32]}:v{seq}")
+
+    # Infer default authority & domain metadata if not passed explicitly
+    t_low = f"{clean_title} {source_filename or ''} {doc_type}".lower()
+    if authority_tier is None or authority_weight is None or clinical_domain is None:
+        if corpus_type == "PATIENT_FAQ" or doc_type in {"PATIENT_FAQ", "WEBSITE_GUIDE"}:
+            authority_tier = authority_tier or ("LIVE_FACILITY_GUIDE" if doc_type == "WEBSITE_GUIDE" else "HOSPITAL_LOGISTICS")
+            authority_weight = float(authority_weight or 1.0)
+            clinical_domain = clinical_domain or "hospital_logistics"
+        elif "practical handbook" in t_low:
+            authority_tier, authority_weight, clinical_domain = (
+                authority_tier or "PANCHAKARMA_CORE",
+                float(authority_weight or 1.35),
+                clinical_domain or "panchakarma",
+            )
+        elif "kle" in t_low or doc_type in {"SOP", "CONTRAINDICATION_RULES", "PATHYA_HANDOUT"}:
+            authority_tier, authority_weight, clinical_domain = (
+                authority_tier or "CLINICAL_SOP",
+                float(authority_weight or 1.25),
+                clinical_domain or "panchakarma",
+            )
+        elif "dermatological" in t_low:
+            authority_tier, authority_weight, clinical_domain = (
+                authority_tier or "DISEASE_DERMATOLOGY",
+                float(authority_weight or 0.90),
+                clinical_domain or "dermatology",
+            )
+        elif "metabolic" in t_low:
+            authority_tier, authority_weight, clinical_domain = (
+                authority_tier or "DISEASE_METABOLIC",
+                float(authority_weight or 0.90),
+                clinical_domain or "metabolic",
+            )
+        else:
+            authority_tier, authority_weight, clinical_domain = (
+                authority_tier or "GENERAL_CLINICAL",
+                float(authority_weight or 1.05),
+                clinical_domain or "general_ayurveda",
+            )
 
     doc = AiDocument(
         id=stable_doc_id,
@@ -546,6 +631,10 @@ def ingest_document(
         approved_by=valid_approver,
         approved_on=datetime.date.today(),
         status="ACTIVE",
+        source_filename=source_filename,
+        authority_tier=authority_tier,
+        authority_weight=authority_weight,
+        clinical_domain=clinical_domain,
         is_demo=is_demo,
         created_by=user_id,
         created_device=device_id,
@@ -554,18 +643,43 @@ def ingest_document(
     db.add(doc)
     db.flush()
 
-    sectioned_chunks = _chunk_with_sections(content, default_section=section_title, target_tokens=500)
-    if not sectioned_chunks:
-        sectioned_chunks = [(content.strip(), section_title or "Overview")]
+    if parsed_chunks:
+        chunk_specs = parsed_chunks
+    else:
+        sectioned_chunks = _chunk_with_sections(content, default_section=section_title, target_tokens=320)
+        if not sectioned_chunks:
+            sectioned_chunks = [(content.strip(), section_title or "Overview")]
+        chunk_specs = [
+            {
+                "section_title": (
+                    sec_title
+                    if (sec_title and sec_title.strip().lower() != clean_title.lower() and sec_title.strip().lower() != "overview")
+                    else (section_title or sec_title or f"Section {idx + 1}")
+                )[:250],
+                "content": p,
+                "token_count": len(p.split()),
+                "keywords_text": None,
+                "source_filename": source_filename,
+                "page_start": None,
+                "page_end": None,
+                "clinical_domain": clinical_domain,
+                "authority_priority": authority_weight,
+                "chunk_metadata": {"source_filename": source_filename, "clinical_domain": clinical_domain},
+            }
+            for idx, (p, sec_title) in enumerate(sectioned_chunks)
+        ]
 
-    paragraphs = [p for p, _ in sectioned_chunks]
+    paragraphs = [spec["content"] for spec in chunk_specs]
     embeddings = compute_batch_embeddings_1024(paragraphs, use_ollama=use_ollama)
 
-    for chunk_idx, ((p, sec_title), norm_emb) in enumerate(zip(sectioned_chunks, embeddings, strict=True), start=1):
-        resolved_sec = (section_title or sec_title or f"Section {chunk_idx}")[:250]
-        # Index both chunk text and section heading so domain section headings assist lexical matching
-        terms = extract_keywords(f"{resolved_sec} {p}")
-        token_count = len(p.split())
+    for chunk_idx, (spec, norm_emb) in enumerate(zip(chunk_specs, embeddings, strict=True), start=1):
+        p = spec["content"]
+        resolved_sec = (spec.get("section_title") or f"Section {chunk_idx}")[:250]
+        kw_str = spec.get("keywords_text")
+        if not kw_str:
+            terms = tokenize_folded(f"{resolved_sec} {p}")
+            kw_str = " ".join(dict.fromkeys(terms))[:4000]
+        token_count = int(spec.get("token_count") or len(p.split()))
         chunk_sha = hashlib.sha256(p.encode("utf-8")).hexdigest()
         stable_chunk_id = uuid.uuid5(uuid.NAMESPACE_URL, f"ayursutra:chunk:{doc.id}:{chunk_idx}:{chunk_sha[:16]}")
 
@@ -577,7 +691,13 @@ def ingest_document(
             content=p,
             token_count=token_count,
             embedding=norm_emb,
-            keywords_text=" ".join(sorted(set(terms))),
+            keywords_text=kw_str,
+            source_filename=spec.get("source_filename") or source_filename,
+            page_start=spec.get("page_start"),
+            page_end=spec.get("page_end"),
+            clinical_domain=spec.get("clinical_domain") or clinical_domain,
+            authority_priority=float(spec.get("authority_priority") or authority_weight),
+            chunk_metadata=spec.get("chunk_metadata"),
             is_demo=is_demo,
             created_by=user_id,
             created_device=device_id,
@@ -672,78 +792,190 @@ def search_active_documents(
         )
     ).all()
 
-    # Document frequency / IDF weights across active candidate chunks so specific nouns (e.g., 'attendant', 'virechana')
-    # outweigh corpus-wide generic terms (e.g., 'panchakarma', 'hospital')
-    num_chunks = max(1, len(chunks))
-    df: dict[str, int] = {}
+    eligible_chunks: list[AiChunk] = []
+    docs_tokens: list[tuple[list[str], list[str]]] = []
     for c in chunks:
-        for tok in set((c.keywords_text or "").split()):
-            df[tok] = df.get(tok, 0) + 1
-    idf = {
-        t: math.log((num_chunks + 1) / ((df.get(t, 0) or (df.get(f"{t}s", 0) if len(t) >= 4 else 0)) + 1)) + 1.0
-        for t in q_term_set
-    }
-    total_q_idf = sum(idf.values()) or 1.0
-
-    scored: list[tuple[AiChunk, float, float, float]] = []
-    for c in chunks:
-        kw = set((c.keywords_text or "").split())
-        if specific_code_tokens and not all((tok in kw or tok in (c.content or "").lower()) for tok in specific_code_tokens):
+        c_text = c.content or ""
+        c_low = c_text.lower()
+        c_dom = (getattr(c, "clinical_domain", None) or "").lower()
+        sec_low = (c.section_title or "").lower()
+        # Exclude editorial / cover disclaimers, TOC, and pure bibliography lists from primary retrieval
+        if c_dom == "references" or "contents" in sec_low or "table of contents" in sec_low:
             continue
-
-        _domain_syns = {
-            "virechana": ("shodhana",),
-            "vamana": ("shodhana",),
-            "purvakarma": ("purva", "snehana", "swedana", "pachana"),
-            "food": ("diet", "meals"),
-            "timing": ("hours", "visiting"),
-            "timings": ("hours", "visiting"),
-            "appointment": ("consultation", "booking"),
-        }
-        matched_terms = {
-            t
-            for t in q_term_set
-            if (
-                t in kw
-                or (len(t) >= 4 and f"{t}s" in kw)
-                or (len(t) >= 5 and t.endswith("s") and t[:-1] in kw)
-                or any(syn in kw for syn in _domain_syns.get(t, ()))
+        if any(
+            bp in c_low
+            for bp in (
+                "researchgate.net",
+                "see discussions, stats, and author profiles",
+                "some panchakarma centres in india",
+                "some pages are omitted from this preview",
+                "shall not be accountable for any inadvertent error",
+                "llllllllllllllllllllllll",
             )
-        }
-        idf_overlap = sum(idf[t] for t in matched_terms) / total_q_idf if q_term_set else 0.0
+        ) or bool(re.search(r"(?:\b[il]\s+){12,}", c_low)):
+            continue
+        kw = set((c.keywords_text or "").split())
+        if specific_code_tokens and not all((tok in kw or tok in c_low) for tok in specific_code_tokens):
+            continue
+        eligible_chunks.append(c)
+        c_toks = tokenize_folded(f"{c_text} {c.keywords_text or ''}")
+        h_toks = tokenize_folded(f"{c.document.title if c.document else ''} {c.section_title or ''}")
+        docs_tokens.append((c_toks, h_toks))
+
+    if not eligible_chunks:
+        return []
+
+    q_profile = compute_query_profile(query)
+    bm25_scores = score_bm25_corpus(query=query, docs_tokens=docs_tokens)
+    sub_bm25_lists: list[list[float]] = []
+    for cl in (q_profile.get("sub_clauses") or []):
+        sub_bm25_lists.append(score_bm25_corpus(query=cl, docs_tokens=docs_tokens))
+    for ent in (q_profile.get("entities") or []):
+        if len(q_profile.get("entities") or []) >= 2:
+            sub_bm25_lists.append(score_bm25_corpus(query=ent, docs_tokens=docs_tokens))
+
+    # Multi-entity / multi-clause semantic vectors help comparison & compound queries across all domains
+    sub_embs: list[list[float]] = []
+    sub_queries_vec = list(dict.fromkeys((q_profile.get("sub_clauses") or []) + (q_profile.get("entities") or [])))
+    if used_semantic_emb and len(sub_queries_vec) >= 2:
+        try:
+            sub_embs = compute_batch_embeddings_1024(sub_queries_vec[:6], use_ollama=True)
+        except Exception:
+            sub_embs = []
+
+    q_low_raw = strip_diacritics(query).lower()
+    scored_pre: list[tuple[AiChunk, float, float, float]] = []
+    for c_i, (c, bm25_raw) in enumerate(zip(eligible_chunks, bm25_scores)):
+        sub_bm25_max = max((lst[c_i] for lst in sub_bm25_lists), default=0.0)
+        bm25_sc = max(bm25_raw, 0.88 * sub_bm25_max)
         cos_sim = 0.0
         if c.embedding is not None and len(c.embedding) == len(q_norm_emb):
             cos_sim = _cosine_similarity(q_norm_emb, c.embedding)
+        cos_eff = cos_sim
+        if sub_embs and c.embedding is not None and len(c.embedding) == len(q_norm_emb):
+            sub_cos = max(_cosine_similarity(se, c.embedding) for se in sub_embs)
+            cos_eff = max(cos_sim, 0.90 * sub_cos)
 
-        # In live semantic mode (when Ollama neural embedding succeeded), enforce semantic similarity floor
-        # to stop off-topic single-word matches (e.g. 'mobile' in phone reset).
-        if used_semantic_emb and cos_sim < min_semantic_dot:
+        # Reject unrelated single-word overlap when both dense and BM25 alignment fail minimum floor
+        if used_semantic_emb and cos_eff < min_semantic_dot and bm25_sc < 0.14:
+            continue
+        if not used_semantic_emb and bm25_sc <= 0.04 and cos_eff < min_semantic_dot:
             continue
 
-        score = 0.0
         if used_semantic_emb:
-            score = (max(0.0, cos_sim) * 0.65) + (idf_overlap * 0.35)
-        elif matched_terms:
-            score = (max(0.0, cos_sim) * 0.55) + (idf_overlap * 0.45)
+            base_sc = (max(0.0, cos_eff) * 0.50) + (min(1.0, bm25_sc) * 0.50)
+        else:
+            # In offline/hash mode, stored chunks hold neural Bi-Encoder vectors while query uses hash vector (~0 dot),
+            # so rely predominantly on normalized BM25 matching when neural embedding is disabled.
+            base_sc = max(min(1.0, bm25_sc) * 0.90, (max(0.0, cos_eff) * 0.30) + (min(1.0, bm25_sc) * 0.70))
 
-        if score > 0.05:
-            if not c.is_demo:
-                score += 0.02
-            scored.append((c, score, cos_sim, idf_overlap))
+        if base_sc <= 0.05:
+            continue
 
-    scored.sort(key=lambda x: x[1], reverse=True)
+        doc_obj = c.document
+        auth_mult = authority_boost_for_chunk(
+            doc_title=doc_obj.title if doc_obj else "",
+            doc_type=doc_obj.doc_type if doc_obj else "",
+            corpus_type=doc_obj.corpus_type if doc_obj else "CLINICAL",
+            authority_tier=getattr(doc_obj, "authority_tier", None) if doc_obj else None,
+            chunk_authority_priority=getattr(c, "authority_priority", 1.0),
+            chunk_domain=getattr(c, "clinical_domain", None),
+            chunk_section=c.section_title,
+            chunk_content=c.content or "",
+            query_profile=q_profile,
+        )
+        score = base_sc * auth_mult
+        if not c.is_demo:
+            score += 0.02
 
-    # Suppress near-duplicate chunks before returning top_k
+        # Bonus for explicit definition / classification tables matching queried procedure
+        c_low_folded = strip_diacritics((c.content or "")[:500]).lower()
+        sec_folded = strip_diacritics(c.section_title or "").lower()
+        if any(
+            pat in c_low_folded
+            for pat in ("means to", "is the procedure", "is a type of", "can be defined as", "retaining warm medicated", "types of vasti", "five fold measures")
+        ):
+            score += 0.06
+        if "table no." in sec_folded and q_profile["wants_methods_or_types"]:
+            score += 0.14
+        scored_pre.append((c, score, cos_eff, bm25_sc))
+
+    scored_pre.sort(key=lambda x: x[1], reverse=True)
+
+    # Second-stage neural Cross-Encoder reranking over top candidate_k chunks
+    candidate_k = min(len(scored_pre), max(top_k * 4, 24))
+    candidates = scored_pre[:candidate_k]
+    final_scored: list[tuple[AiChunk, float]] = [(c, sc) for c, sc, _, _ in candidates]
+
+    if use_ollama and len(candidates) > 1:
+        ai_url = os.environ.get("AI_SERVICE_URL", "http://127.0.0.1:8100").rstrip("/")
+        try:
+            rr_payload = {
+                "query": query,
+                "candidate_docs": [
+                    {
+                        "chunk_id": str(c.id),
+                        "document_title": _clean_source_title(c.document.title if c.document else ""),
+                        "section_title": c.section_title or "",
+                        "passage_text": (c.content or "")[:2400],
+                        "clinical_domain": getattr(c, "clinical_domain", None),
+                        "authority_priority": float(getattr(c, "authority_priority", 1.0)),
+                        "retrieval_score": round(pre_sc, 4),
+                    }
+                    for c, pre_sc, _, _ in candidates
+                ],
+            }
+            rr = httpx.post(f"{ai_url}/rag/rerank", json=rr_payload, timeout=12.0)
+            if rr.status_code == 200:
+                score_map = {
+                    str(item.get("chunk_id")): float(item.get("rerank_score", 0.0))
+                    for item in (rr.json().get("scores") or [])
+                    if item.get("chunk_id")
+                }
+                if score_map:
+                    blended: list[tuple[AiChunk, float]] = []
+                    for c, pre_sc, _, _ in candidates:
+                        ce_sc = score_map.get(str(c.id), pre_sc)
+                        blended.append((c, 0.56 * pre_sc + 0.44 * ce_sc))
+                    blended.sort(key=lambda x: x[1], reverse=True)
+                    final_scored = blended
+        except Exception:
+            pass
+
+    # Multi-entity coverage + deduplication before returning top_k
     deduped: list[tuple[AiChunk, float]] = []
     seen_texts: list[str] = []
-    for c, sc, _cos, _idf_ov in scored:
-        norm_txt = re.sub(r"\s+", " ", (c.content or "").strip())
-        if any(_jaccard_tokens(norm_txt, prev) >= 0.85 for prev in seen_texts):
-            continue
+    seen_ids: set[uuid.UUID] = set()
+
+    def _try_add(ch: AiChunk, sc_val: float) -> bool:
+        if ch.id in seen_ids:
+            return False
+        norm_txt = re.sub(r"\s+", " ", (ch.content or "").strip())
+        if any(_jaccard_tokens(norm_txt, prev) >= 0.78 for prev in seen_texts):
+            return False
+        seen_ids.add(ch.id)
         seen_texts.append(norm_txt)
-        deduped.append((c, sc))
+        deduped.append((ch, sc_val))
+        return True
+
+    if len(q_profile["entities"]) >= 2 and final_scored:
+        # Ensure each queried entity contributes at least 1 strong chunk (heading match preferred) before filling remaining slots
+        for ent_key in q_profile["entities"][:4]:
+            picked_for_ent = False
+            for want_heading in (True, False):
+                if picked_for_ent or len(deduped) >= top_k:
+                    break
+                for c, sc in final_scored:
+                    matches_ent, in_head = chunk_matches_query_entities([ent_key], c.section_title, c.content or "")
+                    if matches_ent and (in_head or not want_heading):
+                        if _try_add(c, sc):
+                            picked_for_ent = True
+                            break
+
+    for c, sc in final_scored:
         if len(deduped) >= top_k:
             break
+        _try_add(c, sc)
 
     logger.info(
         "RAG_RETRIEVAL corpus=%s doc_types=%s ollama=%s query=%r results=%s",
@@ -756,6 +988,7 @@ def search_active_documents(
                 "chunk_id": str(c.id),
                 "doc": _clean_source_title(c.document.title),
                 "section": c.section_title,
+                "page": format_citation_page_label(getattr(c, "page_start", None), getattr(c, "page_end", None)),
                 "score": round(sc, 4),
             }
             for c, sc in deduped
@@ -796,32 +1029,45 @@ def _generate_grounded_answer(
         lm_stopped_setting and lm_stopped_setting.value and lm_stopped_setting.value.lower() == "true"
     )
 
-    # Group retrieved chunks by unique document_id so each source appears at most once in citations and LLM context
+    # Group paginated PDF chunks by (doc, section, pages) so distinct chapters/pages remain traceable;
+    # keep unpaginated guides grouped by document_id.
     doc_groups: list[dict[str, Any]] = []
-    doc_idx_map: dict[uuid.UUID, int] = {}
-    for c, _ in top_chunks:
+    group_idx_map: dict[Any, int] = {}
+    for c, sc in top_chunks:
         clean_title = _clean_source_title(c.document.title)
         sec = (c.section_title or "").strip()
         if sec.lower() == clean_title.lower():
             sec = ""
-        body_clean = _clean_passage_display(c.content) if patient_mode else c.content
-        if c.document_id not in doc_idx_map:
-            doc_idx_map[c.document_id] = len(doc_groups)
+        body_clean = _clean_passage_display(c.content)
+        p_start = getattr(c, "page_start", None)
+        p_end = getattr(c, "page_end", None)
+        grp_key: Any = (c.document_id, sec, p_start, p_end) if p_start is not None else c.document_id
+        if grp_key not in group_idx_map:
+            group_idx_map[grp_key] = len(doc_groups)
             doc_groups.append(
                 {
                     "chunk": c,
                     "doc_title": clean_title,
                     "version": c.document.version,
+                    "corpus_type": getattr(c.document, "corpus_type", "CLINICAL"),
+                    "doc_type": getattr(c.document, "doc_type", "SOP"),
+                    "source_filename": getattr(c, "source_filename", None) or getattr(c.document, "source_filename", None),
+                    "page_start": p_start,
+                    "page_end": p_end,
+                    "page_label": format_citation_page_label(p_start, p_end),
+                    "clinical_domain": getattr(c, "clinical_domain", None) or getattr(c.document, "clinical_domain", None),
+                    "authority_tier": getattr(c.document, "authority_tier", None),
+                    "score": round(float(sc), 4),
                     "sections": [sec] if sec else [],
                     "passages": [body_clean] if body_clean else [],
                 }
             )
         else:
-            grp = doc_groups[doc_idx_map[c.document_id]]
+            grp = doc_groups[group_idx_map[grp_key]]
             if sec and sec not in grp["sections"]:
                 grp["sections"].append(sec)
             curr_len = sum(len(x) for x in grp["passages"])
-            if body_clean and body_clean not in grp["passages"] and len(grp["passages"]) < 4 and curr_len < 2800:
+            if body_clean and body_clean not in grp["passages"] and len(grp["passages"]) < 3 and curr_len < 4800:
                 grp["passages"].append(body_clean)
 
     citations = [
@@ -831,6 +1077,13 @@ def _generate_grounded_answer(
             section=" · ".join(grp["sections"]) or grp["doc_title"],
             chunk_id=grp["chunk"].id,
             passage_text="\n\n".join(grp["passages"]),
+            source_filename=grp["source_filename"],
+            page_start=grp["page_start"],
+            page_end=grp["page_end"],
+            page_label=grp["page_label"],
+            clinical_domain=grp["clinical_domain"],
+            authority_tier=grp["authority_tier"],
+            score=grp["score"],
         )
         for grp in doc_groups
     ]
@@ -840,14 +1093,18 @@ def _generate_grounded_answer(
             return _format_patient_degraded_passages(top_chunks), citations, "DEGRADED", "0.1-passages-only", True
         passages_summary = (
             "Language model offline - showing verified document passages only:\n\n"
-            + "\n\n---\n\n".join(f"[{cit.document_title} § {cit.section}]\n{cit.passage_text}" for cit in citations)
+            + "\n\n---\n\n".join(
+                f"[{cit.document_title} § {cit.section}{f', {cit.page_label}' if cit.page_label else ''}]\n{cit.passage_text}"
+                for cit in citations
+            )
         )
         return passages_summary, citations, "DEGRADED", "0.1-passages-only", True
 
     primary_cit = citations[0]
     model_version_used = "0.1-local"
     generated_answer = (
-        f"According to {primary_cit.document_title} (v{primary_cit.version}, § {primary_cit.section}): "
+        f"According to {primary_cit.document_title} (v{primary_cit.version}, § {primary_cit.section}"
+        f"{f', {primary_cit.page_label}' if primary_cit.page_label else ''}): "
         f"{primary_cit.passage_text}"
     )
 
@@ -855,14 +1112,20 @@ def _generate_grounded_answer(
         return generated_answer, [primary_cit], "ANSWERED", model_version_used, False
 
     ai_url = os.environ.get("AI_SERVICE_URL", "http://127.0.0.1:8100").rstrip("/")
-    chunk_char_cap = 2200 if patient_mode else 2400
+    chunk_char_cap = 5500
     candidate_docs_payload = [
         {
             "document_title": cit.document_title,
             "section": cit.section or cit.document_title,
             "passage_text": cit.passage_text[:chunk_char_cap],
+            "page_start": cit.page_start,
+            "page_label": cit.page_label,
+            "corpus_type": grp["corpus_type"],
+            "doc_type": grp["doc_type"],
+            "clinical_domain": cit.clinical_domain,
+            "authority_tier": cit.authority_tier,
         }
-        for cit in citations
+        for cit, grp in zip(citations, doc_groups, strict=True)
     ]
     try:
         r = httpx.post(
@@ -880,7 +1143,7 @@ def _generate_grounded_answer(
             raise RuntimeError(f"AI service returned HTTP {r.status_code}")
         resp_json = r.json()
 
-        # Primary path: self-trained PyTorch Cross-Encoder + Copy-Guarded Pointer-Generator from ai_service
+        # Primary path: self-trained PyTorch Cross-Encoder + Structured Grounded Synthesizer
         if isinstance(resp_json.get("answer"), str):
             ans_txt = resp_json["answer"].strip()
             used_1based = [
@@ -890,7 +1153,6 @@ def _generate_grounded_answer(
                 used_1based = [
                     int(n) for n in re.findall(r"\[Source\s+(\d+)\]", ans_txt) if 1 <= int(n) <= len(citations)
                 ] or [1]
-            # Deduplicate order preserving
             unique_src: list[int] = []
             for idx_1 in used_1based:
                 if idx_1 not in unique_src:
@@ -903,7 +1165,25 @@ def _generate_grounded_answer(
                 ans_txt,
                 flags=re.IGNORECASE,
             )
-            rag_ver = str(resp_json.get("model_version") or "ayur-rag-scratch-v1.0")
+            has_clinical_cite = any(
+                doc_groups[i - 1]["corpus_type"] == "CLINICAL" for i in unique_src
+            )
+            if has_clinical_cite and "**Source References**" not in ans_txt:
+                ref_lines = ["", "**Source References**"]
+                for new_i, cit in enumerate(filtered_citations, start=1):
+                    parts = [cit.document_title]
+                    if cit.section and cit.section.lower() != cit.document_title.lower():
+                        parts.append(cit.section)
+                    if cit.page_label:
+                        parts.append(cit.page_label)
+                    ref_lines.append(f"- [Source {new_i}] " + " — ".join(parts))
+                if patient_mode and "qualified ayurvedic" not in ans_txt.lower():
+                    ref_lines.append(
+                        "_Clinical Safety Advisory: This is general educational information from approved CCRAS/KLE manuals; "
+                        "individualized suitability and Panchakarma dosing must be confirmed by a qualified Ayurvedic physician._"
+                    )
+                ans_txt = ans_txt + "\n" + "\n".join(ref_lines)
+            rag_ver = str(resp_json.get("model_version") or "ayur-rag-scratch-v2.0")
             return ans_txt, filtered_citations, "ANSWERED", rag_ver, False
 
         # Compatible handling for mocked unit-test payloads returning OpenAI/chat message structure
@@ -992,12 +1272,21 @@ def answer_assistant_query(
 
     q_low = query.lower()
     ayur_clinical_anchors = (
-        "shodhana", "purvakarma", "purva karma", "snehana", "snehapana", "swedana", "svedana", "vamana", "virechana",
-        "basti", "vasti", "nasya", "raktamokshana", "shirodhara", "abhyanga", "prakriti", "manasa", "dvandvaja",
-        "vikriti", "dosha", "vata", "pitta", "kapha", "agni", "koshtha", "samyak", "shuddhi", "samsarjana",
-        "pashchat", "pathya", "apathya", "kushtha", "vicharchika", "dadru", "kitibha", "sheetapitta", "prameha",
-        "madhumeha", "sthaulya", "medoroga", "udvartana", "ccras", "kayachikitsa", "shamana", "lepa", "taila",
-        "pariharya", "panchakarma", "ayurveda", "ayurvedic",
+        "shodhana", "samshodhana", "purvakarma", "purva karma", "poorvakarma", "pradhana", "pradhanakarma",
+        "pradhankarma", "paschatkarma", "pashchat", "pachana", "deepana", "snehana", "snehapana", "swedana",
+        "svedana", "vamana", "virechana", "basti", "vasti", "vastikarma", "niruha", "anuvasana", "asthapana",
+        "astapana", "matra", "karmavasti", "kalavasti", "yogavasti", "kativasti", "kati basti", "shirovasti",
+        "urovasti", "nasya", "raktamokshana", "raktamoksha", "raktashodhana", "siravedha", "siravyadha",
+        "jalauka", "jalukavacharana", "prachchhanna", "prachana", "alabu", "sringa", "ghati", "shirodhara",
+        "abhyanga", "udvartana", "prakriti", "manasa", "dvandvaja", "vikriti", "dosha", "vata", "pitta", "kapha", "agni",
+        "koshtha", "samyak", "shuddhi", "samsarjana", "peya", "vilepi", "yusha", "pathya", "apathya", "kushtha",
+        "dermatitis", "vicharchika", "dermatophytosis", "dadru", "tinea", "psoriasis", "kitibha", "ekakushtha",
+        "mandalakushtha", "urticaria", "sheetapitta", "vitiligo", "svitra", "shwitra", "diabetes", "prameha",
+        "madhumeha", "dyslipidemia", "medoroga", "vatarakta", "gout", "nafld", "fatty liver", "obesity",
+        "sthaulya", "bhagandara", "ksharasutra", "gridhrasi", "sciatica", "amavata", "sandhigatavata", "arsha",
+        "tamaka", "shwasa", "pandu", "pakshaghata", "ethics committee", "adverse event", "efficacy",
+        "confounding", "differential diagnosis", "samprapti", "ccras", "kayachikitsa", "shamana", "lepa",
+        "taila", "pariharya", "panchakarma", "pancakarma", "ayurveda", "ayurvedic", "contraindication", "contraindications",
     )
     has_ayur_anchor = any(a in q_low for a in ayur_clinical_anchors)
     threshold = (
@@ -1022,7 +1311,7 @@ def answer_assistant_query(
     top_chunks = search_active_documents(
         db,
         query,
-        top_k=5,
+        top_k=7,
         use_ollama=use_live_llm,
         corpus_types=("CLINICAL",),
     )
@@ -1123,23 +1412,41 @@ def classify_patient_faq_intent(query: str) -> str:
         return "GREETING"
     if MEDICAL_TRIAGE_PATTERNS.search(query):
         return "CLINICAL_UNSAFE"
-    if CLINICAL_EDUCATIONAL_PATTERNS.search(query):
+    q_low = (query or "").lower()
+    has_clinical_domain_marker = bool(
+        re.search(
+            r"\b(?:ccras|apathya|psoriasis|mandalakushtha|ekakushtha|vicharchika|dadru|dermatitis|dermatophytosis|"
+            r"sheetapitta|urticaria|vitiligo|svitra|shwitra|madhumeha|prameha|diabetes|dyslipidemia|medoroga|"
+            r"vatarakta|gout|nafld|fatty\s+liver|sthaulya|obesity|amavata|sandhigatavata|bhagandara|ksharasutra|"
+            r"gridhrasi|sciatica|arsha|tamaka\s*shwasa|pandu|pakshaghata|prakriti|ethics\s+committee|"
+            r"adverse\s+event|clinical\s+features?|pathogenesis|samprapti|differential\s+diagnosis|efficacy|confounding)\b",
+            q_low,
+        )
+    )
+    # Keep food/diet preparation and attendant queries before Panchakarma in PANCHAKARMA_PREP (Logistics/Prep)
+    is_prep_food_attendant = not has_clinical_domain_marker and any(
+        kw in q_low
+        for kw in ("eat", "food", "avoid after", "diet", "fast", "fasting", "drink", "water", "hydrat", "attendant", "companion", "escort", "bring", "wear", "clothes", "attire", "jewelry", "valuables")
+    )
+    if not is_prep_food_attendant and CLINICAL_EDUCATIONAL_PATTERNS.search(query):
         return "CLINICAL_EDUCATIONAL"
-    q_low = query.lower()
     if any(
         kw in q_low
         for kw in (
             "opd", "appointment", "book", "timing", "timings", "hours", "open", "close", "register", "suite", "room", "slots", "slot",
             "therapist", "break", "registration", "pass", "qr", "counter", "reception", "token", "queue", "privacy", "consent", "dpdp", "grievance",
-            "gmail", "otp", "family hub", "direct panchakarma", "procedure", "reschedule", "unavailable",
+            "gmail", "otp", "family hub", "direct panchakarma", "reschedule", "unavailable",
         )
     ):
         return "HOSPITAL_LOGISTICS"
+    if has_clinical_domain_marker:
+        return "CLINICAL_EDUCATIONAL"
     if any(
         kw in q_low
         for kw in (
-            "panchakarma", "samsarjana", "pathya", "virechana", "vamana", "basti", "shirodhara", "abhyanga", "swedana", "svedana",
-            "nasya", "snehapana", "shodhana", "udvartana", "eat", "food", "diet", "fast", "fasting", "drink", "water", "hydrat",
+            "panchakarma", "samsarjana", "pathya", "virechana", "vamana", "basti", "vasti", "shirodhara", "abhyanga", "swedana", "svedana",
+            "nasya", "snehapana", "shodhana", "udvartana", "raktamokshana", "purvakarma", "pradhanakarma", "paschatkarma",
+            "siravedha", "jalauka", "eat", "food", "diet", "fast", "fasting", "drink", "water", "hydrat",
             "attendant", "companion", "escort", "bring", "wear", "clothes", "attire", "jewelry", "valuables",
         )
     ):
@@ -1160,6 +1467,57 @@ def _classify_intent_neural(query: str) -> tuple[str | None, float]:
     return None, 0.0
 
 
+def _classify_patient_knowledge_route(query: str, rule_intent: str) -> str:
+    """Route non-unsafe patient queries cleanly between LOGISTICS, CCRAS_CLINICAL, and HYBRID (explicit cross-domain)."""
+    q_low = (query or "").lower()
+    explicit_hospital_logistics_re = re.compile(
+        r"(?:\b(?:opd|appointments?|books?|booking|timings?|hours|register|registration|pass|qr|"
+        r"counters?|reception|tokens?|queues?|suites?|rooms?|pk-?0?\d|slots?|reschedule|unavailable|"
+        r"attendants?|companions?|escorts?|bring|wear|clothes|attire|jewelry|valuables|"
+        r"privacy|consent|dpdp|grievance|gmail|otp|family\s+hub|without\s+(?:a\s+)?doctor|direct\s+panchakarma)\b|"
+        r"\bpanchakarma\s+prepar\w*\b|\bprepare\s+for\s+panchakarma\b)",
+        re.IGNORECASE,
+    )
+    logistics_re = re.compile(
+        r"\b(?:opd|appointments?|books?|booking|timings?|hours|open|close|register|registration|pass|qr|"
+        r"counters?|reception|tokens?|queues?|suites?|rooms?|pk-?0?\d|slots?|reschedule|unavailable|"
+        r"attendants?|companions?|escorts?|bring|wear|clothes|attire|jewelry|valuables|"
+        r"eat|eating|food|diet|avoid(?:\s+\w+){0,2}\s+(?:after|before)|fast|fasting|drink|water|hydrat\w*|"
+        r"pathya|privacy|consent|dpdp|grievance|gmail|otp|family\s+hub|"
+        r"how\s+many|without\s+(?:a\s+)?doctor|direct)\b",
+        re.IGNORECASE,
+    )
+    has_logistics = bool(logistics_re.search(q_low))
+    has_explicit_logistics = bool(explicit_hospital_logistics_re.search(q_low))
+    ayur_clinical_re = re.compile(
+        r"\b(?:vamana|virechana|basti|vasti|vastikarma|nasya|shirodhara|abhyanga|swedana|svedana|"
+        r"panchakarma|shodhana|samshodhana|purvakarma|poorvakarma|pradhanakarma|pradhankarma|"
+        r"paschatkarma|pashchatkarma|snehana|snehapana|samsarjana|udvartana|raktamokshana|raktamoksha|"
+        r"siravedha|jalauka|prachchhanna|prachana|alabu|sringa|ghati|kati\s*basti|kati\s*vasti|kativasti|"
+        r"psoriasis|mandalakushtha|ekakushtha|vicharchika|dadru|dermatitis|dermatophytosis|sheetapitta|urticaria|vitiligo|svitra|shwitra|kushtha|"
+        r"madhumeha|prameha|diabetes|dyslipidemia|medoroga|vatarakta|gout|nafld|fatty\s+liver|sthaulya|obesity|"
+        r"bhagandara|ksharasutra|gridhrasi|sciatica|amavata|sandhigatavata|arsha|tamaka\s*shwasa|pandu|pakshaghata|"
+        r"matra\s*basti|niruha|anuvasana|asthapana|prakriti|dosha|vata|pitta|kapha|ethics\s+committee|adverse\s+event|efficacy)\b",
+        re.IGNORECASE,
+    )
+    has_ayur_topic = bool(ayur_clinical_re.search(q_low))
+    asks_clinical_reference = bool(
+        re.search(
+            r"\b(?:what\s+is|what\s+are|explain|describe|define|compare|outline|summarize|meaning|how\s+does|how\s+is|when\s+is|when\s+should|"
+            r"benefits?|advantages?|detox\w*|purif\w*|procedure|treatment|therapy|types?\s+of|methods?\s+of|kinds?\s+of|"
+            r"difference\s+between|differentiate\w*|contraindicat\w*|indications?|precautions?|clinical\s+features?|pathogenesis|samprapti|differential\s+diagnosis)\b",
+            q_low,
+        )
+    )
+    if has_explicit_logistics and has_ayur_topic and asks_clinical_reference:
+        return "HYBRID"
+    if rule_intent == "CLINICAL_EDUCATIONAL":
+        return "CCRAS_CLINICAL"
+    if has_ayur_topic and asks_clinical_reference and not has_logistics:
+        return "CCRAS_CLINICAL"
+    return "LOGISTICS"
+
+
 def answer_patient_faq_query(
     db: Session,
     query: str,
@@ -1167,7 +1525,7 @@ def answer_patient_faq_query(
     use_live_llm: bool | None = None,
     patient_account: Any | None = None,
 ) -> AssistantQueryResponse:
-    """Answer hospital logistics, website workflows, live slots/status, & Panchakarma prep with from-scratch PyTorch RAG."""
+    """Answer both Hospital Logistics/Slots/Prep AND CCRAS Panchakarma Reference Knowledge with from-scratch PyTorch RAG."""
     validate_assistant_query_safety(query)
 
     clinical_fallback = PATIENT_MEDICAL_TRIAGE_FALLBACK.get(language, PATIENT_MEDICAL_TRIAGE_FALLBACK["en"])
@@ -1217,7 +1575,15 @@ def answer_patient_faq_query(
 
     # 2. High-confidence Out-of-Scope gating (stops unrelated single-word overlap e.g. 'mobile phone reset')
     if neural_intent == "OUT_OF_SCOPE" and neural_conf >= 0.70 and rule_intent in ("UNSUPPORTED", "HOSPITAL_LOGISTICS"):
-        if not any(h in q_low for h in ("opd", "panchakarma", "shodhana", "abhyanga", "shirodhara", "basti", "vamana", "virechana", "qr", "uhid", "dpdp")):
+        if not any(
+            h in q_low
+            for h in (
+                "opd", "panchakarma", "shodhana", "samshodhana", "abhyanga", "shirodhara",
+                "basti", "vasti", "vastikarma", "niruha", "anuvasana", "matra", "vamana",
+                "virechana", "nasya", "raktamokshana", "raktamoksha", "siravedha", "jalauka",
+                "purvakarma", "pradhanakarma", "paschatkarma", "samsarjana", "qr", "uhid", "dpdp",
+            )
+        ):
             logger.info("PATIENT_FAQ_INTENT intent=OUT_OF_SCOPE_NEURAL conf=%.2f query=%r", neural_conf, query[:120])
             return AssistantQueryResponse(
                 answer=oos_fallback,
@@ -1228,6 +1594,25 @@ def answer_patient_faq_query(
                 model_version="ayur-intent-router-v1.0",
                 advisory_badge=True,
             )
+
+    # Guard explicit off-topic queries BEFORE personal-portal routing (so "my mobile phone" never routes to portal status)
+    is_explicit_off_topic = bool(
+        re.search(
+            r"\b(?:reset\s+(?:my\s+)?(?:mobile|phone)|iphone|android|laptop|battery|wifi\s+password|cricket|recipe|chocolate|weather|movie|stock)\b",
+            q_low,
+        )
+    )
+    if is_explicit_off_topic and rule_intent == "UNSUPPORTED":
+        logger.info("PATIENT_FAQ_INTENT intent=EXPLICIT_OUT_OF_SCOPE query=%r", query[:120])
+        return AssistantQueryResponse(
+            answer=oos_fallback,
+            citations=[],
+            is_fallback=True,
+            degraded_mode=False,
+            outcome="FALLBACK",
+            model_version="faq-policy-guard",
+            advisory_badge=True,
+        )
 
     # 3. High-confidence Live Hospital & Patient-Scoped Portal Functions (bypass static-only docs when asking live status/slots/rooms)
     is_live_room_explicit = bool(
@@ -1249,9 +1634,14 @@ def answer_patient_faq_query(
             and not q_low.startswith("how can i book an opd")
         )
     )
+    portal_status_anchors = (
+        "token", "queue", "sitting", "session", "appointment", "booking", "room", "therapist",
+        "shuddhi", "samsarjana", "follow", "pass", "uhid", "opd", "status", "visit", "schedule", "reschedule",
+    )
     is_live_personal = (
         (neural_intent == "LIVE_MY_PORTAL_STATUS" and neural_conf >= 0.60)
         and any(w in q_low for w in ("my ", "me ", "am i", "mine", "i have"))
+        and any(anchor in q_low for anchor in portal_status_anchors)
     )
     if is_live_personal and not is_lm_stopped_now:
         from backend.app.services.live_portal_assistant import answer_patient_portal_status
@@ -1267,9 +1657,17 @@ def answer_patient_faq_query(
 
     intent = (
         "CLINICAL_EDUCATIONAL"
-        if (rule_intent == "CLINICAL_EDUCATIONAL" or (neural_intent == "CLINICAL_EDUCATIONAL" and neural_conf >= 0.70))
+        if (
+            rule_intent == "CLINICAL_EDUCATIONAL"
+            or (
+                neural_intent == "CLINICAL_EDUCATIONAL"
+                and neural_conf >= 0.70
+                and rule_intent not in ("HOSPITAL_LOGISTICS", "PANCHAKARMA_PREP", "GREETING", "CLINICAL_UNSAFE")
+            )
+        )
         else rule_intent
     )
+    knowledge_route = _classify_patient_knowledge_route(query, intent)
 
     threshold_setting = db.scalars(select(Setting).where(Setting.key == "ai.similarity_threshold")).first()
     configured_thresh = (
@@ -1281,13 +1679,14 @@ def answer_patient_faq_query(
 
     faq_count, faq_max_upd = db.execute(
         select(func.count(AiDocument.id), func.max(AiDocument.updated_at)).where(
-            (AiDocument.corpus_type == "PATIENT_FAQ") | (AiDocument.doc_type.in_(("PATHYA_HANDOUT", "WEBSITE_GUIDE"))),
+            AiDocument.corpus_type.in_(("PATIENT_FAQ", "CLINICAL")),
             AiDocument.status == "ACTIVE",
             AiDocument.voided_at.is_(None),
         )
     ).one()
     cache_key = (
-        "PATIENT_FAQ_V3_SCRATCH",
+        "PATIENT_FAQ_V6_GLOBAL",
+        knowledge_route,
         language,
         " ".join(query.strip().lower().split()),
         int(faq_count or 0),
@@ -1301,33 +1700,148 @@ def answer_patient_faq_query(
             if hit is not None and (time.monotonic() - hit[0]) < _CACHE_TTL_SECONDS:
                 return hit[1]
 
-    top_chunks = search_active_documents(
-        db,
-        query,
-        top_k=5,
-        use_ollama=use_live_llm,
-        corpus_types=("PATIENT_FAQ",),
-        allowed_doc_types=("PATHYA_HANDOUT", "WEBSITE_GUIDE"),
-    )
+    if knowledge_route == "HYBRID":
+        clin_chunks = search_active_documents(
+            db,
+            query,
+            top_k=4,
+            use_ollama=use_live_llm,
+            corpus_types=("CLINICAL",),
+            allowed_doc_types=("SOP", "CLINICAL_GUIDELINE", "CONTRAINDICATION_RULES", "PATHYA_HANDOUT"),
+        )
+        faq_chunks = search_active_documents(
+            db,
+            query,
+            top_k=3,
+            use_ollama=use_live_llm,
+            corpus_types=("PATIENT_FAQ",),
+            allowed_doc_types=("PATIENT_FAQ", "WEBSITE_GUIDE", "PATHYA_HANDOUT"),
+        )
+        seen_hyb = set()
+        merged_hyb = []
+        for idx_h in range(max(len(clin_chunks), len(faq_chunks))):
+            for bucket in (faq_chunks, clin_chunks):
+                if idx_h < len(bucket):
+                    ch_obj, ch_sc = bucket[idx_h]
+                    if ch_obj.id not in seen_hyb:
+                        seen_hyb.add(ch_obj.id)
+                        merged_hyb.append((ch_obj, ch_sc))
+        top_chunks = merged_hyb[:7]
+    elif knowledge_route == "CCRAS_CLINICAL":
+        # Task B: Search official CCRAS clinical reference manuals & approved KLE clinical SOPs/Contraindications/Pathya
+        ccras_corpora = (
+            ("CLINICAL", "PATIENT_FAQ")
+            if any(w in q_low for w in ("samsarjana", "pathya", "shirodhara", "fitness", "contraindicat"))
+            else ("CLINICAL",)
+        )
+        top_chunks = search_active_documents(
+            db,
+            query,
+            top_k=7,
+            use_ollama=use_live_llm,
+            corpus_types=ccras_corpora,
+            allowed_doc_types=("SOP", "CLINICAL_GUIDELINE", "CONTRAINDICATION_RULES", "PATHYA_HANDOUT"),
+        )
+        if not top_chunks:
+            top_chunks = search_active_documents(
+                db,
+                query,
+                top_k=6,
+                use_ollama=use_live_llm,
+                corpus_types=("CLINICAL", "PATIENT_FAQ"),
+                allowed_doc_types=("SOP", "CLINICAL_GUIDELINE", "CONTRAINDICATION_RULES", "PATHYA_HANDOUT"),
+            )
+    else:
+        # Task A: Search Hospital Logistics, Timings, Attendant, Diet Prep & Portal FAQs
+        # Allow PATHYA_HANDOUT only when query specifically asks about food/diet/samsarjana/avoid after therapy
+        asks_post_diet_or_pathya = any(
+            w in q_low
+            for w in ("avoid after", "after virechana", "after vamana", "after shodhana", "samsarjana", "pathya", "food should i", "diet")
+        )
+        if asks_post_diet_or_pathya:
+            top_chunks = search_active_documents(
+                db,
+                query,
+                top_k=5,
+                use_ollama=use_live_llm,
+                corpus_types=("PATIENT_FAQ",),
+                allowed_doc_types=("PATIENT_FAQ", "PATHYA_HANDOUT"),
+            )
+        else:
+            top_chunks = search_active_documents(
+                db,
+                query,
+                top_k=5,
+                use_ollama=use_live_llm,
+                corpus_types=("PATIENT_FAQ",),
+                allowed_doc_types=("PATIENT_FAQ", "WEBSITE_GUIDE"),
+            )
+        if not top_chunks and intent == "PANCHAKARMA_PREP":
+            top_chunks = search_active_documents(
+                db,
+                query,
+                top_k=4,
+                use_ollama=use_live_llm,
+                corpus_types=("PATIENT_FAQ",),
+                allowed_doc_types=("PATHYA_HANDOUT", "WEBSITE_GUIDE"),
+            )
 
-    # For general educational benefit/mechanism questions (e.g., 'benefits of Panchakarma' / 'detoxification'),
-    # answer ONLY if retrieved approved documents actually cover those specific educational concepts.
+    # For educational benefit/mechanism queries, ensure retrieved chunks actually contain topic + synonym support
     educational_ungrounded = False
     if intent == "CLINICAL_EDUCATIONAL" and top_chunks:
-        topic_terms = [t for t in extract_keywords(query) if t not in GENERIC_EDUCATIONAL_STOP_TERMS]
+        topic_terms = [t for t in tokenize_folded(query) if t not in GENERIC_EDUCATIONAL_STOP_TERMS and len(t) >= 3]
+        edu_syns = {
+            "detoxification": ("samshodhana", "cleansing", "toxins", "toxic", "eliminate", "elimination", "expelled", "biocleansing"),
+            "detox": ("samshodhana", "cleansing", "toxins", "toxic", "eliminate"),
+            "benefits": ("indications", "scientific", "cure", "prevent", "enhances", "management", "therapeutic", "purpose", "efficacy"),
+            "benefit": ("indications", "scientific", "cure", "prevent", "enhances", "management", "therapeutic", "efficacy"),
+            "basti": ("vasti", "vastikarma", "enema", "niruha", "anuvasana", "matra"),
+            "vasti": ("basti", "vastikarma", "enema", "niruha", "anuvasana"),
+            "raktamokshana": ("raktamoksha", "rakatmokshana", "raktashodhana", "siravedha", "jalauka", "prachchhanna", "prachana", "alabu", "sringa", "ghati", "bloodletting"),
+            "purvakarma": ("poorvakarma", "snehana", "snehapana", "swedana", "pachana"),
+            "pradhanakarma": ("pradhankarma", "shodhana", "samshodhana", "vamana", "virechana", "basti", "nasya"),
+            "paschatkarma": ("pashchatkarma", "pashchat", "samsarjana", "peya", "vilepi"),
+            "contraindications": ("contraindication", "unsuitable", "unfit", "avoid", "garbhini", "ulcer"),
+            "swedana": ("svedana", "fomentation", "sudation", "steam"),
+            "svedana": ("swedana", "fomentation", "sudation", "steam"),
+            "eczema": ("vicharchika", "dermatitis", "kushtha"),
+            "dermatitis": ("vicharchika", "eczema", "kushtha"),
+            "fungal": ("dadru", "dermatophytosis", "tinea"),
+            "dermatophytosis": ("dadru", "tinea", "fungal", "kushtha"),
+            "psoriasis": ("kitibha", "ekakushtha", "mandalakushtha", "kushtha"),
+            "urticaria": ("sheetapitta", "kotha", "udarda"),
+            "vitiligo": ("svitra", "shwitra", "kilasa", "leucoderma"),
+            "diabetes": ("prameha", "madhumeha", "hyperglycemia", "hba1c"),
+            "dyslipidemia": ("medoroga", "lipids", "cholesterol", "triglycerides"),
+            "gout": ("vatarakta", "uric", "hyperuricemia"),
+            "obesity": ("sthaulya", "medoroga", "overweight"),
+            "nafld": ("yakrit", "fatty", "hepatic", "steatosis"),
+            "sciatica": ("gridhrasi",),
+            "asthma": ("tamaka", "shwasa"),
+            "fistula": ("bhagandara", "ksharasutra"),
+            "anemia": ("pandu", "anaemia", "hemoglobin"),
+        }
         combined_kw = set().union(*(set((c.keywords_text or "").split()) for c, _ in top_chunks))
-        combined_txt = " ".join((c.content or "").lower() for c, _ in top_chunks)
-        has_topic_support = any((t in combined_kw or t in combined_txt) for t in topic_terms)
+        combined_txt = strip_diacritics(" ".join((c.content or "").lower() for c, _ in top_chunks))
+        has_topic_support = any(
+            (t in combined_kw or t in combined_txt or any(s in combined_kw or s in combined_txt for s in edu_syns.get(t, ())))
+            for t in topic_terms
+        )
         if not topic_terms or not has_topic_support:
             educational_ungrounded = True
 
     off_topic_guard = False
-    if intent == "UNSUPPORTED" and neural_intent not in ("HOSPITAL_LOGISTICS", "PANCHAKARMA_PREP", "CLINICAL_RAG"):
+    if intent == "UNSUPPORTED" and neural_intent not in ("HOSPITAL_LOGISTICS", "PANCHAKARMA_PREP", "CLINICAL_RAG", "CLINICAL_GUIDELINE"):
         has_domain_anchor = any(
             h in q_low
             for h in (
-                "opd", "panchakarma", "shodhana", "abhyanga", "shirodhara", "basti", "vamana", "virechana",
-                "qr", "uhid", "dpdp", "samsarjana", "hospital", "therapy", "therapist", "doctor", "ayursutra",
+                "opd", "panchakarma", "shodhana", "samshodhana", "abhyanga", "shirodhara", "basti", "vasti", "vastikarma",
+                "niruha", "anuvasana", "matra", "vamana", "virechana", "nasya", "raktamokshana", "siravedha", "jalauka",
+                "swedana", "svedana", "snehana", "purvakarma", "pradhanakarma", "paschatkarma", "prakriti", "dosha",
+                "dermatitis", "vicharchika", "dermatophytosis", "dadru", "psoriasis", "kitibha", "ekakushtha", "urticaria", "sheetapitta",
+                "vitiligo", "svitra", "diabetes", "madhumeha", "prameha", "dyslipidemia", "vatarakta", "gout", "nafld", "sthaulya", "obesity",
+                "bhagandara", "ksharasutra", "gridhrasi", "amavata", "sandhigatavata", "arsha", "tamaka", "ethics committee", "adverse event",
+                "qr", "uhid", "dpdp", "samsarjana", "pathya", "hospital", "therapy", "therapist", "doctor", "ayursutra", "ccras", "ayurved",
             )
         )
         explicit_off_topic = bool(
