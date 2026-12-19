@@ -110,6 +110,20 @@ export class LiveChannelManager {
     this.pollUrl = customPollUrl || this.pollUrl || urls.pollUrl;
 
     this.stopPolling();
+
+    // Cloud/serverless deployments (e.g. Vercel) do not support persistent WebSocket upgrades;
+    // go straight to reliable HTTP polling without showing a false "Reconnecting" banner.
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.endsWith(".local"));
+
+    if (!isLocalHost && !customWsUrl) {
+      this.startFallbackPolling();
+      return;
+    }
+
     this.setStatus("reconnecting");
 
     try {
@@ -194,6 +208,7 @@ export class LiveChannelManager {
   }
 
   private async doPoll(): Promise<void> {
+    if (typeof document !== "undefined" && document.hidden) return;
     try {
       const res = await fetch(`${this.pollUrl}?since_sequence=${this.lastEventSeq}`, {
         headers: this.deviceHeaders,

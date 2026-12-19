@@ -247,13 +247,13 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Slim Connection Alert Bar (PRD Section 4 & Section 6.2) */}
       {/* Shown ONLY when offline or changes are waiting to sync */}
-      {liveStatus !== "connected" && (
+      {liveStatus !== "connected" && liveStatus !== "polling" && (
         <div className="w-full bg-[var(--color-warning)] text-[var(--color-page)] py-1 px-4 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm animate-in slide-in-from-top">
           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           <span>{tr("topbar.reconnecting", "Reconnecting to hospital server…")}</span>
         </div>
       )}
-      {liveStatus === "connected" && notSyncedCount > 0 && (
+      {(liveStatus === "connected" || liveStatus === "polling") && notSyncedCount > 0 && (
         <div className="w-full bg-[var(--color-info)] text-white py-1 px-4 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm animate-in slide-in-from-top">
           <span>{notSyncedCount} changes waiting to sync</span>
         </div>
