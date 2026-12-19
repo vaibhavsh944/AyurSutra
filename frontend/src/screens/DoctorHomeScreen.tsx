@@ -429,7 +429,10 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
 
   useEffect(() => {
     fetchQueue();
-    const interval = setInterval(fetchQueue, 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchQueue();
+    }, 15000);
     return () => clearInterval(interval);
   }, [fetchQueue]);
 

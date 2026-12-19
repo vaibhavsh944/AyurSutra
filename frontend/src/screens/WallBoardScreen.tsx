@@ -72,7 +72,10 @@ export const WallBoardScreen: React.FC<WallBoardScreenProps> = ({
 
   useEffect(() => {
     fetchBoard();
-    const poll = setInterval(fetchBoard, 8000);
+    const poll = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchBoard();
+    }, 15000);
     return () => clearInterval(poll);
   }, [fetchBoard]);
 

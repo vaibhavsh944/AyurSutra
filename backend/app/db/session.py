@@ -17,10 +17,12 @@ settings = get_settings()
 
 import os
 
-# PRD Section 9: Sized for 50 simultaneous users on dedicated Docker; lean pool on serverless containers
+# PRD Section 9: Sized for 50 simultaneous users on dedicated Docker; tuned for Neon pooled endpoint on Vercel
 _IS_VERCEL = bool(os.environ.get("VERCEL"))
-POOL_SIZE = 5 if _IS_VERCEL else 50
-MAX_OVERFLOW = 5 if _IS_VERCEL else 20
+POOL_SIZE = 10 if _IS_VERCEL else 50
+MAX_OVERFLOW = 15 if _IS_VERCEL else 20
+POOL_TIMEOUT = 10 if _IS_VERCEL else 30
+POOL_RECYCLE = 300 if _IS_VERCEL else -1
 
 # Async Engine (Runtime application queries via ayursutra_app)
 async_engine = create_async_engine(
@@ -29,6 +31,8 @@ async_engine = create_async_engine(
     future=True,
     pool_size=POOL_SIZE,
     max_overflow=MAX_OVERFLOW,
+    pool_timeout=POOL_TIMEOUT,
+    pool_recycle=POOL_RECYCLE,
     pool_pre_ping=True,
 )
 
@@ -46,6 +50,8 @@ sync_engine = create_engine(
     future=True,
     pool_size=POOL_SIZE,
     max_overflow=MAX_OVERFLOW,
+    pool_timeout=POOL_TIMEOUT,
+    pool_recycle=POOL_RECYCLE,
     pool_pre_ping=True,
 )
 

@@ -255,9 +255,10 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     fetchOnlineArrivals();
     fetchTodayQueue();
     const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchOnlineArrivals();
       fetchTodayQueue();
-    }, 3000);
+    }, 15000);
     return () => clearInterval(interval);
   }, [fetchOnlineArrivals, fetchTodayQueue]);
 
@@ -296,13 +297,17 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     setLinkExistingUhid(null);
     setDuplicateOverrideReason("");
     setCheckInSuccessPayload(null);
+    setDuplicateResult(null);
     setDuplicateScreeningLoading(true);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
       const res = await fetch(`${_apiBase}/reception/screen-duplicate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ..._deviceHeaders },
         credentials: "include",
+        signal: controller.signal,
         body: JSON.stringify({
           name: arrival.patient_name,
           gender: arrival.gender,
@@ -316,6 +321,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     } catch (err) {
       console.error("Duplicate screening error:", err);
     } finally {
+      window.clearTimeout(timeoutId);
       setDuplicateScreeningLoading(false);
     }
   };

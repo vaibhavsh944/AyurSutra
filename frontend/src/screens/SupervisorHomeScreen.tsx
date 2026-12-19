@@ -371,9 +371,10 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
       .catch(() => {});
 
     const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchNotifications();
       fetchNeedsScheduling(true);
-    }, 10000);
+    }, 20000);
     return () => window.clearInterval(timer);
   }, [fetchNeedsScheduling, fetchTherapistsAndReschedules, fetchNotifications, apiBase, deviceHeaders]);
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { ThemeProvider } from "./ui/ThemeContext";
 import { ToastProvider, useToast } from "./ui/components/Toast";
 import { SizeClassProvider } from "./ui/SizeClassContext";
@@ -87,6 +87,13 @@ function MainContent() {
 
   const deviceId = "DEV-DESK-01";
   const deviceToken = "dev_desk_secret_token_123";
+  const deviceHeaders = useMemo(
+    () => ({
+      "X-Device-Id": deviceId,
+      "X-Device-Token": deviceToken,
+    }),
+    [deviceId, deviceToken]
+  );
 
   // Forced Password Change State (PRD Section 7.1)
   const [passwordChangeOldPin, setPasswordChangeOldPin] = useState("");
@@ -196,16 +203,17 @@ function MainContent() {
     const interval = setInterval(() => {
       const elapsed = Math.floor((Date.now() - lastActivityTimeRef.current) / 1000);
       const remaining = Math.max(0, idleTimeoutLimitSeconds - elapsed);
-      setSecondsUntilTimeout(remaining);
 
       if (remaining <= 15 && remaining > 0) {
+        setSecondsUntilTimeout(remaining);
         setShowInactivityWarning(true);
       } else if (remaining === 0) {
+        setSecondsUntilTimeout(0);
         // Auto logout due to idle
         handleLogout();
         showToast("Signed out due to inactivity for patient privacy.", "info");
       }
-    }, 1000);
+    }, 5000);
 
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, recordUserActivity));
@@ -460,10 +468,7 @@ function MainContent() {
               userName={currentUser.name}
               searchQuery={searchQuery}
               apiBase={apiBase}
-              deviceHeaders={{
-                "X-Device-Id": deviceId,
-                "X-Device-Token": deviceToken,
-              }}
+              deviceHeaders={deviceHeaders}
             />
           </main>
 

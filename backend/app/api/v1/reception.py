@@ -312,19 +312,26 @@ def screen_duplicate_endpoint(
     ),
 ):
     """Run Phase 1 duplicate scoring engine on intake candidate (PRD Section 8.3 & Section 5.3)."""
-    # Fetch candidate patients from db
+    # Fetch candidate patients and primary contacts in 2 bulk queries (avoid N+1 round-trips)
     patients = db.execute(select(Patient).where(Patient.voided_at.is_(None)).limit(500)).scalars().all()
+    uhids = [p.uhid for p in patients]
+    phone_by_uhid: dict[str, str] = {}
+    if uhids:
+        contacts = db.execute(
+            select(PatientContact.patient_uhid, PatientContact.phone).where(
+                PatientContact.patient_uhid.in_(uhids),
+                PatientContact.is_primary == True,
+            )
+        ).all()
+        for c_uhid, c_phone in contacts:
+            if c_phone and c_uhid not in phone_by_uhid:
+                phone_by_uhid[c_uhid] = c_phone
 
     highest_score = 0
     matches: list[DuplicateMatchItem] = []
 
     for cand in patients:
-        # Get candidate phone
-        contact = db.execute(
-            select(PatientContact)
-            .where(PatientContact.patient_uhid == cand.uhid, PatientContact.is_primary == True)
-        ).scalar_one_or_none()
-        cand_phone = contact.phone if contact else None
+        cand_phone = phone_by_uhid.get(cand.uhid)
 
         score, signals = compute_duplicate_score(
             candidate=cand,
