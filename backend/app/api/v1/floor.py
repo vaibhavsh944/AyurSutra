@@ -112,7 +112,7 @@ def session_tap(
     session_id: uuid.UUID,
     req: SessionEventCreate,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap", "schedule:edit")),
     x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
 ) -> dict[str, Any]:
     """Record therapist/supervisor floor actions with strict state machine enforcement (PRD Section 9.1 & 9.3)."""
@@ -140,7 +140,7 @@ def extend_session_bath(
     session_id: uuid.UUID,
     req: ExtendBathRequest,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap", "schedule:edit")),
     x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
 ) -> dict[str, Any]:
     """Therapist reports patient taking extended bath; preserves 10m cleaning & shifts/transfers colliding downstream slots."""
@@ -165,7 +165,7 @@ def update_session_progress(
     session_id: uuid.UUID,
     req: TherapistProgressUpdateRequest,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap", "schedule:edit")),
     x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
 ) -> dict[str, Any]:
     """Therapist records sitting progress notes and patient 'What To Do Next' guidance."""
@@ -188,7 +188,7 @@ def report_adverse_event(
     session_id: uuid.UUID,
     req: AdverseEventCreate,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap", "schedule:edit")),
     x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
 ) -> AdverseEventResponse:
     """Raise adverse event on floor (PRD Section 9.3). Alerts doctors and supervisor."""
@@ -225,7 +225,7 @@ def review_adverse_event(
 def sync_offline_events(
     batch: OfflineSyncBatch,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("session:tap", "schedule:edit")),
     x_device_id: str = Header("therapist_tablet", alias="X-Device-Id"),
 ) -> dict[str, Any]:
     """Sync offline tablet session events maintaining chronological order and idempotency (PRD Section 9.4 & Section 15)."""
