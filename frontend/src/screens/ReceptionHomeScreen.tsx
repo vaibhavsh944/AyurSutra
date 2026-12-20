@@ -635,7 +635,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         department_code: deptCode,
         assigned_doctor_id: doctorId || null,
         visit_type: visitType,
-        priority_reason_code: visitType === "EMERGENCY" ? "ACUTE_URGENT" : null,
+        priority_reason_code: null,
         payment_category_code: "SELF_PAY",
         counter_code: "C1",
         who_answered: "PATIENT",

@@ -117,6 +117,14 @@ def create_visit(
     # 2. Priority reason validation
     if visit_type == "PRIORITY" and not priority_reason_code:
         raise ValueError("Priority visit requires a valid priority reason from the master list.")
+    if visit_type == "EMERGENCY" and priority_reason_code:
+        from sqlalchemy import text
+        exists = db.execute(
+            text("SELECT 1 FROM priority_reason WHERE code = :code LIMIT 1"),
+            {"code": priority_reason_code},
+        ).first()
+        if not exists:
+            priority_reason_code = None
 
     # 3. Verify Patient exists
     patient = db.scalars(select(Patient).where(Patient.uhid == patient_uhid)).first()
