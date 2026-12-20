@@ -322,9 +322,23 @@ def create_patient_endpoint(
 
     # 7. Insert Contact (if phone given)
     if body.phone:
+        digits = "".join(ch for ch in body.phone if ch.isdigit())
+        if len(digits) == 10:
+            normalized_phone = f"+91{digits}"
+        elif len(digits) == 11 and digits.startswith("0"):
+            normalized_phone = f"+91{digits[1:]}"
+        elif len(digits) == 12 and digits.startswith("91"):
+            normalized_phone = f"+{digits}"
+        elif body.phone.strip().startswith("+") and 10 <= len(digits) <= 15:
+            normalized_phone = f"+{digits}"
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter a valid 10-digit mobile number (e.g. 9876543210 or +919876543210).",
+            )
         contact = PatientContact(
             patient_uhid=uhid,
-            phone=body.phone,
+            phone=normalized_phone,
             whose_phone=_normalize_whose_phone(body.whose_phone),
             is_primary=True,
             created_by=user.user_id,

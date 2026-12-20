@@ -715,12 +715,17 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     if (!newName.trim() || !newPhone.trim() || !newAge.trim()) return;
 
     const cleanDigits = newPhone.replace(/\D/g, "");
-    const formattedPhone =
-      cleanDigits.length === 10
-        ? `+91${cleanDigits}`
-        : cleanDigits.length === 12 && cleanDigits.startsWith("91")
-          ? `+${cleanDigits}`
-          : newPhone.trim();
+    let formattedPhone = "";
+    if (cleanDigits.length === 10) {
+      formattedPhone = `+91${cleanDigits}`;
+    } else if (cleanDigits.length === 11 && cleanDigits.startsWith("0")) {
+      formattedPhone = `+91${cleanDigits.slice(1)}`;
+    } else if (cleanDigits.length === 12 && cleanDigits.startsWith("91")) {
+      formattedPhone = `+${cleanDigits}`;
+    } else {
+      notify("Please enter a valid 10-digit mobile number (e.g. 9876543210).");
+      return;
+    }
     const ageInt = parseInt(newAge, 10) || 30;
 
     try {
@@ -1365,11 +1370,13 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                 <input
                   type="tel"
                   required
-                  placeholder="+91 98765 43210"
+                  maxLength={14}
+                  placeholder="10-digit mobile (e.g. 9876543210)"
                   value={newPhone}
                   onChange={(e) => handlePhoneChange(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
                 />
+                <p className="text-[10px] text-[var(--color-muted)]">Enter 10 digits (or +91 followed by 10 digits).</p>
               </div>
 
               <div className="space-y-1">
