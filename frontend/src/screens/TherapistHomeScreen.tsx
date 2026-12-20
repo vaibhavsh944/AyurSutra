@@ -44,6 +44,12 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
   const [nextStepNote, setNextStepNote] = useState("");
   const [progressSaving, setProgressSaving] = useState(false);
 
+  // Arrival Vitals (captured right at the therapy room when not entered by Doctor/Nurse)
+  const [arrivalBpSys, setArrivalBpSys] = useState("");
+  const [arrivalBpDia, setArrivalBpDia] = useState("");
+  const [arrivalPulse, setArrivalPulse] = useState("");
+  const [arrivalTempC, setArrivalTempC] = useState("");
+
   const todayIso = new Date().toISOString().split("T")[0];
 
   const fetchTodaySessions = useCallback(async () => {
@@ -122,10 +128,10 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
         identity_confirmed: true,
         last_meal_time: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
         last_meal_type: "LIGHT",
-        arrival_bp_sys: selectedSession.booking_source === "DIRECT_PATIENT" ? 120 : null,
-        arrival_bp_dia: selectedSession.booking_source === "DIRECT_PATIENT" ? 80 : null,
-        arrival_pulse: selectedSession.booking_source === "DIRECT_PATIENT" ? 76 : null,
-        arrival_temp_c: selectedSession.booking_source === "DIRECT_PATIENT" ? 36.8 : null,
+        arrival_bp_sys: arrivalBpSys.trim() ? Number(arrivalBpSys) : null,
+        arrival_bp_dia: arrivalBpDia.trim() ? Number(arrivalBpDia) : null,
+        arrival_pulse: arrivalPulse.trim() ? Number(arrivalPulse) : null,
+        arrival_temp_c: arrivalTempC.trim() ? Number(arrivalTempC) : null,
         auto_confirm_consent: selectedSession.booking_source === "DIRECT_PATIENT",
         notes: "Confirmed on Touch Terminal",
       }),
@@ -410,6 +416,58 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
               {selectedSession.hold_reason && (
                 <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-300 font-semibold">
                   Session On Hold: {selectedSession.hold_reason}
+                </div>
+              )}
+
+              {/* Quick Arrival Vitals (if not recorded earlier by Doctor / Nurse) */}
+              {(selectedSession.status === "SCHEDULED" || selectedSession.status === "ARRIVED") && (
+                <div className="p-4 rounded-2xl bg-[var(--color-raised)]/60 border border-[var(--color-border)] space-y-2.5 text-xs">
+                  <div className="font-bold text-[var(--color-text)]">
+                    Pre-Procedure Arrival Vitals (required if not already recorded by Doctor/Nurse)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[var(--color-muted)] font-semibold">BP Systolic</span>
+                      <input
+                        type="number"
+                        placeholder="e.g. 120"
+                        value={arrivalBpSys}
+                        onChange={(e) => setArrivalBpSys(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[var(--color-muted)] font-semibold">BP Diastolic</span>
+                      <input
+                        type="number"
+                        placeholder="e.g. 80"
+                        value={arrivalBpDia}
+                        onChange={(e) => setArrivalBpDia(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[var(--color-muted)] font-semibold">Pulse (bpm)</span>
+                      <input
+                        type="number"
+                        placeholder="e.g. 76"
+                        value={arrivalPulse}
+                        onChange={(e) => setArrivalPulse(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] font-mono"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-[var(--color-muted)] font-semibold">Temp (°C)</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="e.g. 36.8"
+                        value={arrivalTempC}
+                        onChange={(e) => setArrivalTempC(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] font-mono"
+                      />
+                    </label>
+                  </div>
                 </div>
               )}
 
