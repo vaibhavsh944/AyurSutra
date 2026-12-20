@@ -1363,43 +1363,104 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                 return (
                   <div
                     key={course.course_id}
-                    className="p-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-raised)]/40 space-y-4 text-xs"
+                    className="p-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card)] space-y-3 text-sm shadow-xs"
                   >
-                    <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                      <div className="space-y-1.5">
+                    {/* Top Summary Row — Clean & Scannable */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-[var(--color-text)]">{course.patient_name}</span>
-                          <span className="font-mono text-[11px] text-[var(--color-muted)]">{course.patient_uhid}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-[var(--color-action)]/15 text-[var(--color-action)] font-bold">
-                            {course.procedure_name} ({course.total_sittings} sittings
-                            {course.doctor_ordered_sittings && course.doctor_ordered_sittings !== course.total_sittings
-                              ? ` · Dr ordered ${course.doctor_ordered_sittings}`
-                              : ""}
-                            )
+                          <span className="font-bold text-base text-[var(--color-text)]">{course.patient_name}</span>
+                          <span className="font-mono text-xs text-[var(--color-muted)]">{course.patient_uhid}</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-action)]/15 text-[var(--color-action)] text-xs font-bold">
+                            {course.procedure_name} · {course.total_sittings} sitting(s)
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold text-[10px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold text-xs">
                             {formatHospitalStatus(course.status)}
                           </span>
                           {(course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY" ||
                             course.availability_sync_status === "NEEDS_REPROPOSAL") && (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">
+                            <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-xs">
                               {course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY"
-                                ? "Availability Conflict — Realignment Needed"
-                                : "Availability Updated — Reproposal Pending"}
+                                ? "Needs Realignment"
+                                : "Availability Updated"}
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-[var(--color-muted)] flex flex-wrap gap-3">
-                          <span>Course ID: <strong className="font-mono">{course.course_id}</strong></span>
-                          <span>Source: <strong>{course.booking_source === "DIRECT_PATIENT" ? "Direct Patient" : "Doctor Ordered"}</strong></span>
-                          <span>Ordered by: {course.doctor_name || "Duty Physician"}</span>
-                          <span>Frequency: {course.frequency}</span>
-                          <span>Preferred Window: {course.preferred_window}</span>
-                          {course.preferred_start_date && <span>Start: {course.preferred_start_date}</span>}
+                        <div className="text-xs text-[var(--color-muted)] flex flex-wrap items-center gap-x-4 gap-y-1">
+                          <span>
+                            Source:{" "}
+                            <strong className="text-[var(--color-text)]">
+                              {course.booking_source === "DIRECT_PATIENT" ? "Direct Patient" : "Doctor Ordered"}
+                            </strong>
+                          </span>
+                          <span>
+                            Duration:{" "}
+                            <strong className="text-[var(--color-text)]">
+                              {course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30}m + {timingsForm.fixed_cleaning_minutes}m clean
+                            </strong>
+                          </span>
+                          <span>
+                            Frequency: <strong className="text-[var(--color-text)]">{course.frequency}</strong>
+                          </span>
+                          {course.preferred_start_date && (
+                            <span>
+                              Start: <strong className="text-[var(--color-text)]">{course.preferred_start_date}</strong>
+                            </span>
+                          )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[11px] font-bold text-[var(--color-text)]">
-                            Therapy Time Override ({course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30}m + {timingsForm.fixed_cleaning_minutes}m clean):
+                        {course.patient_availability && (
+                          <div className="text-xs text-emerald-400 font-medium">
+                            Available:{" "}
+                            <strong>
+                              {(() => {
+                                const w = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+                                return [...(course.patient_availability.available_days || [])]
+                                  .sort((a, b) => w.indexOf(a.toUpperCase()) - w.indexOf(b.toUpperCase()))
+                                  .join(", ");
+                              })()}
+                            </strong>{" "}
+                            · {course.patient_availability.preferred_start_time}–{course.patient_availability.preferred_end_time}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY" &&
+                          (course.status === "SCHEDULED" || course.status === "IN_PROGRESS") && (
+                            <button
+                              type="button"
+                              disabled={realigningCourseId === course.course_id}
+                              onClick={() => handleRealignAvailability(course.course_id)}
+                              className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
+                            >
+                              {realigningCourseId === course.course_id ? "Realigning..." : "Realign Sittings"}
+                            </button>
+                          )}
+                        <button
+                          type="button"
+                          disabled={proposalLoadingId === course.course_id}
+                          onClick={() => handleGenerateProposal(course.course_id, Boolean(proposal))}
+                          className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer shadow-xs"
+                        >
+                          {proposalLoadingId === course.course_id
+                            ? "Generating..."
+                            : proposal
+                              ? "Regenerate Schedule"
+                              : "Schedule Proposal"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expandable Details — Keeps the page calm & uncluttered */}
+                    <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)]/40">
+                      <summary className="px-3.5 py-2 text-xs font-bold text-[var(--color-text)] cursor-pointer select-none flex items-center justify-between hover:text-[var(--color-action)]">
+                        <span>Adjust Duration, Sittings, Availability &amp; Notes</span>
+                        <span className="font-mono text-[11px] text-[var(--color-muted)]">{course.course_id}</span>
+                      </summary>
+                      <div className="p-3.5 pt-2 border-t border-[var(--color-border)] space-y-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-[var(--color-text)]">
+                            Therapy Time ({course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30}m + {timingsForm.fixed_cleaning_minutes}m clean):
                           </span>
                           {[20, 30, 45, 60].map((m) => (
                             <button
@@ -1407,7 +1468,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                               type="button"
                               disabled={savingCourseDurationId === course.course_id}
                               onClick={() => handleApplyCourseDuration(course.course_id, m)}
-                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
                                 (course.custom_duration_minutes ?? course.effective_duration_minutes ?? 30) === m
                                   ? "bg-[var(--color-action)] text-[var(--color-action-text)] border-transparent"
                                   : "bg-[var(--color-card)] border-[var(--color-border)] text-[var(--color-text)]"
@@ -1420,61 +1481,49 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                             type="number"
                             min={10}
                             max={180}
-                            placeholder="Custom m"
+                            placeholder="Custom mins"
                             value={courseDurationDraft[course.course_id] ?? ""}
                             onChange={(e) =>
                               setCourseDurationDraft((p) => ({ ...p, [course.course_id]: Number(e.target.value) }))
                             }
-                            className="w-20 px-2 py-0.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] text-[11px]"
+                            className="w-28 px-2.5 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] text-xs"
                           />
                           <button
                             type="button"
                             disabled={!courseDurationDraft[course.course_id] || savingCourseDurationId === course.course_id}
                             onClick={() => handleApplyCourseDuration(course.course_id, courseDurationDraft[course.course_id])}
-                            className="px-2 py-0.5 rounded-lg bg-sky-600 text-white text-[10px] font-bold cursor-pointer disabled:opacity-40"
+                            className="px-3 py-1 rounded-lg bg-sky-600 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
                           >
                             Apply
                           </button>
                         </div>
+
                         {course.supervisor_notes && (
-                          <div className="text-[11px] text-sky-400">
+                          <div className="text-xs text-sky-400">
                             <strong>Doctor Instructions:</strong> {course.supervisor_notes}
                           </div>
                         )}
                         {course.clarification_notes && (
-                          <div className="text-[11px] text-amber-400">
+                          <div className="text-xs text-amber-400">
                             <strong>Clarification Requested:</strong> {course.clarification_notes}
                           </div>
                         )}
-                        {course.patient_availability && (
-                          <div className="space-y-1 text-[11px]">
-                            <div className="text-emerald-400">
-                              <strong>Patient Availability:</strong>{" "}
-                              {(course.patient_availability.available_days || []).join(", ")} ·{" "}
-                              {course.patient_availability.preferred_start_time}–{course.patient_availability.preferred_end_time}
-                              {(course.patient_availability.blocked_dates?.length ?? 0) > 0 && (
-                                <span className="text-amber-400 ml-2">
-                                  (Unavailable: {course.patient_availability.blocked_dates!.join(", ")})
-                                </span>
-                              )}
-                            </div>
-                            {(course.matching_dates_preview?.length ?? 0) > 0 && (
-                              <div className="flex flex-wrap items-center gap-1">
-                                <span className="text-[var(--color-muted)] font-semibold">Next Available Dates:</span>
-                                {course.matching_dates_preview!.slice(0, 6).map((m) => (
-                                  <span
-                                    key={m.date}
-                                    className="px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[10px]"
-                                  >
-                                    {m.label}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+
+                        {(course.matching_dates_preview?.length ?? 0) > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[var(--color-muted)] font-semibold">Next Available Dates:</span>
+                            {course.matching_dates_preview!.slice(0, 6).map((m) => (
+                              <span
+                                key={m.date}
+                                className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-xs"
+                              >
+                                {m.label}
+                              </span>
+                            ))}
                           </div>
                         )}
 
-                        {/* Supervisor Sittings & Cadence Decision Controls Based on Availability */}
+                        {/* Supervisor Sittings & Cadence Decision */}
                         {(() => {
                           const draft = planConfigDraft[course.course_id] || {
                             total_sittings: course.total_sittings,
@@ -1487,132 +1536,103 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                             supervisor_notes: course.supervisor_notes || "",
                           };
                           return (
-                            <div className="p-3 rounded-xl bg-[var(--color-card)] border border-[var(--color-border)] space-y-2">
-                              <div className="font-bold text-[11px] text-[var(--color-text)]">
-                                Supervisor Sittings &amp; Cadence Decision (Based on Patient Availability)
-                              </div>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                                <label className="space-y-0.5">
-                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Sittings</span>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={30}
-                                    value={draft.total_sittings}
-                                    onChange={(e) =>
-                                      setPlanConfigDraft((p) => ({
-                                        ...p,
-                                        [course.course_id]: {
-                                          ...draft,
-                                          total_sittings: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
-                                        },
-                                      }))
-                                    }
-                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
-                                  />
-                                </label>
-                                <label className="space-y-0.5">
-                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Cadence</span>
-                                  <select
-                                    value={draft.frequency}
-                                    onChange={(e) =>
-                                      setPlanConfigDraft((p) => ({
-                                        ...p,
-                                        [course.course_id]: { ...draft, frequency: e.target.value },
-                                      }))
-                                    }
-                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
-                                  >
-                                    <option value="AVAILABLE_DAYS">Available Days Only</option>
-                                    <option value="DAILY">Daily (Only Available)</option>
-                                    <option value="ALTERNATE_DAY">Alternate Day</option>
-                                    <option value="WEEKLY">Weekly</option>
-                                  </select>
-                                </label>
-                                <label className="space-y-0.5">
-                                  <span className="text-[10px] font-bold text-[var(--color-muted)]">Start Date</span>
-                                  <input
-                                    type="date"
-                                    value={draft.preferred_start_date}
-                                    onChange={(e) =>
-                                      setPlanConfigDraft((p) => ({
-                                        ...p,
-                                        [course.course_id]: { ...draft, preferred_start_date: e.target.value },
-                                      }))
-                                    }
-                                    className="w-full px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
-                                  />
-                                </label>
-                                <div className="flex items-end">
-                                  <button
-                                    type="button"
-                                    disabled={savingPlanCourseId === course.course_id}
-                                    onClick={() => handleSavePlanConfig(course)}
-                                    className="w-full px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
-                                  >
-                                    {savingPlanCourseId === course.course_id ? "Applying..." : "Apply Plan & Propose"}
-                                  </button>
-                                </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-[var(--color-card)] border border-[var(--color-border)] text-xs">
+                              <label className="space-y-1">
+                                <span className="font-bold text-[var(--color-muted)]">Sittings</span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={30}
+                                  value={draft.total_sittings}
+                                  onChange={(e) =>
+                                    setPlanConfigDraft((p) => ({
+                                      ...p,
+                                      [course.course_id]: {
+                                        ...draft,
+                                        total_sittings: Math.max(1, Math.min(30, Number(e.target.value) || 1)),
+                                      },
+                                    }))
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="font-bold text-[var(--color-muted)]">Cadence</span>
+                                <select
+                                  value={draft.frequency}
+                                  onChange={(e) =>
+                                    setPlanConfigDraft((p) => ({
+                                      ...p,
+                                      [course.course_id]: { ...draft, frequency: e.target.value },
+                                    }))
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                >
+                                  <option value="AVAILABLE_DAYS">Available Days Only</option>
+                                  <option value="DAILY">Daily (Only Available)</option>
+                                  <option value="ALTERNATE_DAY">Alternate Day</option>
+                                  <option value="WEEKLY">Weekly</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="font-bold text-[var(--color-muted)]">Start Date</span>
+                                <input
+                                  type="date"
+                                  value={draft.preferred_start_date}
+                                  onChange={(e) =>
+                                    setPlanConfigDraft((p) => ({
+                                      ...p,
+                                      [course.course_id]: { ...draft, preferred_start_date: e.target.value },
+                                    }))
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-raised)] text-[var(--color-text)]"
+                                />
+                              </label>
+                              <div className="flex items-end">
+                                <button
+                                  type="button"
+                                  disabled={savingPlanCourseId === course.course_id}
+                                  onClick={() => handleSavePlanConfig(course)}
+                                  className="w-full px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                                >
+                                  {savingPlanCourseId === course.course_id ? "Applying..." : "Apply Plan & Propose"}
+                                </button>
                               </div>
                             </div>
                           );
                         })()}
-                      </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAvailPatientUhid(course.patient_uhid);
-                            setAvailDays(
-                              course.patient_availability?.available_days || ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
-                            );
-                            setAvailStart(course.patient_availability?.preferred_start_time || "08:00");
-                            setAvailEnd(course.patient_availability?.preferred_end_time || "16:30");
-                            setAvailBlockedList(course.patient_availability?.blocked_dates || []);
-                            setAvailNotes(course.patient_availability?.notes || "");
-                          }}
-                          className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] font-bold cursor-pointer"
-                        >
-                          Patient Availability
-                        </button>
-                        {course.availability_sync_status === "CONFLICT_WITH_AVAILABILITY" &&
-                          (course.status === "SCHEDULED" || course.status === "IN_PROGRESS") && (
-                            <button
-                              type="button"
-                              disabled={realigningCourseId === course.course_id}
-                              onClick={() => handleRealignAvailability(course.course_id)}
-                              className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer"
-                            >
-                              {realigningCourseId === course.course_id ? "Realigning..." : "Realign Conflicting Sittings"}
-                            </button>
-                          )}
-                        <button
-                          type="button"
-                          disabled={proposalLoadingId === course.course_id}
-                          onClick={() => handleGenerateProposal(course.course_id, Boolean(proposal))}
-                          className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer"
-                        >
-                          {proposalLoadingId === course.course_id
-                            ? "Generating..."
-                            : proposal
-                              ? "Regenerate Proposal"
-                              : "Generate Schedule Proposal"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setClarifyCourseId(clarifyCourseId === course.course_id ? null : course.course_id);
-                            setClarifyNotes("");
-                          }}
-                          className="px-3 py-1.5 rounded-xl border border-amber-500/40 text-amber-400 font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>Clarify</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCancelCourse(course.course_id)}
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAvailPatientUhid(course.patient_uhid);
+                              setAvailDays(
+                                course.patient_availability?.available_days || ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
+                              );
+                              setAvailStart(course.patient_availability?.preferred_start_time || "08:00");
+                              setAvailEnd(course.patient_availability?.preferred_end_time || "16:30");
+                              setAvailBlockedList(course.patient_availability?.blocked_dates || []);
+                              setAvailNotes(course.patient_availability?.notes || "");
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] font-bold cursor-pointer"
+                          >
+                            Edit Patient Availability
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setClarifyCourseId(clarifyCourseId === course.course_id ? null : course.course_id);
+                              setClarifyNotes("");
+                            }}
+                            className="px-3 py-1.5 rounded-xl border border-amber-500/40 text-amber-400 font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>Clarify with Doctor</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCancelCourse(course.course_id)}
                           className="px-3 py-1.5 rounded-xl border border-rose-500/40 text-rose-400 font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" />
@@ -1620,6 +1640,7 @@ export const SupervisorHomeScreen: React.FC<SupervisorHomeScreenProps> = ({
                         </button>
                       </div>
                     </div>
+                  </details>
 
                     {clarifyCourseId === course.course_id && (
                       <div className="p-3 rounded-xl bg-[var(--color-card)] border border-amber-500/40 flex flex-col sm:flex-row gap-2">
