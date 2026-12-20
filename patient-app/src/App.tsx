@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Bot } from "lucide-react";
+import { Bot, Home, Sparkles, CalendarClock, ListOrdered, HelpCircle } from "lucide-react";
 import { Header } from "./components/Header";
 import { AuthScreen } from "./screens/AuthScreen";
 import { FamilyHubScreen } from "./screens/FamilyHubScreen";
@@ -399,23 +399,58 @@ export function App() {
       </main>
 
       {screen !== "auth" && (
-        <button
-          type="button"
-          onClick={() => setFaqOpen(true)}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-ayur-primary text-white text-xs font-bold shadow-lg hover:bg-ayur-dark active:scale-95 transition-all print:hidden"
-        >
-          <Bot className="w-4 h-4" />
-          <span>Hospital Guide AI</span>
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => setFaqOpen(true)}
+            className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-ayur-primary text-white text-xs font-bold shadow-lg hover:bg-ayur-dark active:scale-95 transition-all print:hidden"
+          >
+            <Bot className="w-4 h-4" />
+            <span>Ask Guide</span>
+          </button>
+
+          <nav
+            aria-label="Patient Portal Navigation"
+            className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-ayur-border shadow-[0_-4px_16px_rgba(0,0,0,0.06)] print:hidden"
+          >
+            <div className="max-w-xl mx-auto grid grid-cols-5">
+              {[
+                { id: "family_hub" as ScreenState, label: "Home", icon: Home },
+                { id: "direct_panchakarma" as ScreenState, label: "Book Slot", icon: Sparkles },
+                { id: "panchakarma_schedule" as ScreenState, label: "My Therapy", icon: CalendarClock },
+                { id: "live_token" as ScreenState, label: "Live Queue", icon: ListOrdered },
+                { id: "dpdp_rights" as ScreenState, label: "Privacy", icon: HelpCircle },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = screen === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    className={`flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? "text-ayur-primary bg-emerald-50/80 border-t-2 border-ayur-primary"
+                        : "text-ayur-muted hover:text-ayur-dark border-t-2 border-transparent"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </>
       )}
 
       <PatientFaqDrawer isOpen={faqOpen} onClose={() => setFaqOpen(false)} currentLang={currentLang} />
 
       {/* Hospital Footer */}
-      <footer className="mt-auto py-4 px-4 border-t border-ayur-border/50 bg-white/50 text-center text-[11px] text-ayur-muted print:hidden">
+      <footer className={`mt-auto py-4 px-4 border-t border-ayur-border/50 bg-white/50 text-center text-[11px] text-ayur-muted print:hidden ${screen !== "auth" ? "pb-20" : ""}`}>
         <div className="max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1">
-          <span>AyurSutra Ayurvedic Hospital · Clinical Management System v2</span>
-          <span>DPDP Act 2023 · ISO 27001 Clinical Privacy</span>
+          <span>AyurSutra Ayurvedic Hospital</span>
+          <span>DPDP Act 2023 · Private &amp; Secure</span>
         </div>
       </footer>
     </div>

@@ -167,28 +167,28 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
           <button
             type="button"
             onClick={() => onBookDirectPanchakarma(members[0])}
-            className="p-4 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-left space-y-1 shadow-sm cursor-pointer transition-all"
+            className="p-5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-left space-y-1.5 shadow-sm cursor-pointer transition-all active:scale-[0.99]"
           >
-            <div className="flex items-center gap-2 font-extrabold text-sm">
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span>Book Panchakarma Slot</span>
+            <div className="flex items-center gap-2 font-extrabold text-base">
+              <Sparkles className="w-5 h-5 shrink-0" />
+              <span>Book Therapy Slot</span>
             </div>
-            <p className="text-[11px] text-emerald-100">
-              Pick an open therapy time directly (no doctor exam needed for wellness therapies)
+            <p className="text-xs text-emerald-100 leading-relaxed">
+              Choose an open Panchakarma time directly — quick and simple
             </p>
           </button>
 
           <button
             type="button"
             onClick={() => onSelectMember(members[0])}
-            className="p-4 rounded-2xl bg-white hover:border-ayur-primary border border-ayur-border text-left space-y-1 shadow-xs cursor-pointer transition-all"
+            className="p-5 rounded-2xl bg-white hover:border-ayur-primary border border-ayur-border text-left space-y-1.5 shadow-xs cursor-pointer transition-all active:scale-[0.99]"
           >
-            <div className="flex items-center gap-2 font-extrabold text-sm text-ayur-dark">
-              <Calendar className="w-4 h-4 text-ayur-primary shrink-0" />
-              <span>Book Doctor Consultation</span>
+            <div className="flex items-center gap-2 font-extrabold text-base text-ayur-dark">
+              <Calendar className="w-5 h-5 text-ayur-primary shrink-0" />
+              <span>See a Doctor</span>
             </div>
-            <p className="text-[11px] text-ayur-muted">
-              Meet an Ayurvedic Physician for clinical checkup &amp; specialized Shodhana plan
+            <p className="text-xs text-ayur-muted leading-relaxed">
+              Book a checkup and get a personalized treatment plan
             </p>
           </button>
         </div>
