@@ -18,7 +18,7 @@ interface FamilyHubScreenProps {
   onMarkNotificationRead?: (notificationId: string) => void;
   onOpenExistingBooking?: (booking: DashboardBooking, member: FamilyMember) => void;
   onStartWellnessIntake?: (member: FamilyMember, preregId?: string) => void;
-  onAddNewMember: () => void;
+  onAddNewMember: (intent?: "direct_panchakarma" | "doctor_consult") => void;
   onOpenRights: () => void;
   onOpenQueue: () => void;
   onOpenPanchakarma?: () => void;
@@ -60,6 +60,8 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
     SHARED_TRANSLATIONS[key]?.[currentLang] || SHARED_TRANSLATIONS[key]?.["en"] || defaultText;
 
   const [profile, setProfile] = useState<PatientProfileData | null>(null);
+  const [visitIntent, setVisitIntent] = useState<"direct_panchakarma" | "doctor_consult" | null>(null);
+  const [intentWarning, setIntentWarning] = useState<boolean>(false);
   const [showEmailHistory, setShowEmailHistory] = useState(false);
   const [linkingEmail, setLinkingEmail] = useState(false);
   const [demoEmailInput, setDemoEmailInput] = useState("");
@@ -161,27 +163,51 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
         </div>
       )}
 
-      {/* Dual Booking Choice: Direct Panchakarma Slot OR Doctor Consultation */}
-      {onBookDirectPanchakarma && members.length > 0 && (
+      {/* STEP 1 (Mandatory): Choose Visit Type — Book Therapy Slot OR See a Doctor */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-ayur-dark">
+            Step 1 · What would you like to book?
+          </div>
+          {visitIntent && (
+            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              {visitIntent === "direct_panchakarma" ? "Therapy Slot Selected" : "Doctor Visit Selected"}
+            </span>
+          )}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => onBookDirectPanchakarma(members[0])}
-            className="p-5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-left space-y-1.5 shadow-sm cursor-pointer transition-all active:scale-[0.99]"
+            onClick={() => {
+              setVisitIntent("direct_panchakarma");
+              setIntentWarning(false);
+            }}
+            className={`p-5 rounded-2xl text-left space-y-1.5 shadow-sm cursor-pointer transition-all active:scale-[0.99] border-2 ${
+              visitIntent === "direct_panchakarma"
+                ? "bg-emerald-700 text-white border-emerald-900 ring-2 ring-emerald-300"
+                : "bg-emerald-700/95 hover:bg-emerald-800 text-white border-transparent"
+            }`}
           >
             <div className="flex items-center gap-2 font-extrabold text-base">
               <Sparkles className="w-5 h-5 shrink-0" />
               <span>Book Therapy Slot</span>
             </div>
             <p className="text-xs text-emerald-100 leading-relaxed">
-              Choose an open Panchakarma time directly — quick and simple
+              Choose an open Panchakarma time directly — no doctor visit needed
             </p>
           </button>
 
           <button
             type="button"
-            onClick={() => onSelectMember(members[0])}
-            className="p-5 rounded-2xl bg-white hover:border-ayur-primary border border-ayur-border text-left space-y-1.5 shadow-xs cursor-pointer transition-all active:scale-[0.99]"
+            onClick={() => {
+              setVisitIntent("doctor_consult");
+              setIntentWarning(false);
+            }}
+            className={`p-5 rounded-2xl bg-white text-left space-y-1.5 shadow-xs cursor-pointer transition-all active:scale-[0.99] border-2 ${
+              visitIntent === "doctor_consult"
+                ? "border-ayur-primary ring-2 ring-emerald-200"
+                : "border-ayur-border hover:border-ayur-primary"
+            }`}
           >
             <div className="flex items-center gap-2 font-extrabold text-base text-ayur-dark">
               <Calendar className="w-5 h-5 text-ayur-primary shrink-0" />
@@ -192,7 +218,12 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
             </p>
           </button>
         </div>
-      )}
+        {intentWarning && (
+          <div className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2">
+            Please select <strong>Book Therapy Slot</strong> or <strong>See a Doctor</strong> first before selecting or registering a patient.
+          </div>
+        )}
+      </div>
 
       {/* Live Panchakarma & Care Updates Feed */}
       {updates.length > 0 && (
@@ -244,17 +275,31 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
         <div>
           <h2 className="text-xl font-bold text-ayur-dark flex items-center gap-2">
             <Users className="w-5 h-5 text-ayur-primary" />
-            <span>{t("family.title", "Family Profiles")}</span>
+            <span>Step 2 · {t("family.title", "Select or Add Patient")}</span>
           </h2>
           <p className="text-xs text-ayur-muted mt-0.5">
-            {t("family.subtitle", "Choose a patient to pre-book a consultation or view passes")}
+            {visitIntent === "direct_panchakarma"
+              ? "Choose who this Panchakarma therapy slot is for, or add a new person"
+              : visitIntent === "doctor_consult"
+              ? "Choose who this doctor consultation is for, or add a new person"
+              : "First choose Book Therapy Slot or See a Doctor above"}
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onAddNewMember}
-          className="inline-flex items-center gap-1.5 px-3 py-2 bg-ayur-primary text-white rounded-xl text-xs font-semibold hover:bg-ayur-dark active:scale-95 transition-all shadow-sm"
+          onClick={() => {
+            if (!visitIntent) {
+              setIntentWarning(true);
+              return;
+            }
+            onAddNewMember(visitIntent);
+          }}
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold active:scale-95 transition-all shadow-sm cursor-pointer ${
+            visitIntent
+              ? "bg-ayur-primary text-white hover:bg-ayur-dark"
+              : "bg-ayur-raised text-ayur-muted border border-ayur-border"
+          }`}
         >
           <Plus className="w-4 h-4" />
           <span>{t("family.add_member", "Add Person")}</span>
@@ -278,8 +323,14 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
             </div>
             <button
               type="button"
-              onClick={onAddNewMember}
-              className="py-2.5 px-5 bg-ayur-primary text-white rounded-xl text-xs font-bold hover:bg-ayur-dark active:scale-95 transition-all"
+              onClick={() => {
+                if (!visitIntent) {
+                  setIntentWarning(true);
+                  return;
+                }
+                onAddNewMember(visitIntent);
+              }}
+              className="py-2.5 px-5 bg-ayur-primary text-white rounded-xl text-xs font-bold hover:bg-ayur-dark active:scale-95 transition-all cursor-pointer"
             >
               {t("family.register_now", "Register Patient")}
             </button>
@@ -292,8 +343,16 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
               <div
                 key={member.id}
                 onClick={() => {
-                  if (activeBooking && onOpenExistingBooking) {
+                  if (activeBooking && onOpenExistingBooking && visitIntent !== "direct_panchakarma") {
                     onOpenExistingBooking(activeBooking, member);
+                    return;
+                  }
+                  if (!visitIntent) {
+                    setIntentWarning(true);
+                    return;
+                  }
+                  if (visitIntent === "direct_panchakarma" && onBookDirectPanchakarma) {
+                    onBookDirectPanchakarma(member);
                   } else {
                     onSelectMember(member);
                   }

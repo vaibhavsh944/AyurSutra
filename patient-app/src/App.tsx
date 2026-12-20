@@ -62,6 +62,7 @@ export function App() {
     }
   });
   const [intakePreregId, setIntakePreregId] = useState<string | null>(null);
+  const [bookingIntent, setBookingIntent] = useState<"direct_panchakarma" | "doctor_consult" | null>(null);
   const [faqOpen, setFaqOpen] = useState(false);
 
   // Persist current screen (for safe reload restoration)
@@ -214,7 +215,7 @@ export function App() {
         isKioskMode={isKioskMode}
       />
 
-      <main className="flex-1 pb-12">
+      <main className={`flex-1 ${screen !== "auth" ? "pb-28" : "pb-12"}`}>
         {screen === "auth" && (
           <AuthScreen
             currentLang={currentLang}
@@ -235,10 +236,12 @@ export function App() {
             updates={portalUpdates}
             onSelectMember={(member) => {
               setSelectedMember(member);
+              setBookingIntent("doctor_consult");
               navigateTo("consent");
             }}
             onBookDirectPanchakarma={(member) => {
               if (member) setSelectedMember(member);
+              setBookingIntent("direct_panchakarma");
               navigateTo("direct_panchakarma");
             }}
             onMarkNotificationRead={async (nid) => {
@@ -251,8 +254,9 @@ export function App() {
               setIntakePreregId(preregId || null);
               navigateTo("prakriti_intake");
             }}
-            onAddNewMember={() => {
+            onAddNewMember={(intent) => {
               setSelectedMember(null);
+              if (intent) setBookingIntent(intent);
               navigateTo("registration");
             }}
             onOpenRights={() => navigateTo("dpdp_rights")}
@@ -270,7 +274,11 @@ export function App() {
             onBack={() => navigateTo("family_hub")}
             onProceedToConsent={(memberData) => {
               setSelectedMember(memberData);
-              navigateTo("consent");
+              if (bookingIntent === "direct_panchakarma") {
+                navigateTo("direct_panchakarma");
+              } else {
+                navigateTo("consent");
+              }
             }}
           />
         )}
