@@ -49,10 +49,12 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
   const [confirmedResult, setConfirmedResult] = useState<any | null>(null);
 
   useEffect(() => {
-    if (!selectedMemberId && members.length > 0) {
+    if (initialMember?.id) {
+      setSelectedMemberId(initialMember.id);
+    } else if (!selectedMemberId && members.length > 0) {
       setSelectedMemberId(members[0].id);
     }
-  }, [members, selectedMemberId]);
+  }, [initialMember?.id, members, selectedMemberId]);
 
   useEffect(() => {
     setLoadingProcs(true);

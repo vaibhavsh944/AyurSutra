@@ -348,11 +348,28 @@ export function App() {
             currentLang={currentLang}
             audioMode={audioMode}
             onBack={() => navigateTo("family_hub")}
-            onProceedToConsent={(memberData) => {
-              setSelectedMember(memberData);
+            onProceedToConsent={async (memberData) => {
               if (bookingIntent === "direct_panchakarma") {
-                navigateTo("direct_panchakarma");
+                try {
+                  let savedMember = memberData;
+                  if (!savedMember?.id) {
+                    savedMember = await patientApi.addFamilyMember(memberData);
+                    const updated = await patientApi.getFamilyMembers().catch(() => null);
+                    if (Array.isArray(updated)) {
+                      setFamilyMembers(updated);
+                    } else if (savedMember?.id) {
+                      setFamilyMembers((prev) =>
+                        prev.some((m) => m.id === savedMember.id) ? prev : [...prev, savedMember]
+                      );
+                    }
+                  }
+                  setSelectedMember(savedMember);
+                  navigateTo("direct_panchakarma");
+                } catch (err: any) {
+                  alert(err?.message || "Unable to save new patient profile. Please try again.");
+                }
               } else {
+                setSelectedMember(memberData);
                 navigateTo("consent");
               }
             }}
