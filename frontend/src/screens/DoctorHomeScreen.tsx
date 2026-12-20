@@ -242,7 +242,33 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   const { lang, tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<
     "my_patients" | "to_sign" | "find_patient" | "panchakarma_progress" | "shuddhi_suraksha" | "ipd_discharge"
-  >("my_patients");
+  >(() => {
+    try {
+      const saved = sessionStorage.getItem("ayursutra_doctor_active_tab");
+      if (
+        saved === "my_patients" ||
+        saved === "to_sign" ||
+        saved === "find_patient" ||
+        saved === "panchakarma_progress" ||
+        saved === "shuddhi_suraksha" ||
+        saved === "ipd_discharge"
+      ) {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return "my_patients";
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("ayursutra_doctor_active_tab", activeTab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activeTab]);
+  const draftReadyVisitIdRef = useRef<string | null>(null);
+  const restoredRefreshRef = useRef<boolean>(false);
   const [filterText, setFilterText] = useState(searchQuery);
 
   // Live Waiting Queue loaded strictly from PostgreSQL (zero fake sample patients)
@@ -894,8 +920,14 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   };
 
   const loadPatientConsultationWorkspace = async (patient: DoctorPatient) => {
+    draftReadyVisitIdRef.current = null;
     resetConsultationFields();
     setActivePatient(patient);
+    try {
+      sessionStorage.setItem("ayursutra_doctor_active_visit_id", patient.id);
+    } catch {
+      // Ignore storage errors
+    }
     setHistoryLoading(true);
     try {
       const [consultRes, visitVitalsRes, patientVitalsRes, allergyRes, historyRes] =
@@ -1058,12 +1090,147 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
         const hist = await historyRes.json();
         setPatientHistory(hist);
       }
+
+      // Restore unsaved local consultation draft for this visit (survives browser refresh)
+      try {
+        const rawDraft = localStorage.getItem(`ayursutra_consult_draft:${patient.id}`);
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft);
+          if (d && typeof d === "object") {
+            if (typeof d.followUpDate === "string") setFollowUpDate(d.followUpDate);
+            if (typeof d.doctorPrimaryDosha === "string") setDoctorPrimaryDosha(d.doctorPrimaryDosha);
+            if (typeof d.doctorSecondaryDosha === "string") setDoctorSecondaryDosha(d.doctorSecondaryDosha);
+            if (d.prakritiEvalResult !== undefined) setPrakritiEvalResult(d.prakritiEvalResult);
+            if (typeof d.systolicBp === "string") setSystolicBp(d.systolicBp);
+            if (typeof d.diastolicBp === "string") setDiastolicBp(d.diastolicBp);
+            if (typeof d.pulseBpm === "string") setPulseBpm(d.pulseBpm);
+            if (typeof d.respRate === "string") setRespRate(d.respRate);
+            if (typeof d.weightKg === "string") setWeightKg(d.weightKg);
+            if (typeof d.heightCm === "string") setHeightCm(d.heightCm);
+            if (typeof d.tempVal === "string") setTempVal(d.tempVal);
+            if (d.tempUnit === "C" || d.tempUnit === "F") setTempUnit(d.tempUnit);
+            if (typeof d.spo2Percent === "string") setSpo2Percent(d.spo2Percent);
+            if (typeof d.rbsMgDl === "string") setRbsMgDl(d.rbsMgDl);
+            if (typeof d.agni === "string") setAgni(d.agni);
+            if (typeof d.koshtha === "string") setKoshtha(d.koshtha);
+            if (typeof d.ama === "string") setAma(d.ama);
+            if (typeof d.allergyStatus === "string") setAllergyStatus(d.allergyStatus as any);
+            if (Array.isArray(d.allergiesList)) setAllergiesList(d.allergiesList);
+            if (typeof d.allergyStatusNotes === "string") setAllergyStatusNotes(d.allergyStatusNotes);
+            if (typeof d.pregnancyStatus === "string") setPregnancyStatus(d.pregnancyStatus as any);
+            if (typeof d.darshanaNotes === "string") setDarshanaNotes(d.darshanaNotes);
+            if (typeof d.sparshanaNotes === "string") setSparshanaNotes(d.sparshanaNotes);
+            if (typeof d.prashnaNotes === "string") setPrashnaNotes(d.prashnaNotes);
+            if (typeof d.nadiExam === "string") setNadiExam(d.nadiExam);
+            if (typeof d.jihvaExam === "string") setJihvaExam(d.jihvaExam);
+            if (typeof d.primaryDiagnosis === "string") setPrimaryDiagnosis(d.primaryDiagnosis);
+            if (Array.isArray(d.secondaryDiagnoses)) setSecondaryDiagnoses(d.secondaryDiagnoses);
+            if (Array.isArray(d.therapyOrders)) setTherapyOrders(d.therapyOrders);
+          }
+        }
+      } catch {
+        // Ignore corrupt draft storage
+      }
     } catch {
       notify("Loaded workspace with partial clinical data (check connection).", "warning");
     } finally {
+      draftReadyVisitIdRef.current = patient.id;
       setHistoryLoading(false);
     }
   };
+
+  // Automatically restore active consultation patient across browser refresh
+  useEffect(() => {
+    if (restoredRefreshRef.current || activePatient || patientQueue.length === 0) return;
+    try {
+      const savedVisitId = sessionStorage.getItem("ayursutra_doctor_active_visit_id");
+      if (!savedVisitId) {
+        restoredRefreshRef.current = true;
+        return;
+      }
+      const match = patientQueue.find((p) => p.id === savedVisitId);
+      if (match) {
+        restoredRefreshRef.current = true;
+        void loadPatientConsultationWorkspace(match);
+      }
+    } catch {
+      restoredRefreshRef.current = true;
+    }
+  }, [patientQueue, activePatient]);
+
+  // Auto-save active consultation edits locally so a refresh never loses work
+  useEffect(() => {
+    if (!activePatient || draftReadyVisitIdRef.current !== activePatient.id) return;
+    try {
+      localStorage.setItem(
+        `ayursutra_consult_draft:${activePatient.id}`,
+        JSON.stringify({
+          followUpDate,
+          doctorPrimaryDosha,
+          doctorSecondaryDosha,
+          prakritiEvalResult,
+          systolicBp,
+          diastolicBp,
+          pulseBpm,
+          respRate,
+          weightKg,
+          heightCm,
+          tempVal,
+          tempUnit,
+          spo2Percent,
+          rbsMgDl,
+          agni,
+          koshtha,
+          ama,
+          allergyStatus,
+          allergiesList,
+          allergyStatusNotes,
+          pregnancyStatus,
+          darshanaNotes,
+          sparshanaNotes,
+          prashnaNotes,
+          nadiExam,
+          jihvaExam,
+          primaryDiagnosis,
+          secondaryDiagnoses,
+          therapyOrders,
+        })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [
+    activePatient,
+    followUpDate,
+    doctorPrimaryDosha,
+    doctorSecondaryDosha,
+    prakritiEvalResult,
+    systolicBp,
+    diastolicBp,
+    pulseBpm,
+    respRate,
+    weightKg,
+    heightCm,
+    tempVal,
+    tempUnit,
+    spo2Percent,
+    rbsMgDl,
+    agni,
+    koshtha,
+    ama,
+    allergyStatus,
+    allergiesList,
+    allergyStatusNotes,
+    pregnancyStatus,
+    darshanaNotes,
+    sparshanaNotes,
+    prashnaNotes,
+    nadiExam,
+    jihvaExam,
+    primaryDiagnosis,
+    secondaryDiagnoses,
+    therapyOrders,
+  ]);
 
   // Save Vitals cleanly to PostgreSQL (with correction tracking if superseding existing vitals)
   const saveVitalsToBackend = async (visitId: string, showToast = true): Promise<boolean> => {
@@ -1317,6 +1484,13 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
           p.id === patientId ? { ...p, status: "Waiting", consultingDoctorId: null } : p
         )
       );
+      draftReadyVisitIdRef.current = null;
+      try {
+        localStorage.removeItem(`ayursutra_consult_draft:${patientId}`);
+        sessionStorage.removeItem("ayursutra_doctor_active_visit_id");
+      } catch {
+        // Ignore storage errors
+      }
       setActivePatient(null);
       resetConsultationFields();
       notify(`Patient ${patientName} returned to waiting queue ('Not this patient').`, "warning");
@@ -1540,6 +1714,13 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
         ? `Consultation signed for ${activePatient.name}. Panchakarma order sent to Supervisor Needs Scheduling & Patient Portal.`
         : `Consultation successfully signed and sealed for ${activePatient.name}.`
     );
+    draftReadyVisitIdRef.current = null;
+    try {
+      localStorage.removeItem(`ayursutra_consult_draft:${activePatient.id}`);
+      sessionStorage.removeItem("ayursutra_doctor_active_visit_id");
+    } catch {
+      // Ignore storage errors
+    }
     setActivePatient(null);
     resetConsultationFields();
   };
