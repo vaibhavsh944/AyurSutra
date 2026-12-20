@@ -445,6 +445,29 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
     }
   };
 
+  const handleSupervisorTap = async (block: TimelineBlock, events: string[], successMsg: string) => {
+    try {
+      for (const ev of events) {
+        const res = await fetch(`${apiBase}/floor/sessions/${block.session_id}/tap`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...deviceHeaders },
+          credentials: "include",
+          body: JSON.stringify({ event_type: ev, notes: "Updated by Supervisor from Day Planner." }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.detail || "Unable to update session status.", "error");
+          return;
+        }
+      }
+      showToast(successMsg, "success");
+      setSelectedBlock(null);
+      await fetchTimeline();
+    } catch {
+      showToast("Network error updating session status.", "error");
+    }
+  };
+
   const handleRevertLastChange = async () => {
     if (!lastChangeSetId) return;
     try {
@@ -1161,6 +1184,41 @@ export const DayPlannerTimelineScreen: React.FC<DayPlannerTimelineScreenProps> =
               <p><strong>Window:</strong> {selectedBlock.start_time} – {selectedBlock.end_time}</p>
               <p><strong>Status:</strong> {formatHospitalStatus(selectedBlock.status)}</p>
               {selectedBlock.hold_reason && <p className="text-rose-400"><strong>Hold Reason:</strong> {selectedBlock.hold_reason}</p>}
+
+              {(selectedBlock.status === "IN_PROCEDURE" ||
+                selectedBlock.status === "WASHROOM" ||
+                selectedBlock.status === "CLEANING") && (
+                <div className="pt-2 flex flex-wrap gap-2">
+                  {selectedBlock.status === "IN_PROCEDURE" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleSupervisorTap(
+                          selectedBlock,
+                          ["END"],
+                          `Ended therapy for ${selectedBlock.patient_name}. Room moved to Cleaning.`
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer"
+                    >
+                      Finish Therapy (Start Cleaning)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleSupervisorTap(
+                        selectedBlock,
+                        selectedBlock.status === "IN_PROCEDURE" ? ["END", "CLEANING_DONE"] : ["CLEANING_DONE"],
+                        `${selectedBlock.patient_name}'s session completed — room is now ready for the next patient.`
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                  >
+                    Mark Finished &amp; Free Room
+                  </button>
+                </div>
+              )}
 
               <div className="pt-2">
                 <button
