@@ -353,13 +353,14 @@ export function App() {
                 try {
                   let savedMember = memberData;
                   if (!savedMember?.id) {
-                    savedMember = await patientApi.addFamilyMember(memberData);
+                    const created = await patientApi.addFamilyMember(memberData);
+                    savedMember = created;
                     const updated = await patientApi.getFamilyMembers().catch(() => null);
                     if (Array.isArray(updated)) {
                       setFamilyMembers(updated);
-                    } else if (savedMember?.id) {
+                    } else if (created.id) {
                       setFamilyMembers((prev) =>
-                        prev.some((m) => m.id === savedMember.id) ? prev : [...prev, savedMember]
+                        prev.some((m) => m.id === created.id) ? prev : [...prev, created]
                       );
                     }
                   }
