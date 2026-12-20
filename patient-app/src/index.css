@@ -67,3 +67,17 @@ body {
   margin: 0;
   padding: 0;
 }
+
+/* Clean collapsible sections (native <details>) */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+.details-chevron {
+  transition: transform 0.15s ease;
+}
+details[open] > summary .details-chevron {
+  transform: rotate(180deg);
+}
