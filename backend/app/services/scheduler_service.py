@@ -1538,7 +1538,7 @@ def generate_bookable_slots(
     therapist_gender_pref: str | None = None,
     preferred_therapist_id: uuid.UUID | None = None,
     preferred_room_id: uuid.UUID | None = None,
-    step_minutes: int = 10,
+    step_minutes: int | None = None,
 ) -> dict[str, Any]:
     """Fast 6-room slot discovery respecting hospital open/break/closing times, therapists & 10m cleaning."""
     proc = db.scalars(select(Procedure).where(Procedure.code == procedure_code, Procedure.voided_at.is_(None))).first()
@@ -1671,13 +1671,17 @@ def generate_bookable_slots(
     )
     pat_stay_mins = therapy_mins + bath_mins
 
+    # Step by full room block (therapy + bath + cleaning) by default so slots never overlap (e.g., 08:00-08:40, 08:40-09:20).
+    effective_step = step_minutes if (step_minutes is not None and step_minutes > 0) else max(10, total_room_block)
+
     # Do not offer past slots for today (require >= 10 mins lead time in IST)
     now_local = now_ist()
     min_start_m = hosp_open_m
     if target_date == now_local.date():
         lead_m = now_local.hour * 60 + now_local.minute + 10
-        lead_m = ((lead_m + step_minutes - 1) // step_minutes) * step_minutes
-        min_start_m = max(min_start_m, lead_m)
+        offset = max(0, lead_m - hosp_open_m)
+        step_idx = (offset + effective_step - 1) // effective_step
+        min_start_m = hosp_open_m + step_idx * effective_step
 
     def _overlaps(intervals: list[tuple[int, int]], s: int, e: int) -> bool:
         return any(s < ie and e > is_ for is_, ie in intervals)
@@ -1689,14 +1693,14 @@ def generate_bookable_slots(
         therapy_end_m = m + therapy_mins
         room_end_m = m + total_room_block
 
-        # Enforce hospital break rule
+        # Enforce hospital break rule — jump cleanly to break end so afternoon slots start right on time
         if bs_m is not None and be_m is not None and (m < be_m and room_end_m > bs_m):
-            m += step_minutes
+            m = max(m + effective_step, be_m)
             continue
 
         # Check patient self-overlap
         if pat_busy and _overlaps(pat_busy, m, therapy_end_m):
-            m += step_minutes
+            m += effective_step
             continue
 
         free_rooms: list[Resource] = []
@@ -1717,7 +1721,7 @@ def generate_bookable_slots(
             free_rooms.append(r)
 
         if not free_rooms:
-            m += step_minutes
+            m += effective_step
             continue
 
         free_therapists: list[Resource] = []
@@ -1754,7 +1758,7 @@ def generate_bookable_slots(
                 "eligible_rooms": [{"id": str(r.id), "code": r.code, "name": r.name} for r in free_rooms],
                 "eligible_therapists": [{"id": str(t.id), "code": t.code, "name": t.name} for t in free_therapists],
             })
-        m += step_minutes
+        m += effective_step
 
     avail_span_mins = max(0, (hosp_close_m - hosp_open_m) - ((be_m - bs_m) if (bs_m is not None and be_m is not None and be_m > bs_m) else 0))
     theoretical_daily_capacity = len(all_rooms) * (avail_span_mins // max(1, total_room_block))

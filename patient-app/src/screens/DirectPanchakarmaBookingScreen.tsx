@@ -459,8 +459,8 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
                                 : "bg-[#fbfcfa] border-ayur-border hover:border-ayur-primary text-ayur-dark"
                             }`}
                           >
-                            <div className="font-mono font-bold text-xs">{sl.start_time}</div>
-                            <div className="text-[10px] opacity-80">{sl.available_room_count} suite(s)</div>
+                            <div className="font-mono font-bold text-xs">{sl.start_time}–{sl.room_block_end_time}</div>
+                            <div className="text-[10px] opacity-80">{sl.available_room_count} room(s) free</div>
                             {slotsData?.patient_availability && (
                               <div
                                 className={`text-[9px] font-bold mt-0.5 ${
@@ -497,8 +497,8 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
                                 : "bg-[#fbfcfa] border-ayur-border hover:border-ayur-primary text-ayur-dark"
                             }`}
                           >
-                            <div className="font-mono font-bold text-xs">{sl.start_time}</div>
-                            <div className="text-[10px] opacity-80">{sl.available_room_count} suite(s)</div>
+                            <div className="font-mono font-bold text-xs">{sl.start_time}–{sl.room_block_end_time}</div>
+                            <div className="text-[10px] opacity-80">{sl.available_room_count} room(s) free</div>
                             {slotsData?.patient_availability && (
                               <div
                                 className={`text-[9px] font-bold mt-0.5 ${

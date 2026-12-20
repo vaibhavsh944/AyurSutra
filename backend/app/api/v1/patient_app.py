@@ -2532,7 +2532,7 @@ def get_patient_panchakarma_slots(
         duration_minutes=duration_minutes,
         patient_uhid=uhid,
         therapist_gender_pref=therapist_gender_pref,
-        step_minutes=10,
+        step_minutes=None,
     )
 
 

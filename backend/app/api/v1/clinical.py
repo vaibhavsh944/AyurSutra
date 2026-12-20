@@ -1530,7 +1530,7 @@ def get_doctor_panchakarma_availability(
         procedure_code=procedure_code,
         duration_minutes=duration_minutes,
         patient_uhid=patient_uhid,
-        step_minutes=10,
+        step_minutes=None,
     )
 
 

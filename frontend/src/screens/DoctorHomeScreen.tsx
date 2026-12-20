@@ -3151,9 +3151,12 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
 
                                 {avail?.slots && avail.slots.length > 0 ? (
                                   <div className="space-y-1.5">
-                                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                                      {avail.slots.slice(0, 18).map((sl: any) => {
+                                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                                      {avail.slots.map((sl: any) => {
                                         const isPicked = th.preferred_slot_time === sl.start_time;
+                                        const rangeLabel = sl.room_block_end_time
+                                          ? `${sl.start_time}–${sl.room_block_end_time}`
+                                          : sl.start_time;
                                         return (
                                           <button
                                             key={sl.start_time}
@@ -3172,20 +3175,28 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                                 )
                                               )
                                             }
-                                            className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer ${
+                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer ${
                                               isPicked
                                                 ? "bg-emerald-600 text-white border-emerald-500"
+                                                : sl.matches_patient_pref === false
+                                                ? "bg-[var(--color-raised)] text-[var(--color-muted)] border-[var(--color-border)] hover:border-amber-400"
                                                 : "bg-[var(--color-raised)] text-[var(--color-text)] border-[var(--color-border)] hover:border-emerald-500"
                                             }`}
                                           >
-                                            {sl.start_time} ({sl.available_room_count} rm)
+                                            {rangeLabel} ({sl.available_room_count} rm free)
                                           </button>
                                         );
                                       })}
                                     </div>
                                     {th.preferred_slot_time && (
                                       <div className="text-[11px] text-emerald-500 font-semibold">
-                                        Selected {th.preferred_slot_time} — will auto-reserve room &amp; therapist across 6 rooms when consultation is signed!
+                                        {(() => {
+                                          const picked = avail.slots.find((s: any) => s.start_time === th.preferred_slot_time);
+                                          const label = picked?.room_block_end_time
+                                            ? `${picked.start_time}–${picked.room_block_end_time}`
+                                            : th.preferred_slot_time;
+                                          return `Selected ${label} — will auto-reserve an open room & therapist and update the Supervisor when consultation is signed!`;
+                                        })()}
                                       </div>
                                     )}
                                   </div>
