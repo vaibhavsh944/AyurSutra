@@ -3255,21 +3255,6 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                             </label>
                           </div>
 
-                          <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-[var(--color-text)] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={th.needs_ground_floor}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setTherapyOrders((prev) =>
-                                  prev.map((it) => (it.id === th.id ? { ...it, needs_ground_floor: checked } : it))
-                                );
-                              }}
-                              className="rounded border-[var(--color-border)]"
-                            />
-                            <span>Requires Ground-Floor Therapy Room</span>
-                          </label>
-
                           {checklist.length > 0 && (
                             <div className="pt-2 border-t border-[var(--color-border)] space-y-1.5">
                               <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
