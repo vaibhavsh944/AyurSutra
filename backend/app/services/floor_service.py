@@ -197,7 +197,9 @@ def perform_precheck(
         has_floor_vitals = True
 
     if not vitals and not has_floor_vitals:
-        failure_reasons.append("Current vitals have not been entered.")
+        # Allow non-fitness-checked wellness/external therapies (e.g., Abhyanga) to proceed without blocking on vitals.
+        if getattr(proc, "is_fitness_checked", False):
+            failure_reasons.append("Current vitals are required before starting this fitness-checked procedure.")
     elif proc.is_fitness_checked:
         # Check vital limits for fitness-checked procedure
         limit_key = f"vital_limits.{proc.code.lower()}"

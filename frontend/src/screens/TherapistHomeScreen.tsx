@@ -423,7 +423,7 @@ export const TherapistHomeScreen: React.FC<TherapistHomeScreenProps> = ({
               {(selectedSession.status === "SCHEDULED" || selectedSession.status === "ARRIVED") && (
                 <div className="p-4 rounded-2xl bg-[var(--color-raised)]/60 border border-[var(--color-border)] space-y-2.5 text-xs">
                   <div className="font-bold text-[var(--color-text)]">
-                    Pre-Procedure Arrival Vitals (required if not already recorded by Doctor/Nurse)
+                    Pre-Procedure Arrival Vitals (optional for wellness therapies)
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <label className="space-y-1">
