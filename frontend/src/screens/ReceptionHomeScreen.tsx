@@ -501,6 +501,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [newAge, setNewAge] = useState("");
   const [newGender, setNewGender] = useState("Female");
   const [newDepartmentCode, setNewDepartmentCode] = useState("PANCHAKARMA");
+  const [newVisitType, setNewVisitType] = useState<"OPD" | "EMERGENCY">("OPD");
   const [newDoctorId, setNewDoctorId] = useState("");
   const [hasGeneralConsent, setHasGeneralConsent] = useState(true);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
@@ -584,7 +585,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
     deptCode: string,
     doctorId: string | null,
     allowDuplicate = false,
-    duplicateReason = ""
+    duplicateReason = "",
+    visitType: "OPD" | "EMERGENCY" = "OPD"
   ) => {
     const formsRes = await fetch(`${_apiBase}/consents/current?language=en`, {
       headers: { ..._deviceHeaders },
@@ -632,7 +634,8 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         service_code: deptServiceMap[deptCode] || "OPD_GENERAL",
         department_code: deptCode,
         assigned_doctor_id: doctorId || null,
-        visit_type: "OPD",
+        visit_type: visitType,
+        priority_reason_code: visitType === "EMERGENCY" ? "ACUTE_URGENT" : null,
         payment_category_code: "SELF_PAY",
         counter_code: "C1",
         who_answered: "PATIENT",
@@ -764,16 +767,24 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
         newName.trim(),
         "NEW",
         newDepartmentCode,
-        newDoctorId || null
+        newDoctorId || null,
+        false,
+        "",
+        newVisitType
       );
       const tokenDisplay = `${visit.token_series === "MAIN" ? "T" : visit.token_series || "T"}-${String(visit.token_number).padStart(2, "0")}`;
 
       await fetchTodayQueue();
-      notify(`Registered ${newName.trim()}. Assigned token ${tokenDisplay} with UHID ${uhid}.`);
+      notify(
+        newVisitType === "EMERGENCY"
+          ? `EMERGENCY registered: ${newName.trim()}. Priority token ${tokenDisplay} (UHID ${uhid}) placed at front of queue & waiting OPD patients notified.`
+          : `Registered ${newName.trim()}. Assigned token ${tokenDisplay} with UHID ${uhid}.`
+      );
       setNewName("");
       setNewLatinName("");
       setNewPhone("");
       setNewAge("");
+      setNewVisitType("OPD");
       setDuplicateWarning(null);
       setWalkInDupMatches([]);
       setActiveTab("queue");
@@ -1420,6 +1431,58 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
                   ))}
                 </select>
               </div>
+            </div>
+
+            {/* Receptionist-Only Case Priority Selector */}
+            <div
+              className={`p-3.5 rounded-xl border space-y-2 ${
+                newVisitType === "EMERGENCY"
+                  ? "bg-red-500/10 border-red-500/40"
+                  : "bg-[var(--color-raised)]/60 border-[var(--color-border)]"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-[var(--color-text)]">
+                    Visit Priority (Receptionist Only)
+                  </span>
+                  <p className="text-[11px] text-[var(--color-muted)]">
+                    Patients cannot mark themselves as Emergency on the Patient Portal.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewVisitType("OPD")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
+                      newVisitType === "OPD"
+                        ? "bg-[var(--color-action)] text-[var(--color-action-text)] border-[var(--color-action)]"
+                        : "bg-[var(--color-card)] text-[var(--color-muted)] border-[var(--color-border)]"
+                    }`}
+                  >
+                    Normal OPD
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewVisitType("EMERGENCY")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
+                      newVisitType === "EMERGENCY"
+                        ? "bg-red-600 text-white border-red-600 shadow-xs"
+                        : "bg-[var(--color-card)] text-red-600 border-red-500/40 hover:bg-red-500/10"
+                    }`}
+                  >
+                    Emergency / High Priority
+                  </button>
+                </div>
+              </div>
+              {newVisitType === "EMERGENCY" && (
+                <div className="text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Places this patient at the front of the doctor queue immediately. Waiting OPD patients automatically receive a rescheduled wait-time alert.
+                  </span>
+                </div>
+              )}
             </div>
 
             {(duplicateWarning || walkInDupMatches.length > 0) && (

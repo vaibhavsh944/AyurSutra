@@ -238,6 +238,52 @@ def create_visit(
             "duration_sec": float(duration),
         },
     )
+
+    # 10. Notify waiting OPD patients if an EMERGENCY / VIP / PRIORITY case jumps ahead
+    if visit_type in ("EMERGENCY", "VIP", "PRIORITY"):
+        try:
+            from zoneinfo import ZoneInfo
+            from backend.app.services.scheduler_service import create_patient_notification
+
+            ist = ZoneInfo("Asia/Kolkata")
+            today_ist_date = datetime.now(ist).date()
+            start_ist = datetime.combine(today_ist_date, datetime.min.time(), tzinfo=ist)
+            end_ist = start_ist + timedelta(days=1)
+
+            wait_q = select(Visit).where(
+                Visit.voided_at.is_(None),
+                Visit.status == "CHECKED_IN",
+                Visit.visit_id != visit_id,
+                Visit.check_in_time >= start_ist,
+                Visit.check_in_time < end_ist,
+                Visit.visit_type.in_(["OPD", "IPD"] if visit_type == "PRIORITY" else ["OPD", "IPD", "PRIORITY"]),
+            )
+            if resolved_doc_id:
+                wait_q = wait_q.where(Visit.assigned_doctor_id == resolved_doc_id)
+
+            waiting_visits = db.scalars(
+                wait_q.order_by(Visit.token_number.asc(), Visit.check_in_time.asc())
+            ).all()
+
+            label = "Emergency" if visit_type == "EMERGENCY" else ("VIP" if visit_type == "VIP" else "High-Priority")
+            for idx, wv in enumerate(waiting_visits):
+                est_delay_mins = 15
+                create_patient_notification(
+                    db=db,
+                    uhid=wv.patient_uhid,
+                    kind="OPD_WAIT_SHIFTED",
+                    title=f"Queue Update · {label} Case Ahead",
+                    message=(
+                        f"A {label.lower()} patient arrived ahead in the OPD queue (your token: T-{str(wv.token_number).zfill(2)}). "
+                        f"Your estimated consultation time has shifted forward by approximately {est_delay_mins} minutes. "
+                        f"You will be called right after the urgent case is attended to."
+                    ),
+                    user_id=user_id,
+                    device_id=device_id,
+                )
+        except Exception:
+            pass
+
     return visit
 
 

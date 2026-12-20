@@ -442,6 +442,68 @@ export const TherapyScheduleScreen: React.FC<TherapyScheduleScreenProps> = ({ on
                 />
               </div>
 
+              {/* Therapy Progress Graph (Sitting-by-Sitting) */}
+              {course.sessions.length > 0 && (() => {
+                const ordered = [...course.sessions].sort((a, b) => a.sitting_number - b.sitting_number);
+                const total = Math.max(course.total_sittings || ordered.length, 1);
+                const W = 320;
+                const H = 96;
+                const padX = 24;
+                const padY = 16;
+                let completedSoFar = 0;
+                const pts = ordered.map((s, idx) => {
+                  const isDone = s.status === "COMPLETED";
+                  if (isDone) completedSoFar += 1;
+                  const pctVal = Math.min(100, Math.round((completedSoFar / total) * 100));
+                  const x = ordered.length === 1 ? W / 2 : padX + (idx / (ordered.length - 1)) * (W - padX * 2);
+                  const y = H - padY - (pctVal / 100) * (H - padY * 2);
+                  const color =
+                    s.status === "COMPLETED"
+                      ? "#059669"
+                      : s.status === "IN_PROCEDURE" || s.status === "IN_PROGRESS"
+                      ? "#0284c7"
+                      : s.status === "MISSED" || s.status === "CANCELLED"
+                      ? "#dc2626"
+                      : "#d97706";
+                  return { s, x, y, pctVal, color };
+                });
+                const polyline = pts.map((p) => `${p.x},${p.y}`).join(" ");
+                return (
+                  <div className="p-3 rounded-2xl bg-white border border-ayur-border/70 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-ayur-muted">
+                      <span>THERAPY PROGRESS GRAPH</span>
+                      <span>{pct}% Completed ({course.completed_sittings}/{course.total_sittings})</span>
+                    </div>
+                    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-24 overflow-visible" role="img" aria-label="Therapy progress graph">
+                      {[0, 50, 100].map((tick) => {
+                        const ty = H - padY - (tick / 100) * (H - padY * 2);
+                        return (
+                          <g key={tick}>
+                            <line x1={padX} y1={ty} x2={W - padX} y2={ty} stroke="#e2e8f0" strokeDasharray="3 3" strokeWidth="1" />
+                            <text x={2} y={ty + 3} fontSize="8" fill="#64748b">{tick}%</text>
+                          </g>
+                        );
+                      })}
+                      {pts.length > 1 && (
+                        <polyline fill="none" stroke="#059669" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={polyline} />
+                      )}
+                      {pts.map((p) => (
+                        <g key={p.s.session_id}>
+                          <circle cx={p.x} cy={p.y} r="4.5" fill={p.color} stroke="#ffffff" strokeWidth="1.5" />
+                          <text x={p.x} y={H - 2} textAnchor="middle" fontSize="8" fill="#475569">#{p.s.sitting_number}</text>
+                        </g>
+                      ))}
+                    </svg>
+                    <div className="flex flex-wrap gap-3 text-[10px] text-ayur-muted pt-0.5">
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" /> Completed</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-600 inline-block" /> In Progress</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-600 inline-block" /> Scheduled</span>
+                      <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-600 inline-block" /> Missed</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {course.next_step_summary && (
                 <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-[11px] space-y-0.5">
                   <div className="font-extrabold uppercase text-[10px] text-emerald-700">What You Should Do Next</div>

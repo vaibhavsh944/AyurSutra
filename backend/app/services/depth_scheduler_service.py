@@ -354,6 +354,23 @@ def is_session_frozen(db: Session, session: SchedSession, now_ist: datetime.date
     return False
 
 
+def _patient_display_name(pat: Patient | None, fallback: str = "Patient") -> str:
+    if not pat:
+        return fallback
+    return getattr(pat, "name_original", None) or getattr(pat, "name_latin", None) or getattr(pat, "uhid", None) or fallback
+
+
+def _patient_phone(pat: Patient | None) -> str:
+    if not pat:
+        return "0000000000"
+    contacts = getattr(pat, "contacts", None) or []
+    for c in contacts:
+        val = getattr(c, "phone", None) or getattr(c, "phone_number", None) or getattr(c, "value_masked", None)
+        if val:
+            return val
+    return "0000000000"
+
+
 def create_and_apply_change_set(
     db: Session,
     change_type: str,
@@ -508,6 +525,38 @@ def create_and_apply_change_set(
                     updated_by=user_id,
                 )
             )
+            # Push real-time in-app Patient Portal alert when time is rescheduled (e.g. Emergency/VIP insert)
+            try:
+                old_t_str = old_start.strftime("%H:%M")
+                new_t_str = new_start.strftime("%H:%M")
+                proc_label = ses.course.procedure_code if ses.course else "Panchakarma"
+                if ses.course and getattr(ses.course, "procedure", None) and getattr(ses.course.procedure, "name_en", None):
+                    proc_label = ses.course.procedure.name_en
+                notif_title = (
+                    f"Urgent Schedule Update · {proc_label}"
+                    if change_type == "VIP_INSERT"
+                    else f"Schedule Update · {proc_label}"
+                )
+                notif_msg = (
+                    f"Your appointment on {new_date.strftime('%d-%b')} was rescheduled from {old_t_str} to {new_t_str} "
+                    f"because an emergency/priority patient needed to be treated first. "
+                    f"Your session will begin right after completion and room cleaning."
+                    if change_type == "VIP_INSERT"
+                    else f"Your appointment on {new_date.strftime('%d-%b')} moved from {old_t_str} to {new_t_str}. {item_expl}"
+                )
+                create_patient_notification(
+                    db=db,
+                    uhid=pat.uhid,
+                    kind="SCHEDULE_DELAYED",
+                    title=notif_title,
+                    message=notif_msg,
+                    course_id=ses.course_id,
+                    session_id=ses.id,
+                    user_id=user_id,
+                    device_id=device_id,
+                )
+            except Exception:
+                pass
 
     db.commit()
     db.refresh(cs)
@@ -667,7 +716,7 @@ def plan_absence_or_breakdown_solutions(
 
     for ses in sessions:
         pat = db.scalars(select(Patient).where(Patient.uhid == ses.course.patient_uhid)).first()
-        pat_name = pat.full_name if pat else "Patient"
+        pat_name = _patient_display_name(pat)
         pat_gender = pat.gender if pat else "OTHER"
         proc = db.scalars(select(Procedure).where(Procedure.code == ses.course.procedure_code)).first()
         proc_name = proc.name_en if proc else ses.course.procedure_code
@@ -987,8 +1036,12 @@ def preview_vip_insertion(
                 conflicting = db.get(SchedSession, overlap_res.session_id)
 
             if conflicting and conflicting.status in ("PROPOSED", "SCHEDULED"):
-                # Calculate downstream shift
-                shift_mins = duration_mins + 15
+                # Calculate exact downstream shift: emergency therapy + bath buffer + 10m cleaning
+                bath_buf = int(getattr(proc, "bath_minutes", 0) or 0)
+                if bath_buf == 0 and getattr(proc, "requires_bath", False):
+                    bath_buf = int(get_setting_value(db, "washroom_buffer_minutes", 10))
+                clean_buf = int(get_setting_value(db, "cleaning_buffer_minutes", 10))
+                shift_mins = duration_mins + bath_buf + clean_buf
                 if shift_mins > max_shift_cap:
                     continue  # Shift above cap is not offered (Acceptance #3)
 
@@ -1010,7 +1063,7 @@ def preview_vip_insertion(
                 if c_checks.all_passed:
                     cost = (1 * weight_pat) + (shift_mins * weight_del) + (0 * weight_day)
                     pat_obj = db.scalars(select(Patient).where(Patient.uhid == conflicting.course.patient_uhid)).first()
-                    p_name = pat_obj.full_name if pat_obj else "Patient"
+                    p_name = _patient_display_name(pat_obj)
 
                     options.append(
                         CascadeOption(
@@ -1094,7 +1147,7 @@ def preview_vip_insertion(
 
     return VipInsertPreviewResponse(
         patient_uhid=patient_uhid,
-        patient_name=patient.full_name,
+        patient_name=_patient_display_name(patient),
         procedure_code=procedure_code,
         procedure_name=proc.name_en or procedure_code,
         options=options,
@@ -1131,7 +1184,7 @@ def get_day_planner_timeline(db: Session, planner_date: datetime.date) -> DayPla
         blocks: list[TimelineBlock] = []
         for s in sessions:
             pat = db.scalars(select(Patient).where(Patient.uhid == s.course.patient_uhid)).first()
-            p_full = pat.full_name if pat else "Patient"
+            p_full = _patient_display_name(pat)
             p_first = p_full.split()[0] if p_full else "Patient"
             proc = db.scalars(select(Procedure).where(Procedure.code == s.course.procedure_code)).first()
             proc_name = proc.name_en if proc else s.course.procedure_code
@@ -1282,7 +1335,7 @@ def detect_overrunning_sessions(db: Session) -> list[OverrunTileItem]:
             ).all()
 
             pat = db.scalars(select(Patient).where(Patient.uhid == s.course.patient_uhid)).first()
-            p_name = pat.full_name.split()[0] if pat else "Patient"
+            p_name = _patient_display_name(pat).split()[0]
 
             overruns.append(
                 OverrunTileItem(
@@ -1492,7 +1545,7 @@ def cascade_room_overrun(
             new_time_desc=f"{ds.session_date.strftime('%d-%b')} {ds.start_time.strftime('%H:%M')} ({spare_room.name if spare_room else old_room_name})",
             explanation=msg,
             phone_number=phone_val,
-            patient_name=(ds_pat.full_name if ds_pat else ds.course.patient_uhid),
+            patient_name=_patient_display_name(ds_pat, ds.course.patient_uhid),
             primary_language=(ds_pat.language if ds_pat and ds_pat.language else "en"),
             status="TO_CALL",
             due_by=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30),
@@ -1627,7 +1680,7 @@ def handle_missed_session(
                 new_time_desc="Missed / Needs Reschedule",
                 explanation=f"Patient missed sitting {ses.sitting_number}: {missed_reason}",
                 phone_number=phone_val,
-                patient_name=pat.full_name or "Patient",
+                patient_name=_patient_display_name(pat),
                 primary_language=pat.language or "en",
                 status="TO_CALL",
                 due_by=now + datetime.timedelta(hours=1),
@@ -1801,7 +1854,7 @@ def confirm_plan_change(
                 new_time_desc=f"{new_total_sittings} sittings",
                 explanation=f"Doctor updated treatment plan ({reason_chip}): {notes or 'Plan updated'}",
                 phone_number=phone_val,
-                patient_name=pat.full_name or "Patient",
+                patient_name=_patient_display_name(pat),
                 primary_language=pat.language or "en",
                 status="TO_CALL",
                 due_by=now + datetime.timedelta(hours=2),

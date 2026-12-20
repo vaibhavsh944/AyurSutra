@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Calendar,
   FileText,
   Printer,
   ShieldCheck,
@@ -247,12 +246,89 @@ export const DoctorProgressSummaryView: React.FC<DoctorProgressSummaryViewProps>
         </div>
       </div>
 
-      {/* Therapy Sessions Timeline */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-3">
-        <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-          <Calendar className="w-4 h-4 text-emerald-600" />
-          Sitting Execution Timeline & Course Status
-        </h3>
+      {/* Therapy Sessions Timeline & Progress Graph */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            Therapy Progress Graph &amp; Sitting Timeline
+          </h3>
+          {(() => {
+            const allS = data.courses.flatMap((c) => c.sessions);
+            const done = allS.filter((s) => s.status === "COMPLETED").length;
+            const total = Math.max(allS.length, 1);
+            return (
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                {done}/{allS.length} Completed ({Math.round((done / total) * 100)}%)
+              </span>
+            );
+          })()}
+        </div>
+
+        {(() => {
+          const allS = data.courses
+            .flatMap((c) => c.sessions)
+            .sort((a, b) => a.sitting_number - b.sitting_number);
+          if (allS.length === 0) return null;
+          const W = 560;
+          const H = 130;
+          const padX = 36;
+          const padY = 20;
+          let completedSoFar = 0;
+          const pts = allS.map((s, idx) => {
+            if (s.status === "COMPLETED") completedSoFar += 1;
+            const pctVal = Math.min(100, Math.round((completedSoFar / allS.length) * 100));
+            const x = allS.length === 1 ? W / 2 : padX + (idx / (allS.length - 1)) * (W - padX * 2);
+            const y = H - padY - (pctVal / 100) * (H - padY * 2);
+            const color =
+              s.status === "COMPLETED"
+                ? "#059669"
+                : s.status === "IN_PROCEDURE"
+                ? "#2563eb"
+                : s.status === "MISSED" || s.status === "CANCELLED"
+                ? "#dc2626"
+                : "#d97706";
+            return { s, x, y, pctVal, color };
+          });
+          const polyline = pts.map((p) => `${p.x},${p.y}`).join(" ");
+          return (
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+              <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-32 overflow-visible" role="img" aria-label="Doctor therapy progress graph">
+                {[0, 25, 50, 75, 100].map((tick) => {
+                  const ty = H - padY - (tick / 100) * (H - padY * 2);
+                  return (
+                    <g key={tick}>
+                      <line x1={padX} y1={ty} x2={W - padX} y2={ty} stroke="#cbd5e1" strokeOpacity="0.45" strokeDasharray="3 3" strokeWidth="1" />
+                      <text x={4} y={ty + 3} fontSize="9" fill="#64748b">{tick}%</text>
+                    </g>
+                  );
+                })}
+                {pts.length > 1 && (
+                  <polyline fill="none" stroke="#059669" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={polyline} />
+                )}
+                {pts.map((p) => (
+                  <g key={p.s.session_id}>
+                    <circle cx={p.x} cy={p.y} r="5" fill={p.color} stroke="#ffffff" strokeWidth="1.5" />
+                    <text x={p.x} y={H - 4} textAnchor="middle" fontSize="9" fill="#64748b">
+                      #{p.s.sitting_number}
+                    </text>
+                    {p.s.delay_minutes > 0 && (
+                      <text x={p.x} y={p.y - 8} textAnchor="middle" fontSize="8" fill="#d97706">
+                        +{p.s.delay_minutes}m
+                      </text>
+                    )}
+                  </g>
+                ))}
+              </svg>
+              <div className="flex flex-wrap gap-4 text-[10px] text-slate-500 mt-1">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-600 inline-block" /> Completed</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-600 inline-block" /> In Procedure</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-600 inline-block" /> Scheduled</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-600 inline-block" /> Missed</span>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {data.courses.flatMap((c) =>
