@@ -18,6 +18,7 @@ interface DirectPanchakarmaBookingScreenProps {
   onBack: () => void;
   onBookedSuccess: () => void;
   onBookDoctorConsult: () => void;
+  onRegisterNewPatient?: () => void;
 }
 
 export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingScreenProps> = ({
@@ -26,6 +27,7 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
   onBack,
   onBookedSuccess,
   onBookDoctorConsult,
+  onRegisterNewPatient,
 }) => {
   const todayIso = new Date().toISOString().split("T")[0];
 
@@ -240,8 +242,19 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
       <div className="bg-white rounded-3xl p-5 border border-ayur-border space-y-4 text-xs">
         {/* Patient Profile */}
         {members.length > 0 ? (
-          <label className="block space-y-1">
-            <span className="font-bold text-ayur-dark">Select Patient</span>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-ayur-dark">Select Patient</span>
+              {onRegisterNewPatient && (
+                <button
+                  type="button"
+                  onClick={onRegisterNewPatient}
+                  className="text-[11px] font-bold text-ayur-primary hover:underline cursor-pointer"
+                >
+                  + Register New Patient
+                </button>
+              )}
+            </div>
             <select
               value={selectedMemberId}
               onChange={(e) => setSelectedMemberId(e.target.value)}
@@ -253,10 +266,19 @@ export const DirectPanchakarmaBookingScreen: React.FC<DirectPanchakarmaBookingSc
                 </option>
               ))}
             </select>
-          </label>
+          </div>
         ) : (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-            Please add your patient profile on the home screen first.
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span className="font-semibold">No patient registered yet. Register the patient first to book a therapy slot.</span>
+            {onRegisterNewPatient && (
+              <button
+                type="button"
+                onClick={onRegisterNewPatient}
+                className="px-4 py-2 rounded-xl bg-ayur-primary text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                Register New Patient
+              </button>
+            )}
           </div>
         )}
 

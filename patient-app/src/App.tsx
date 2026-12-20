@@ -487,10 +487,17 @@ export function App() {
             onBookDoctorConsult={() => {
               if (familyMembers[0]) {
                 setSelectedMember(familyMembers[0]);
+                setBookingIntent("doctor_consult");
                 navigateTo("consent");
               } else {
+                setBookingIntent("doctor_consult");
                 navigateTo("registration");
               }
+            }}
+            onRegisterNewPatient={() => {
+              setSelectedMember(null);
+              setBookingIntent("direct_panchakarma");
+              navigateTo("registration");
             }}
           />
         )}
@@ -529,7 +536,17 @@ export function App() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigateTo(item.id)}
+                    onClick={() => {
+                      if (item.id === "direct_panchakarma") {
+                        setBookingIntent("direct_panchakarma");
+                        if (familyMembers.length === 0) {
+                          setSelectedMember(null);
+                          navigateTo("registration");
+                          return;
+                        }
+                      }
+                      navigateTo(item.id);
+                    }}
                     className={`flex flex-col items-center justify-center gap-1 py-2.5 min-h-[58px] text-[11px] font-bold transition-colors cursor-pointer ${
                       active
                         ? "text-ayur-primary bg-emerald-50/80 border-t-2 border-ayur-primary"
