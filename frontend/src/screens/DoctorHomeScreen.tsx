@@ -3093,12 +3093,12 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                           {(() => {
                             const avail = pkAvailByOrder[th.id];
                             return (
-                              <div className="p-3 rounded-2xl bg-[var(--color-card)] border border-[var(--color-border)] space-y-2">
+                              <div className="p-3.5 rounded-2xl bg-[var(--color-card)] border border-[var(--color-border)] space-y-2.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="text-[11px] font-bold text-[var(--color-text)] flex flex-wrap items-center gap-2">
+                                  <div className="text-sm font-bold text-[var(--color-text)] flex flex-wrap items-center gap-2">
                                     <span>Live 6-Room Panchakarma Schedule</span>
                                     {avail?.hospital_timings && (
-                                      <span className="text-[10px] font-normal text-[var(--color-muted)]">
+                                      <span className="text-xs font-normal text-[var(--color-muted)]">
                                         Hours: {avail.hospital_timings.open_time}–{avail.hospital_timings.close_time}
                                         {avail.hospital_timings.break_start ? ` · Break: ${avail.hospital_timings.break_start}–${avail.hospital_timings.break_end}` : ""}
                                         {` · ${avail.summary?.open_time_windows ?? 0} open slot(s) · ${avail.summary?.booked_sessions_today ?? 0} booked today`}
@@ -3109,20 +3109,20 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                     type="button"
                                     disabled={pkAvailLoadingId === th.id}
                                     onClick={() => loadOrderAvailability(th.id, th.procedure_code, th.start_date, th.durationMinutes)}
-                                    className="px-2.5 py-1 rounded-lg bg-[var(--color-raised)] border border-[var(--color-border)] text-[10px] font-bold cursor-pointer"
+                                    className="px-3 py-1.5 rounded-lg bg-[var(--color-raised)] border border-[var(--color-border)] text-xs font-bold cursor-pointer"
                                   >
                                     {pkAvailLoadingId === th.id ? "Checking..." : "Check Open Slots"}
                                   </button>
                                 </div>
 
                                 {avail?.patient_availability && (
-                                  <div className="text-[10px] text-emerald-400 flex flex-wrap items-center gap-2">
+                                  <div className="text-xs text-emerald-400 flex flex-wrap items-center gap-2">
                                     <span>
                                       Patient Pref: <strong>{(avail.patient_availability.available_days || []).join(", ")}</strong> ·{" "}
                                       {avail.patient_availability.preferred_start_time}–{avail.patient_availability.preferred_end_time}
                                     </span>
                                     {(avail.next_matching_dates?.length ?? 0) > 0 && (
-                                      <span className="inline-flex flex-wrap items-center gap-1">
+                                      <span className="inline-flex flex-wrap items-center gap-1.5">
                                         {avail.next_matching_dates.slice(0, 4).map((d: any) => (
                                           <button
                                             key={d.date}
@@ -3133,7 +3133,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                               );
                                               void loadOrderAvailability(th.id, th.procedure_code, d.date, th.durationMinutes);
                                             }}
-                                            className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold cursor-pointer"
+                                            className="px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer"
                                           >
                                             {d.label}
                                           </button>
@@ -3144,14 +3144,14 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                 )}
 
                                 {avail?.availability_warning && (
-                                  <div className="text-[10px] text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-lg px-2 py-1">
+                                  <div className="text-xs text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
                                     {avail.availability_warning}
                                   </div>
                                 )}
 
                                 {avail?.slots && avail.slots.length > 0 ? (
-                                  <div className="space-y-1.5">
-                                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                                  <div className="space-y-2">
+                                    <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto">
                                       {avail.slots.map((sl: any) => {
                                         const isPicked = th.preferred_slot_time === sl.start_time;
                                         const rangeLabel = sl.room_block_end_time
@@ -3175,7 +3175,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                                 )
                                               )
                                             }
-                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer ${
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border cursor-pointer ${
                                               isPicked
                                                 ? "bg-emerald-600 text-white border-emerald-500"
                                                 : sl.matches_patient_pref === false
@@ -3189,7 +3189,7 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                       })}
                                     </div>
                                     {th.preferred_slot_time && (
-                                      <div className="text-[11px] text-emerald-500 font-semibold">
+                                      <div className="text-xs text-emerald-500 font-semibold">
                                         {(() => {
                                           const picked = avail.slots.find((s: any) => s.start_time === th.preferred_slot_time);
                                           const label = picked?.room_block_end_time
