@@ -30,7 +30,7 @@ from backend.app.models.depth_scheduling import (
 )
 from backend.app.models.device import Device
 from backend.app.models.login_session import LoginSession
-from backend.app.models.patient import Patient
+from backend.app.models.patient import Patient, PatientContact
 from backend.app.models.procedure import Procedure
 from backend.app.models.scheduling import (
     Course,
@@ -571,8 +571,18 @@ def mark_missed(
 
     # Create Doctor Alert for Course order affected
     pat = db.scalars(select(Patient).where(Patient.uhid == ses.course.patient_uhid)).first()
-    consult = db.get(Consultation, ses.course.consultation_id)
-    doc_id = consult.doctor_id if consult else "doc_faculty"
+    contact = (
+        db.scalars(
+            select(PatientContact).where(
+                PatientContact.patient_uhid == ses.course.patient_uhid,
+                PatientContact.is_primary == True,
+            )
+        ).first()
+        if pat
+        else None
+    )
+    consult = db.get(Consultation, ses.course.consultation_id) if ses.course.consultation_id else None
+    doc_id = consult.doctor_id if consult else (getattr(ses.course, "ordered_by_doctor_id", None) or "doctor_01")
 
     alert = DoctorAlert(
         doctor_id=doc_id,
@@ -598,9 +608,9 @@ def mark_missed(
             old_time_desc=f"{ses.session_date.strftime('%d-%b')} {ses.start_time.strftime('%H:%M')}",
             new_time_desc="To be rescheduled",
             explanation=f"Patient missed sitting: {reason}",
-            phone_number=pat.phone if pat else "0000000000",
-            patient_name=pat.full_name if pat else "Patient",
-            primary_language=pat.primary_language if pat else "en",
+            phone_number=(contact.phone if contact and contact.phone else "0000000000"),
+            patient_name=(pat.name_original if pat else "Patient"),
+            primary_language=(getattr(pat, "language", None) or "en") if pat else "en",
             status="TO_CALL",
             due_by=datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2),
             is_demo=ses.is_demo,
@@ -741,7 +751,7 @@ def get_therapist_roster(
                 sitting_number=s.sitting_number,
                 total_sittings=s.course.total_sittings,
                 patient_token=s.sitting_number,
-                patient_first_name=pat.full_name.split()[0] if pat else "Patient",
+                patient_first_name=(pat.name_original.split()[0] if pat and pat.name_original else "Patient"),
                 procedure_code=s.course.procedure_code,
                 procedure_name=proc.name_en if proc else s.course.procedure_code,
                 room_id=s.room_id,
