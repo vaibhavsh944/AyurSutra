@@ -335,6 +335,50 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
   const [checklistByProcedure, setChecklistByProcedure] = useState<Record<string, FitnessChecklistQuestion[]>>({});
   const [pkAvailByOrder, setPkAvailByOrder] = useState<Record<number, any>>({});
   const [pkAvailLoadingId, setPkAvailLoadingId] = useState<number | null>(null);
+  const [editingPatPrefOrderId, setEditingPatPrefOrderId] = useState<number | null>(null);
+  const [patPrefDays, setPatPrefDays] = useState<string[]>(["MON", "TUE", "WED", "THU", "FRI", "SAT"]);
+  const [patPrefStart, setPatPrefStart] = useState<string>("08:00");
+  const [patPrefEnd, setPatPrefEnd] = useState<string>("12:00");
+  const [patPrefSaving, setPatPrefSaving] = useState<boolean>(false);
+
+  const handleSavePatientPref = async (order: TherapyOrderDraft) => {
+    if (!activePatient?.uhid) return;
+    if (patPrefDays.length === 0) {
+      notify("Select at least one available day for the patient.");
+      return;
+    }
+    if (patPrefStart >= patPrefEnd) {
+      notify("Preferred start time must be earlier than end time.");
+      return;
+    }
+    setPatPrefSaving(true);
+    try {
+      const res = await fetch(`${apiBase}/scheduling/patients/${encodeURIComponent(activePatient.uhid)}/availability`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...deviceHeaders },
+        credentials: "include",
+        body: JSON.stringify({
+          available_days: patPrefDays,
+          preferred_start_time: patPrefStart,
+          preferred_end_time: patPrefEnd,
+          blocked_dates: [],
+          notes: "Updated during doctor consultation per patient request.",
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        notify(err.detail || "Unable to update patient availability.");
+        return;
+      }
+      setEditingPatPrefOrderId(null);
+      notify("Patient availability updated — synced with Patient Portal & Supervisor!");
+      await loadOrderAvailability(order.id, order.procedure_code, order.start_date, order.durationMinutes);
+    } catch {
+      notify("Network error while updating patient availability.");
+    } finally {
+      setPatPrefSaving(false);
+    }
+  };
 
   const loadOrderAvailability = async (
     orderId: number,
@@ -3116,29 +3160,105 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                 </div>
 
                                 {avail?.patient_availability && (
-                                  <div className="text-xs text-emerald-400 flex flex-wrap items-center gap-2">
-                                    <span>
-                                      Patient Pref: <strong>{(avail.patient_availability.available_days || []).join(", ")}</strong> ·{" "}
-                                      {avail.patient_availability.preferred_start_time}–{avail.patient_availability.preferred_end_time}
-                                    </span>
-                                    {(avail.next_matching_dates?.length ?? 0) > 0 && (
-                                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                                        {avail.next_matching_dates.slice(0, 4).map((d: any) => (
-                                          <button
-                                            key={d.date}
-                                            type="button"
-                                            onClick={() => {
-                                              setTherapyOrders((prev) =>
-                                                prev.map((it) => (it.id === th.id ? { ...it, start_date: d.date } : it))
-                                              );
-                                              void loadOrderAvailability(th.id, th.procedure_code, d.date, th.durationMinutes);
-                                            }}
-                                            className="px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer"
-                                          >
-                                            {d.label}
-                                          </button>
-                                        ))}
+                                  <div className="space-y-2">
+                                    <div className="text-xs text-emerald-400 flex flex-wrap items-center gap-2">
+                                      <span>
+                                        Patient Pref: <strong>{(avail.patient_availability.available_days || []).join(", ")}</strong> ·{" "}
+                                        {avail.patient_availability.preferred_start_time}–{avail.patient_availability.preferred_end_time}
                                       </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (editingPatPrefOrderId === th.id) {
+                                            setEditingPatPrefOrderId(null);
+                                          } else {
+                                            setPatPrefDays(avail.patient_availability.available_days || ["MON", "TUE", "WED", "THU", "FRI", "SAT"]);
+                                            setPatPrefStart(avail.patient_availability.preferred_start_time || "08:00");
+                                            setPatPrefEnd(avail.patient_availability.preferred_end_time || "12:00");
+                                            setEditingPatPrefOrderId(th.id);
+                                          }
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-[var(--color-raised)] border border-[var(--color-border)] text-[var(--color-text)] text-xs font-semibold cursor-pointer hover:border-emerald-500"
+                                      >
+                                        {editingPatPrefOrderId === th.id ? "Close" : "Change Patient Pref"}
+                                      </button>
+                                      {(avail.next_matching_dates?.length ?? 0) > 0 && (
+                                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                                          {avail.next_matching_dates.slice(0, 4).map((d: any) => (
+                                            <button
+                                              key={d.date}
+                                              type="button"
+                                              onClick={() => {
+                                                setTherapyOrders((prev) =>
+                                                  prev.map((it) => (it.id === th.id ? { ...it, start_date: d.date } : it))
+                                                );
+                                                void loadOrderAvailability(th.id, th.procedure_code, d.date, th.durationMinutes);
+                                              }}
+                                              className="px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer"
+                                            >
+                                              {d.label}
+                                            </button>
+                                          ))}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {editingPatPrefOrderId === th.id && (
+                                      <div className="p-2.5 rounded-xl bg-[var(--color-raised)] border border-emerald-500/30 space-y-2 text-xs">
+                                        <div className="text-[11px] text-[var(--color-muted)]">
+                                          Update if the patient changed their mind during consultation (syncs to Patient Portal &amp; notifies Supervisor).
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                          {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => {
+                                            const on = patPrefDays.includes(day);
+                                            return (
+                                              <button
+                                                key={day}
+                                                type="button"
+                                                onClick={() =>
+                                                  setPatPrefDays((prev) =>
+                                                    prev.includes(day) ? prev.filter((x) => x !== day) : [...prev, day]
+                                                  )
+                                                }
+                                                className={`px-2 py-1 rounded-md text-xs font-bold border cursor-pointer ${
+                                                  on
+                                                    ? "bg-emerald-600 text-white border-emerald-500"
+                                                    : "bg-[var(--color-card)] text-[var(--color-muted)] border-[var(--color-border)]"
+                                                }`}
+                                              >
+                                                {day}
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="flex items-center gap-1.5">
+                                            <span className="text-[var(--color-muted)] font-semibold">From</span>
+                                            <input
+                                              type="time"
+                                              value={patPrefStart}
+                                              onChange={(e) => setPatPrefStart(e.target.value)}
+                                              className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                                            />
+                                          </label>
+                                          <label className="flex items-center gap-1.5">
+                                            <span className="text-[var(--color-muted)] font-semibold">To</span>
+                                            <input
+                                              type="time"
+                                              value={patPrefEnd}
+                                              onChange={(e) => setPatPrefEnd(e.target.value)}
+                                              className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                                            />
+                                          </label>
+                                          <button
+                                            type="button"
+                                            disabled={patPrefSaving}
+                                            onClick={() => void handleSavePatientPref(th)}
+                                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-60"
+                                          >
+                                            {patPrefSaving ? "Saving..." : "Save & Refresh Slots"}
+                                          </button>
+                                        </div>
+                                      </div>
                                     )}
                                   </div>
                                 )}

@@ -1345,7 +1345,7 @@ def upsert_patient_availability(
     uhid: str,
     payload: PatientAvailabilityUpsert,
     db: Session = Depends(get_sync_db),
-    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("availability:manage", "schedule:edit")),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("availability:manage", "schedule:edit", "plan:create")),
 ) -> dict[str, Any]:
     user, device, _ = auth
     clean_days = [d.upper().strip() for d in (payload.available_days or []) if d and d.strip()]
@@ -1388,7 +1388,7 @@ def upsert_patient_availability(
         actor_id=user.user_id,
         device_id=device.id,
         notify_patient=True,
-        notify_supervisor=False,
+        notify_supervisor=True,
     )
     return {"patient_uhid": uhid, "status": "SAVED", **impact}
 
