@@ -225,51 +225,6 @@ export const FamilyHubScreen: React.FC<FamilyHubScreenProps> = ({
         )}
       </div>
 
-      {/* Live Panchakarma & Care Updates Feed */}
-      {updates.length > 0 && (
-        <div className="bg-emerald-50/80 rounded-2xl p-4 border border-emerald-200 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Hospital Care Notifications ({updates.length})</span>
-            </span>
-          </div>
-          <div className="space-y-2">
-            {updates.slice(0, 4).map((upd) => (
-              <div
-                key={upd.id}
-                onClick={() => {
-                  if (upd.notification_id && !upd.is_read && onMarkNotificationRead) {
-                    onMarkNotificationRead(upd.notification_id);
-                  }
-                  if (upd.action_target === "direct_panchakarma" && onBookDirectPanchakarma) {
-                    onBookDirectPanchakarma(members[0]);
-                  } else if (upd.action_target === "panchakarma_schedule" && onOpenPanchakarma) {
-                    onOpenPanchakarma();
-                  } else if (upd.action_target === "care_summary" && onOpenCareSummary) {
-                    onOpenCareSummary();
-                  } else if (upd.action_target === "live_token") {
-                    onOpenQueue();
-                  }
-                }}
-                className={`w-full text-left p-3 rounded-xl bg-white border transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                  upd.is_read === false ? "border-emerald-400 shadow-xs" : "border-emerald-200/80 hover:border-emerald-400"
-                }`}
-              >
-                <div className="space-y-0.5 min-w-0">
-                  <div className="text-xs font-bold text-ayur-dark truncate flex items-center gap-1.5">
-                    {upd.is_read === false && <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />}
-                    <span>{upd.title}</span>
-                  </div>
-                  <div className="text-[11px] text-ayur-muted leading-snug">{upd.detail}</div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Header & Quick Action */}
       <div className="flex items-center justify-between">
         <div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Bot, Home, Sparkles, CalendarClock, ListOrdered, HelpCircle } from "lucide-react";
+import { Bot, Home, Sparkles, CalendarClock, ListOrdered, HelpCircle, X, ChevronRight, Bell } from "lucide-react";
 import { Header } from "./components/Header";
 import { AuthScreen } from "./screens/AuthScreen";
 import { FamilyHubScreen } from "./screens/FamilyHubScreen";
@@ -64,6 +64,7 @@ export function App() {
   const [intakePreregId, setIntakePreregId] = useState<string | null>(null);
   const [bookingIntent, setBookingIntent] = useState<"direct_panchakarma" | "doctor_consult" | null>(null);
   const [faqOpen, setFaqOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   // Persist current screen (for safe reload restoration)
   const navigateTo = (next: ScreenState) => {
@@ -213,7 +214,82 @@ export function App() {
         onSignOut={handleSignOut}
         showSignOut={screen !== "auth"}
         isKioskMode={isKioskMode}
+        notificationCount={portalUpdates.filter((u) => u.is_read === false).length}
+        onOpenNotifications={() => setNotificationsOpen((prev) => !prev)}
       />
+
+      {/* Notifications Drawer opened from Top Bell Icon */}
+      {screen !== "auth" && notificationsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/35 flex items-start justify-center pt-16 px-4"
+          onClick={() => setNotificationsOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-ayur-border shadow-2xl overflow-hidden max-h-[75vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-ayur-border flex items-center justify-between bg-emerald-50/70">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-ayur-dark">
+                <Bell className="w-4 h-4 text-ayur-primary" />
+                <span>Hospital Care Notifications ({portalUpdates.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(false)}
+                className="p-1 rounded-lg hover:bg-white text-ayur-muted hover:text-ayur-dark cursor-pointer"
+                aria-label="Close notifications"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-3 space-y-2">
+              {portalUpdates.length === 0 ? (
+                <div className="text-center py-8 text-xs text-ayur-muted">
+                  No notifications yet.
+                </div>
+              ) : (
+                portalUpdates.map((upd) => (
+                  <div
+                    key={upd.id}
+                    onClick={async () => {
+                      if (upd.notification_id && upd.is_read === false) {
+                        await patientApi.markNotificationRead(upd.notification_id).catch(() => {});
+                        syncPortalState();
+                      }
+                      setNotificationsOpen(false);
+                      if (upd.action_target === "direct_panchakarma") {
+                        navigateTo("direct_panchakarma");
+                      } else if (upd.action_target === "panchakarma_schedule") {
+                        navigateTo("panchakarma_schedule");
+                      } else if (upd.action_target === "care_summary") {
+                        navigateTo("care_summary");
+                      } else if (upd.action_target === "live_token") {
+                        navigateTo("live_token");
+                      }
+                    }}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                      upd.is_read === false
+                        ? "bg-emerald-50/60 border-emerald-400 shadow-xs"
+                        : "bg-white border-ayur-border hover:border-emerald-300"
+                    }`}
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-bold text-ayur-dark flex items-center gap-1.5">
+                        {upd.is_read === false && (
+                          <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+                        )}
+                        <span className="truncate">{upd.title}</span>
+                      </div>
+                      <div className="text-[11px] text-ayur-muted leading-snug">{upd.detail}</div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-700 shrink-0" />
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className={`flex-1 ${screen !== "auth" ? "pb-28" : "pb-12"}`}>
         {screen === "auth" && (
