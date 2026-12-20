@@ -427,6 +427,22 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
       if (res.ok) {
         const data = await res.json();
         setPkAvailByOrder((p) => ({ ...p, [orderId]: data }));
+        // Auto-sync Preferred Window & Start Date with patient's saved availability (single source of truth)
+        if (data?.patient_availability?.preferred_start_time) {
+          const pStart: string = data.patient_availability.preferred_start_time;
+          const pEnd: string = data.patient_availability.preferred_end_time || "18:00";
+          const derivedWindow = pStart >= "12:00" ? "AFTERNOON" : pEnd <= "13:00" ? "MORNING" : "ANY";
+          setTherapyOrders((prev) =>
+            prev.map((it) =>
+              it.id === orderId
+                ? {
+                    ...it,
+                    preferred_start_window: derivedWindow,
+                  }
+                : it
+            )
+          );
+        }
       }
     } catch {
       // Ignore transient network errors
@@ -3271,20 +3287,26 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                             </label>
                             <label className="space-y-1">
                               <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Preferred Window</span>
-                              <select
-                                value={th.preferred_start_window}
-                                onChange={(e) => {
-                                  const win = e.target.value;
-                                  setTherapyOrders((prev) =>
-                                    prev.map((it) => (it.id === th.id ? { ...it, preferred_start_window: win } : it))
-                                  );
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
-                              >
-                                <option value="MORNING">Morning (08:00–12:00)</option>
-                                <option value="AFTERNOON">Afternoon (12:00–16:30)</option>
-                                <option value="ANY">Flexible / Any</option>
-                              </select>
+                              {pkAvailByOrder[th.id]?.patient_availability?.preferred_start_time ? (
+                                <div className="w-full px-2.5 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold">
+                                  Patient: {pkAvailByOrder[th.id].patient_availability.preferred_start_time}–{pkAvailByOrder[th.id].patient_availability.preferred_end_time}
+                                </div>
+                              ) : (
+                                <select
+                                  value={th.preferred_start_window}
+                                  onChange={(e) => {
+                                    const win = e.target.value;
+                                    setTherapyOrders((prev) =>
+                                      prev.map((it) => (it.id === th.id ? { ...it, preferred_start_window: win } : it))
+                                    );
+                                  }}
+                                  className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                                >
+                                  <option value="MORNING">Morning (08:00–12:00)</option>
+                                  <option value="AFTERNOON">Afternoon (12:00–16:30)</option>
+                                  <option value="ANY">Flexible / Any</option>
+                                </select>
+                              )}
                             </label>
                             <label className="space-y-1">
                               <span className="block text-[10px] font-bold uppercase text-[var(--color-muted)]">Start Date</span>
@@ -3412,93 +3434,64 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                           </span>
                                         )}
                                       </div>
-                                      <div className="p-2.5 rounded-xl bg-[var(--color-raised)] border border-emerald-500/30 space-y-2 text-xs">
-                                        <div className="text-[11px] text-[var(--color-muted)]">
-                                          Update if the patient changed their mind during consultation (syncs to Patient Portal &amp; notifies Supervisor).
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                          {WEEK_ORDER.map((day) => {
-                                            const activeDays = isEditing ? patPrefDays : savedDaysSorted.length > 0 ? savedDaysSorted : WEEK_ORDER;
-                                            const on = activeDays.includes(day);
-                                            return (
-                                              <button
-                                                key={day}
-                                                type="button"
-                                                onClick={() => {
-                                                  if (!isEditing) {
-                                                    const base = savedDaysSorted.length > 0 ? savedDaysSorted : [...WEEK_ORDER];
-                                                    setPatPrefDays(base.includes(day) ? base.filter((x) => x !== day) : [...base, day]);
-                                                    setPatPrefStart(avail?.patient_availability?.preferred_start_time || "08:00");
-                                                    setPatPrefEnd(avail?.patient_availability?.preferred_end_time || "12:00");
-                                                    setEditingPatPrefOrderId(th.id);
-                                                  } else {
+                                      {isEditing && (
+                                        <div className="p-2.5 rounded-xl bg-[var(--color-raised)] border border-emerald-500/30 space-y-2 text-xs">
+                                          <div className="text-[11px] text-[var(--color-muted)]">
+                                            Update only if the patient changed their mind during consultation (syncs to Patient Portal &amp; notifies Supervisor).
+                                          </div>
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {WEEK_ORDER.map((day) => {
+                                              const on = patPrefDays.includes(day);
+                                              return (
+                                                <button
+                                                  key={day}
+                                                  type="button"
+                                                  onClick={() =>
                                                     setPatPrefDays((prev) =>
                                                       prev.includes(day) ? prev.filter((x) => x !== day) : [...prev, day]
-                                                    );
+                                                    )
                                                   }
-                                                }}
-                                                className={`px-2.5 py-1 rounded-md text-xs font-bold border cursor-pointer ${
-                                                  on
-                                                    ? "bg-emerald-600 text-white border-emerald-500"
-                                                    : "bg-[var(--color-card)] text-[var(--color-muted)] border-[var(--color-border)]"
-                                                }`}
-                                              >
-                                                {day}
-                                              </button>
-                                            );
-                                          })}
+                                                  className={`px-2.5 py-1 rounded-md text-xs font-bold border cursor-pointer ${
+                                                    on
+                                                      ? "bg-emerald-600 text-white border-emerald-500"
+                                                      : "bg-[var(--color-card)] text-[var(--color-muted)] border-[var(--color-border)]"
+                                                  }`}
+                                                >
+                                                  {day}
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <label className="flex items-center gap-1.5">
+                                              <span className="text-[var(--color-muted)] font-semibold">From</span>
+                                              <input
+                                                type="time"
+                                                value={patPrefStart}
+                                                onChange={(e) => setPatPrefStart(e.target.value)}
+                                                className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                                              />
+                                            </label>
+                                            <label className="flex items-center gap-1.5">
+                                              <span className="text-[var(--color-muted)] font-semibold">To</span>
+                                              <input
+                                                type="time"
+                                                value={patPrefEnd}
+                                                onChange={(e) => setPatPrefEnd(e.target.value)}
+                                                className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
+                                              />
+                                            </label>
+                                            <button
+                                              type="button"
+                                              disabled={patPrefSaving}
+                                              onClick={() => void handleSavePatientPref(th)}
+                                              className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-60"
+                                            >
+                                              {patPrefSaving ? "Saving..." : "Save & Refresh Slots"}
+                                            </button>
+                                          </div>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <label className="flex items-center gap-1.5">
-                                            <span className="text-[var(--color-muted)] font-semibold">From</span>
-                                            <input
-                                              type="time"
-                                              value={isEditing ? patPrefStart : avail?.patient_availability?.preferred_start_time || "08:00"}
-                                              onChange={(e) => {
-                                                if (!isEditing) {
-                                                  setPatPrefDays(savedDaysSorted.length > 0 ? savedDaysSorted : [...WEEK_ORDER]);
-                                                  setPatPrefEnd(avail?.patient_availability?.preferred_end_time || "12:00");
-                                                  setEditingPatPrefOrderId(th.id);
-                                                }
-                                                setPatPrefStart(e.target.value);
-                                              }}
-                                              className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
-                                            />
-                                          </label>
-                                          <label className="flex items-center gap-1.5">
-                                            <span className="text-[var(--color-muted)] font-semibold">To</span>
-                                            <input
-                                              type="time"
-                                              value={isEditing ? patPrefEnd : avail?.patient_availability?.preferred_end_time || "12:00"}
-                                              onChange={(e) => {
-                                                if (!isEditing) {
-                                                  setPatPrefDays(savedDaysSorted.length > 0 ? savedDaysSorted : [...WEEK_ORDER]);
-                                                  setPatPrefStart(avail?.patient_availability?.preferred_start_time || "08:00");
-                                                  setEditingPatPrefOrderId(th.id);
-                                                }
-                                                setPatPrefEnd(e.target.value);
-                                              }}
-                                              className="px-2 py-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]"
-                                            />
-                                          </label>
-                                          <button
-                                            type="button"
-                                            disabled={patPrefSaving}
-                                            onClick={() => {
-                                              if (!isEditing) {
-                                                setPatPrefDays(savedDaysSorted.length > 0 ? savedDaysSorted : [...WEEK_ORDER]);
-                                                setPatPrefStart(avail?.patient_availability?.preferred_start_time || "08:00");
-                                                setPatPrefEnd(avail?.patient_availability?.preferred_end_time || "12:00");
-                                                setEditingPatPrefOrderId(th.id);
-                                              }
-                                              void handleSavePatientPref(th);
-                                            }}
-                                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-60"
-                                          >
-                                            {patPrefSaving ? "Saving..." : "Save & Refresh Slots"}
-                                          </button>
-                                        </div>
-                                      </div>
+                                      )}
                                     </div>
                                   );
                                 })()}
@@ -3509,62 +3502,113 @@ export const DoctorHomeScreen: React.FC<DoctorHomeScreenProps> = ({
                                   </div>
                                 )}
 
-                                {avail?.slots && avail.slots.length > 0 ? (
-                                  <div className="space-y-2">
-                                    <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto">
-                                      {avail.slots.map((sl: any) => {
-                                        const isPicked = th.preferred_slot_time === sl.start_time;
-                                        const rangeLabel = sl.room_block_end_time
-                                          ? `${sl.start_time}–${sl.room_block_end_time}`
-                                          : sl.start_time;
-                                        return (
-                                          <button
-                                            key={sl.start_time}
-                                            type="button"
-                                            onClick={() =>
-                                              setTherapyOrders((prev) =>
-                                                prev.map((it) =>
-                                                  it.id === th.id
-                                                    ? {
-                                                        ...it,
-                                                        preferred_slot_time: isPicked ? "" : sl.start_time,
-                                                        preferred_start_window: sl.period,
-                                                        assign_immediately: !isPicked,
-                                                      }
-                                                    : it
-                                                )
-                                              )
-                                            }
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border cursor-pointer ${
-                                              isPicked
-                                                ? "bg-emerald-600 text-white border-emerald-500"
-                                                : sl.matches_patient_pref === false
-                                                ? "bg-[var(--color-raised)] text-[var(--color-muted)] border-[var(--color-border)] hover:border-amber-400"
-                                                : "bg-[var(--color-raised)] text-[var(--color-text)] border-[var(--color-border)] hover:border-emerald-500"
-                                            }`}
-                                          >
-                                            {rangeLabel} ({sl.available_room_count} rm free)
-                                          </button>
+                                {(() => {
+                                  const allSlots: any[] = avail?.slots || [];
+                                  const hasPatPref = Boolean(avail?.patient_availability?.preferred_start_time);
+                                  const visibleSlots = hasPatPref
+                                    ? allSlots.filter((sl: any) => sl.matches_patient_pref !== false)
+                                    : allSlots.filter((sl: any) => {
+                                        if (th.preferred_start_window === "MORNING") return sl.start_time < "12:00";
+                                        if (th.preferred_start_window === "AFTERNOON") return sl.start_time >= "12:00";
+                                        return true;
+                                      });
+
+                                  // Preview upcoming sitting dates from Start Date + Frequency + Sittings + Patient's allowed days
+                                  const sittingDatesPreview: string[] = [];
+                                  if (th.start_date && th.sittings > 0) {
+                                    const stepDays = th.frequency === "WEEKLY" ? 7 : th.frequency === "ALTERNATE_DAY" ? 2 : 1;
+                                    const allowedDaySet = new Set<string>(
+                                      (avail?.patient_availability?.available_days || []).map((d: string) => d.toUpperCase())
+                                    );
+                                    const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+                                    const cur = new Date(`${th.start_date}T00:00:00`);
+                                    let guard = 0;
+                                    while (sittingDatesPreview.length < Math.min(th.sittings, 10) && guard < 180) {
+                                      guard++;
+                                      const dayCode = dayNames[cur.getDay()];
+                                      if (allowedDaySet.size === 0 || allowedDaySet.has(dayCode)) {
+                                        sittingDatesPreview.push(
+                                          cur.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
                                         );
-                                      })}
-                                    </div>
-                                    {th.preferred_slot_time && (
-                                      <div className="text-xs text-emerald-500 font-semibold">
-                                        {(() => {
-                                          const picked = avail.slots.find((s: any) => s.start_time === th.preferred_slot_time);
-                                          const label = picked?.room_block_end_time
-                                            ? `${picked.start_time}–${picked.room_block_end_time}`
-                                            : th.preferred_slot_time;
-                                          return `Selected ${label} — will auto-reserve an open room & therapist and update the Supervisor when consultation is signed!`;
-                                        })()}
+                                        cur.setDate(cur.getDate() + stepDays);
+                                      } else {
+                                        cur.setDate(cur.getDate() + 1);
+                                      }
+                                    }
+                                  }
+
+                                  if (visibleSlots.length > 0) {
+                                    return (
+                                      <div className="space-y-2">
+                                        <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto">
+                                          {visibleSlots.map((sl: any) => {
+                                            const isPicked = th.preferred_slot_time === sl.start_time;
+                                            const rangeLabel = sl.room_block_end_time
+                                              ? `${sl.start_time}–${sl.room_block_end_time}`
+                                              : sl.start_time;
+                                            return (
+                                              <button
+                                                key={sl.start_time}
+                                                type="button"
+                                                onClick={() =>
+                                                  setTherapyOrders((prev) =>
+                                                    prev.map((it) =>
+                                                      it.id === th.id
+                                                        ? {
+                                                            ...it,
+                                                            preferred_slot_time: isPicked ? "" : sl.start_time,
+                                                            preferred_start_window: sl.period,
+                                                            assign_immediately: !isPicked,
+                                                          }
+                                                        : it
+                                                    )
+                                                  )
+                                                }
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border cursor-pointer ${
+                                                  isPicked
+                                                    ? "bg-emerald-600 text-white border-emerald-500"
+                                                    : "bg-[var(--color-raised)] text-[var(--color-text)] border-[var(--color-border)] hover:border-emerald-500"
+                                                }`}
+                                              >
+                                                {rangeLabel} ({sl.available_room_count} rm free)
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                        {th.preferred_slot_time && (
+                                          <div className="text-xs text-emerald-500 font-semibold">
+                                            {(() => {
+                                              const picked = visibleSlots.find((s: any) => s.start_time === th.preferred_slot_time);
+                                              const label = picked?.room_block_end_time
+                                                ? `${picked.start_time}–${picked.room_block_end_time}`
+                                                : th.preferred_slot_time;
+                                              return `Selected ${label} — will auto-reserve an open room & therapist and update the Supervisor when consultation is signed!`;
+                                            })()}
+                                          </div>
+                                        )}
+                                        {sittingDatesPreview.length > 0 && (
+                                          <div className="text-xs text-[var(--color-muted)]">
+                                            <strong className="text-[var(--color-text)]">
+                                              Planned Sittings ({th.frequency === "WEEKLY" ? "Weekly" : th.frequency === "ALTERNATE_DAY" ? "Alternate Day" : "Daily"} · {th.sittings} total):
+                                            </strong>{" "}
+                                            {sittingDatesPreview.join(" · ")}
+                                            {th.sittings > 10 ? ` … (+${th.sittings - 10} more)` : ""}
+                                          </div>
+                                        )}
                                       </div>
-                                    )}
-                                  </div>
-                                ) : avail ? (
-                                  <div className="text-[11px] text-amber-400">
-                                    No open slots match on {th.start_date}. Supervisor will propose the earliest available slot after sign-off.
-                                  </div>
-                                ) : null}
+                                    );
+                                  }
+                                  if (avail) {
+                                    return (
+                                      <div className="text-xs text-amber-400">
+                                        {hasPatPref
+                                          ? `No open room slots fit the patient's window (${avail.patient_availability.preferred_start_time}–${avail.patient_availability.preferred_end_time}) for ${th.durationMinutes} min therapy on ${th.start_date}. Click Edit Days & Hours to adjust or pick another date.`
+                                          : `No open slots match on ${th.start_date}. Supervisor will propose the earliest available slot after sign-off.`}
+                                      </div>
+                                    );
+                                  }
+                                  return null;
+                                })()}
                               </div>
                             );
                           })()}
