@@ -14,6 +14,7 @@ import {
   X,
   RefreshCw,
   Calendar,
+  Users,
 } from "lucide-react";
 import { SampleBadge } from "../ui/components/SampleBadge";
 import { EmptyView } from "../ui/components/EmptyView";
@@ -95,8 +96,25 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   searchQuery = "",
 }) => {
   const { tr, lang } = useLanguage();
-  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "therapy_arrivals" | "new_patient" | "find_patient" | "followups">("queue");
+  const [activeTab, setActiveTab] = useState<"queue" | "online_arrivals" | "therapy_arrivals" | "previous_patients" | "new_patient" | "find_patient" | "followups">("queue");
   const [filterText, setFilterText] = useState(searchQuery);
+  const [previousPatients, setPreviousPatients] = useState<Array<{
+    uhid: string;
+    name: string;
+    age: number | null;
+    gender: string;
+    phone_masked: string;
+    registered_at: string | null;
+    total_visits: number;
+    last_visit_date: string | null;
+    last_visit_type: string | null;
+    total_courses: number;
+    completed_sittings: number;
+    total_sittings: number;
+    status: string;
+  }>>([]);
+  const [previousPatientsLoading, setPreviousPatientsLoading] = useState(false);
+  const [previousPatientsQuery, setPreviousPatientsQuery] = useState("");
   const [therapyArrivals, setTherapyArrivals] = useState<Array<{
     session_id: string;
     session_code: string;
@@ -142,6 +160,34 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
   const [duplicateOverrideReason, setDuplicateOverrideReason] = useState<string>("");
   const [checkInSubmitting, setCheckInSubmitting] = useState<boolean>(false);
   const [checkInSuccessPayload, setCheckInSuccessPayload] = useState<any | null>(null);
+
+  // Fetch all previous/registered patients when tab is open
+  const fetchPreviousPatients = useCallback(async (qStr = "") => {
+    setPreviousPatientsLoading(true);
+    try {
+      const url = `${_apiBase}/reception/previous-patients?limit=150${qStr.trim() ? `&q=${encodeURIComponent(qStr.trim())}` : ""}`;
+      const res = await fetch(url, {
+        headers: { ..._deviceHeaders },
+        credentials: "include",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPreviousPatients(Array.isArray(data?.items) ? data.items : []);
+      }
+    } catch {
+      // silent
+    } finally {
+      setPreviousPatientsLoading(false);
+    }
+  }, [_apiBase, _deviceHeaders]);
+
+  useEffect(() => {
+    if (activeTab !== "previous_patients") return;
+    const t = setTimeout(() => {
+      void fetchPreviousPatients(previousPatientsQuery);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [activeTab, previousPatientsQuery, fetchPreviousPatients]);
 
   // Fetch online arrivals from Hospital API (<2s LAN / <5s relay timing per Section 8.3)
   const fetchOnlineArrivals = useCallback(async (): Promise<OnlineArrivalItem[]> => {
@@ -990,6 +1036,7 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               badge: therapyArrivals.filter((t) => t.status === "SCHEDULED").length || undefined,
             },
             { id: "new_patient", label: tr("reception.tab.register", "Register New Patient"), icon: UserPlus },
+            { id: "previous_patients", label: tr("reception.tab.previous_patients", "Previous Patients"), icon: Users },
             { id: "find_patient", label: tr("reception.tab.find_patient", "Find Patient Records"), icon: Search },
             { id: "followups", label: tr("reception.tab.followups", "Follow-Up Tracker"), icon: Clock },
           ].map((tab) => {
@@ -1562,6 +1609,125 @@ export const ReceptionHomeScreen: React.FC<ReceptionHomeScreenProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Tab: Previous Patients (All Registered History) */}
+      {activeTab === "previous_patients" && (
+        <div className="rounded-3xl bg-[var(--color-card)] border border-[var(--color-border)] p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-sm text-[var(--color-text)]">
+                Previous &amp; Registered Patients ({previousPatients.length})
+              </h3>
+              <p className="text-xs text-[var(--color-muted)]">
+                Complete list of previously registered patients with visit counts, Panchakarma therapy progress, and quick check-in.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={previousPatientsQuery}
+                  onChange={(e) => setPreviousPatientsQuery(e.target.value)}
+                  placeholder="Filter by name or UHID..."
+                  className="pl-8 pr-3 py-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-raised)] text-xs text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-action)]"
+                />
+                <Search className="w-3.5 h-3.5 text-[var(--color-muted)] absolute left-2.5 top-2 pointer-events-none" />
+              </div>
+              <button
+                type="button"
+                onClick={() => void fetchPreviousPatients(previousPatientsQuery)}
+                className="px-3 py-1.5 rounded-xl bg-[var(--color-raised)] border border-[var(--color-border)] text-xs font-bold cursor-pointer"
+              >
+                {previousPatientsLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
+          </div>
+
+          {previousPatientsLoading && previousPatients.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[var(--color-muted)]">
+              Loading previous patient records...
+            </div>
+          ) : previousPatients.length === 0 ? (
+            <EmptyView
+              title="No previous patients found"
+              description="Registered patients and their visit/therapy history will appear here permanently."
+              actionLabel={tr("reception.new_patient", "New Patient")}
+              onAction={() => setActiveTab("new_patient")}
+            />
+          ) : (
+            <div className="overflow-x-auto border border-[var(--color-border)] rounded-2xl">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-[var(--color-raised)] text-[var(--color-muted)] border-b border-[var(--color-border)]">
+                  <tr>
+                    <th className="py-2.5 px-3 font-bold">UHID</th>
+                    <th className="py-2.5 px-3 font-bold">Patient Name</th>
+                    <th className="py-2.5 px-3 font-bold">Age / Gender</th>
+                    <th className="py-2.5 px-3 font-bold">Phone</th>
+                    <th className="py-2.5 px-3 font-bold">Visits</th>
+                    <th className="py-2.5 px-3 font-bold">Last Visit</th>
+                    <th className="py-2.5 px-3 font-bold">Therapy Progress</th>
+                    <th className="py-2.5 px-3 font-bold text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-border)]">
+                  {previousPatients.map((p) => (
+                    <tr key={p.uhid} className="hover:bg-[var(--color-raised)]/40 transition-colors">
+                      <td className="py-2.5 px-3 font-mono font-semibold text-[var(--color-action)] whitespace-nowrap">
+                        {p.uhid}
+                      </td>
+                      <td className="py-2.5 px-3 font-bold text-[var(--color-text)] whitespace-nowrap">
+                        {p.name}
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--color-muted)] whitespace-nowrap">
+                        {p.age ?? "—"} yrs · {p.gender}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[var(--color-muted)] whitespace-nowrap">
+                        {p.phone_masked}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--color-raised)] font-bold">
+                          {p.total_visits}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-[var(--color-muted)] whitespace-nowrap">
+                        {p.last_visit_date || p.registered_at || "—"}
+                        {p.last_visit_type === "EMERGENCY" && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 text-[10px] font-bold">
+                            EMERGENCY
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        {p.total_courses > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[11px]">
+                            {p.completed_sittings}/{p.total_sittings} sittings ({p.total_courses} course{p.total_courses > 1 ? "s" : ""})
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCheckInUhid(p.uhid);
+                            setCheckInDupAlert(null);
+                            setCheckInDupReason("");
+                            setIsCheckInOpen(true);
+                          }}
+                          className="px-3 py-1 rounded-lg bg-[var(--color-action)] text-[var(--color-action-text)] font-bold text-[11px] hover:brightness-95 cursor-pointer"
+                        >
+                          Check In
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

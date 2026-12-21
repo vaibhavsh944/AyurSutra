@@ -964,3 +964,99 @@ def mark_panchakarma_arrived_by_reception(
         notes="Checked in at Reception Desk for Panchakarma sitting",
     )
     return {"session_id": str(ses.id), "status": ses.status}
+
+
+@router.get("/previous-patients")
+def get_previous_patients(
+    q: str = Query("", max_length=80),
+    limit: int = Query(100, ge=1, le=300),
+    db: Session = Depends(get_sync_db),
+    auth: tuple[AppUser, Device, LoginSession] = Depends(require_permission("patient:search")),
+) -> dict[str, Any]:
+    """Return all registered patients with visit history & Panchakarma course summary (bulk queries)."""
+    from backend.app.models.patient import PatientContact
+    from backend.app.models.scheduling import Course
+    from backend.app.models.visit import Visit
+    from sqlalchemy import desc, func
+
+    pat_q = select(Patient).where(Patient.voided_at.is_(None))
+    if q.strip():
+        like_term = f"%{q.strip()}%"
+        pat_q = pat_q.where(
+            (Patient.name_original.ilike(like_term))
+            | (Patient.name_latin.ilike(like_term))
+            | (Patient.uhid.ilike(like_term))
+        )
+    patients = db.scalars(pat_q.order_by(desc(Patient.created_at)).limit(limit)).all()
+    if not patients:
+        return {"items": [], "total_count": 0}
+
+    uhids = [p.uhid for p in patients]
+
+    # Bulk phone lookup
+    contacts = db.scalars(
+        select(PatientContact).where(
+            PatientContact.patient_uhid.in_(uhids),
+            PatientContact.voided_at.is_(None),
+        )
+    ).all()
+    phone_map: dict[str, str] = {}
+    for c in contacts:
+        if c.patient_uhid not in phone_map or c.is_primary:
+            phone_map[c.patient_uhid] = mask_phone(c.phone)
+
+    # Bulk visit stats
+    visit_rows = db.execute(
+        select(
+            Visit.patient_uhid,
+            func.count(Visit.id).label("total_visits"),
+            func.max(Visit.check_in_time).label("last_visit_at"),
+        )
+        .where(Visit.patient_uhid.in_(uhids), Visit.voided_at.is_(None))
+        .group_by(Visit.patient_uhid)
+    ).all()
+    visit_map = {r.patient_uhid: (int(r.total_visits or 0), r.last_visit_at) for r in visit_rows}
+
+    # Bulk latest visit type
+    last_visit_type_map: dict[str, str] = {}
+    recent_visits = db.scalars(
+        select(Visit)
+        .where(Visit.patient_uhid.in_(uhids), Visit.voided_at.is_(None))
+        .order_by(desc(Visit.check_in_time))
+    ).all()
+    for v in recent_visits:
+        if v.patient_uhid not in last_visit_type_map:
+            last_visit_type_map[v.patient_uhid] = v.visit_type or "OPD"
+
+    # Bulk Panchakarma course stats
+    courses = db.scalars(
+        select(Course).where(Course.patient_uhid.in_(uhids), Course.voided_at.is_(None))
+    ).all()
+    course_map: dict[str, list[int]] = {}
+    for c in courses:
+        arr = course_map.setdefault(c.patient_uhid, [0, 0, 0])
+        arr[0] += 1
+        arr[1] += int(c.completed_sittings or 0)
+        arr[2] += int(c.total_sittings or 0)
+
+    items: list[dict[str, Any]] = []
+    for p in patients:
+        tv, last_at = visit_map.get(p.uhid, (0, None))
+        c_count, c_done, c_total = course_map.get(p.uhid, [0, 0, 0])
+        items.append({
+            "uhid": p.uhid,
+            "name": p.name_original or p.name_latin or p.uhid,
+            "age": p.estimated_age_years,
+            "gender": p.gender or "UNKNOWN",
+            "phone_masked": phone_map.get(p.uhid, "—"),
+            "registered_at": p.created_at.strftime("%Y-%m-%d") if p.created_at else None,
+            "total_visits": tv,
+            "last_visit_date": last_at.strftime("%Y-%m-%d") if last_at else None,
+            "last_visit_type": last_visit_type_map.get(p.uhid),
+            "total_courses": c_count,
+            "completed_sittings": c_done,
+            "total_sittings": c_total,
+            "status": p.status or "ACTIVE",
+        })
+
+    return {"items": items, "total_count": len(items)}
