@@ -950,14 +950,15 @@ def preview_vip_insertion(
     target_date = earliest_time.date()
     target_time = earliest_time.time()
 
-    # Find suitable rooms
+    # All available PK rooms operate as a common pool for emergency/FCFS allocation
     rooms = db.scalars(
-        select(Resource).where(
+        select(Resource)
+        .where(
             Resource.type == "ROOM",
-            Resource.room_type == proc.room_type_needed,
             Resource.status == "AVAILABLE",
             Resource.voided_at.is_(None),
         )
+        .order_by(Resource.name.asc())
     ).all()
 
     # Find suitable therapists
@@ -983,7 +984,15 @@ def preview_vip_insertion(
     max_shift_cap = int(get_setting_value(db, "cascade_max_shift_minutes", 120))
 
     option_idx = 1
-    for r in rooms[:3]:
+    bath_buf = int(getattr(proc, "bath_minutes", 0) or 0)
+    if bath_buf == 0 and getattr(proc, "requires_bath", False):
+        bath_buf = int(get_setting_value(db, "washroom_buffer_minutes", 10))
+    clean_buf = int(get_setting_value(db, "cleaning_buffer_minutes", 10))
+    emerg_block_mins = duration_mins + bath_buf + clean_buf
+
+    for r in rooms:
+        if len(options) >= 3:
+            break
         for t in therapists[:2]:
             if len(options) >= 3:
                 break
@@ -1009,7 +1018,7 @@ def preview_vip_insertion(
                         patients_affected=0,
                         total_delay_minutes=0,
                         days_moved=0,
-                        explanation=f"Direct booking into free slot in {r.name} with {t.name}",
+                        explanation=f"Direct booking into free room {r.name} with {t.name} (no patients delayed).",
                         vip_start_time=target_time.strftime("%H:%M"),
                         vip_room_name=r.name,
                         vip_therapist_name=t.name,
@@ -1017,80 +1026,105 @@ def preview_vip_insertion(
                     )
                 )
                 option_idx += 1
+                break
+
+            # Find all active/waiting sessions in this room on target_date
+            room_sessions = db.scalars(
+                select(SchedSession)
+                .where(
+                    SchedSession.room_id == r.id,
+                    SchedSession.session_date == target_date,
+                    SchedSession.status.in_(["ARRIVED", "IN_PROCEDURE", "WASHROOM", "CLEANING", "PROPOSED", "SCHEDULED"]),
+                    SchedSession.voided_at.is_(None),
+                )
+                .order_by(SchedSession.start_time.asc())
+            ).all()
+
+            if not room_sessions:
                 continue
 
-            # If occupied by an unstarted session or in buffer, find conflicting session via reservation overlap
-            st_target = _to_ist_datetime(target_date, target_time)
-            et_target = st_target + datetime.timedelta(minutes=duration_mins + 25)
-            ts_str = _build_tsrange_str(st_target, et_target)
-            overlap_res = db.scalars(
-                select(Reservation).where(
-                    Reservation.resource_id.in_([r.id, t.id]),
-                    Reservation.voided_at.is_(None),
-                    Reservation.time_range.op("&&")(ts_str),
-                )
-            ).first()
+            # If a procedure overlapping target_time is already started, let it complete first!
+            active_now = None
+            target_dt = _to_ist_datetime(target_date, target_time)
+            for rs in room_sessions:
+                rs_st = _to_ist_datetime(target_date, rs.start_time)
+                rs_et = _to_ist_datetime(target_date, rs.end_time) + datetime.timedelta(minutes=clean_buf)
+                if rs.status in ("ARRIVED", "IN_PROCEDURE", "WASHROOM", "CLEANING") and rs_st <= target_dt < rs_et:
+                    active_now = rs
+                    break
 
-            conflicting = None
-            if overlap_res and overlap_res.session_id:
-                conflicting = db.get(SchedSession, overlap_res.session_id)
+            if active_now:
+                vip_start_dt = _to_ist_datetime(target_date, active_now.end_time) + datetime.timedelta(minutes=bath_buf + clean_buf)
+                wait_note = f"after current in-progress sitting completes ({active_now.end_time.strftime('%H:%M')})"
+            else:
+                vip_start_dt = target_dt
+                wait_note = f"immediately at {target_time.strftime('%H:%M')}"
 
-            if conflicting and conflicting.status in ("PROPOSED", "SCHEDULED"):
-                # Calculate exact downstream shift: emergency therapy + bath buffer + 10m cleaning
-                bath_buf = int(getattr(proc, "bath_minutes", 0) or 0)
-                if bath_buf == 0 and getattr(proc, "requires_bath", False):
-                    bath_buf = int(get_setting_value(db, "washroom_buffer_minutes", 10))
-                clean_buf = int(get_setting_value(db, "cleaning_buffer_minutes", 10))
-                shift_mins = duration_mins + bath_buf + clean_buf
+            vip_end_dt = vip_start_dt + datetime.timedelta(minutes=emerg_block_mins)
+
+            # Cascade every unstarted session that overlaps or comes after the emergency window
+            to_shift = [
+                rs for rs in room_sessions
+                if rs.status in ("PROPOSED", "SCHEDULED")
+                and _to_ist_datetime(target_date, rs.end_time) > vip_start_dt
+            ]
+            if not to_shift:
+                continue
+
+            moved_list: list[CascadeMovedSession] = []
+            cursor_dt = vip_end_dt
+            total_delay = 0
+            valid = True
+            for rs in to_shift:
+                rs_dur = int(getattr(rs.course.procedure, "standard_duration_minutes", 30) or 30) if rs.course and getattr(rs.course, "procedure", None) else 30
+                rs_bath = int(getattr(rs.course.procedure, "bath_minutes", 0) or 0) if rs.course and getattr(rs.course, "procedure", None) else 0
+                rs_old_dt = _to_ist_datetime(target_date, rs.start_time)
+                if rs_old_dt >= cursor_dt:
+                    cursor_dt = _to_ist_datetime(target_date, rs.end_time) + datetime.timedelta(minutes=rs_bath + clean_buf)
+                    continue
+                shift_mins = max(0, int((cursor_dt - rs_old_dt).total_seconds() // 60))
                 if shift_mins > max_shift_cap:
-                    continue  # Shift above cap is not offered (Acceptance #3)
-
-                new_st = (datetime.datetime.combine(target_date, conflicting.start_time) + datetime.timedelta(minutes=shift_mins)).time()
-                new_et = (datetime.datetime.combine(target_date, conflicting.end_time) + datetime.timedelta(minutes=shift_mins)).time()
-
-                # Verify downstream constraints
-                c_checks, _ = check_session_constraints(
-                    db=db,
-                    patient_uhid=conflicting.course.patient_uhid,
-                    procedure_code=conflicting.course.procedure_code,
-                    session_date=target_date,
-                    start_time=new_st,
-                    room_id=r.id,
-                    therapist_id=conflicting.therapist_id,
-                    exclude_session_id=conflicting.id,
-                )
-
-                if c_checks.all_passed:
-                    cost = (1 * weight_pat) + (shift_mins * weight_del) + (0 * weight_day)
-                    pat_obj = db.scalars(select(Patient).where(Patient.uhid == conflicting.course.patient_uhid)).first()
-                    p_name = _patient_display_name(pat_obj)
-
-                    options.append(
-                        CascadeOption(
-                            option_index=option_idx,
-                            cost=cost,
-                            patients_affected=1,
-                            total_delay_minutes=shift_mins,
-                            days_moved=0,
-                            explanation=f"Insert VIP at {target_time.strftime('%H:%M')} in {r.name}; shift {p_name} by {shift_mins}m",
-                            vip_start_time=target_time.strftime("%H:%M"),
-                            vip_room_name=r.name,
-                            vip_therapist_name=t.name,
-                            moved_sessions=[
-                                CascadeMovedSession(
-                                    session_id=conflicting.id,
-                                    patient_name=p_name,
-                                    procedure_name=conflicting.course.procedure_code,
-                                    old_start=conflicting.start_time.strftime("%H:%M"),
-                                    new_start=new_st.strftime("%H:%M"),
-                                    delay_minutes=shift_mins,
-                                    days_moved=0,
-                                    explanation=f"Cascaded to {new_st.strftime('%H:%M')} to accommodate emergency VIP",
-                                )
-                            ],
-                        )
+                    valid = False
+                    break
+                pat_obj = db.scalars(select(Patient).where(Patient.uhid == rs.course.patient_uhid)).first()
+                p_name = _patient_display_name(pat_obj)
+                new_st_str = cursor_dt.strftime("%H:%M")
+                moved_list.append(
+                    CascadeMovedSession(
+                        session_id=rs.id,
+                        patient_name=p_name,
+                        procedure_name=rs.course.procedure_code,
+                        old_start=rs.start_time.strftime("%H:%M"),
+                        new_start=new_st_str,
+                        delay_minutes=shift_mins,
+                        days_moved=0,
+                        explanation=f"Rescheduled to {new_st_str} (+{shift_mins}m) after emergency patient & room cleaning.",
                     )
-                    option_idx += 1
+                )
+                total_delay += shift_mins
+                cursor_dt = cursor_dt + datetime.timedelta(minutes=rs_dur + rs_bath + clean_buf)
+
+            if valid and moved_list:
+                cost = (len(moved_list) * weight_pat) + (total_delay * weight_del)
+                options.append(
+                    CascadeOption(
+                        option_index=option_idx,
+                        cost=cost,
+                        patients_affected=len(moved_list),
+                        total_delay_minutes=total_delay,
+                        days_moved=0,
+                        explanation=(
+                            f"Assign emergency in {r.name} {wait_note}; "
+                            f"reschedule {len(moved_list)} waiting patient(s) & send alerts."
+                        ),
+                        vip_start_time=vip_start_dt.strftime("%H:%M"),
+                        vip_room_name=r.name,
+                        vip_therapist_name=t.name,
+                        moved_sessions=moved_list,
+                    )
+                )
+                option_idx += 1
+                break
 
     # If fewer than 3 options, search future candidate times on the same day
     if len(options) < 3:

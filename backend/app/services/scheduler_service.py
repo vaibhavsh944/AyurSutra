@@ -162,15 +162,10 @@ def resolve_session_timings(
 
 
 def room_supports_procedure(room: Resource, proc: Procedure) -> bool:
-    """Check whether room operationally supports the given procedure & washroom constraint."""
+    """All available PK-01..PK-06 suites operate as a common FCFS pool."""
     if getattr(room, "status", "AVAILABLE") in ("OUT_OF_SERVICE", "MAINTENANCE", "DISABLED"):
         return False
-    if getattr(proc, "requires_attached_washroom", False) and getattr(room, "washroom_type", "SHARED") != "ATTACHED":
-        return False
-    supported = getattr(room, "supported_procedures", None) or []
-    if supported:
-        return proc.code in supported
-    return room.room_type == proc.room_type_needed
+    return True
 
 
 def create_patient_notification(
@@ -423,23 +418,9 @@ def check_session_constraints(
         reasons.append(f"Room with id '{room_id}' not found.")
     elif getattr(room, "status", "AVAILABLE") in ("OUT_OF_SERVICE", "MAINTENANCE", "DISABLED"):
         reasons.append(f"Room '{room.code}' is currently marked {room.status}.")
-    elif getattr(proc, "requires_attached_washroom", False) and getattr(room, "washroom_type", "SHARED") != "ATTACHED":
-        reasons.append(
-            f"Procedure '{proc.code}' requires an attached private washroom, but room '{room.code}' has {getattr(room, 'washroom_type', 'SHARED')} washroom."
-        )
     else:
-        supported = getattr(room, "supported_procedures", None) or []
-        if supported:
-            if proc.code in supported:
-                room_type_ok = True
-            else:
-                reasons.append(f"Room '{room.code}' is not configured to support procedure '{proc.code}'.")
-        elif room.room_type == proc.room_type_needed:
-            room_type_ok = True
-        else:
-            reasons.append(
-                f"Room '{room.code}' ({room.room_type}) cannot accommodate procedure '{proc.code}' (requires '{proc.room_type_needed}')."
-            )
+        # All 6 PK rooms operate as a common FCFS pool (first-come, first-served).
+        room_type_ok = True
 
     # 2. Session falls inside hospital hours, outside break window, room operating hours & patient availability
     time_window_ok = False
