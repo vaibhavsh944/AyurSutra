@@ -97,7 +97,7 @@ class OnlineArrivalsResponse(BaseModel):
 
 class DuplicateScreenRequest(BaseModel):
     prereg_id: str | None = None
-    name: str = Field(..., min_length=2)
+    name: str = Field(..., min_length=1)
     gender: str
     age_years: int | None = None
     phone: str | None = None
@@ -453,6 +453,15 @@ def atomic_check_in_endpoint(
             )
         patient_uhid = existing_patient.uhid
     else:
+        # Validate DB chk_patient_name_len (>= 2 characters) before inserting
+        clean_name = (name or "").strip()
+        if len(clean_name) < 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Patient name '{clean_name}' is too short. Please enter a full name (at least 2 characters) before checking in.",
+            )
+        name = clean_name
+
         # Mint new valid Verhoeff UHID
         patient_uhid = generate_uhid(db)
 

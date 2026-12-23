@@ -124,6 +124,10 @@ export const RegistrationScreen: React.FC<RegistrationScreenProps> = ({
     }
 
     // AUD-11 Banned Demographic Fields Hard Stop Check
+    if (name.trim().length < 2) {
+      setError("Please enter the patient's full name (at least 2 characters).");
+      return;
+    }
     const bannedCheck = checkForBannedFields(memberData);
     if (bannedCheck.hasBanned) {
       setError(`Prohibited demographic field detected: ${bannedCheck.bannedFields.join(", ")}`);
@@ -211,6 +215,7 @@ export const RegistrationScreen: React.FC<RegistrationScreenProps> = ({
             </label>
             <input
               type="text"
+              minLength={2}
               placeholder="e.g. Basavaraja Gowda / ಬಸವರಾಜ ಗೌಡ"
               value={name}
               onChange={(e) => setName(e.target.value)}
